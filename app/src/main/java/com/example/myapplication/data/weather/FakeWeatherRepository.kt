@@ -1,54 +1,215 @@
 package com.example.myapplication.data.weather
 
+import com.example.myapplication.data.mock.MockForecastScenario
+import com.example.myapplication.data.mock.MockScenarioCatalog
+import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.domain.weather.WeatherConditionEvaluator
+import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherForecast
-import com.example.myapplication.model.WeatherStatus
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class FakeWeatherRepository : WeatherRepository {
+class FakeWeatherRepository(
+    private val waypointsRepository: WaypointsRepository
+) : WeatherRepository {
 
-    private val weatherCache = mutableMapOf<String, WeatherForecast>()
+    private data class CachedBundle(
+        val sourceForecasts: List<WeatherForecast>,
+        val aggregatedForecast: WeatherForecast?
+    )
+
+    private val bundleCacheByWaypointId = mutableMapOf<String, CachedBundle>()
+    private val refreshIterationByWaypointId = mutableMapOf<String, Int>()
 
     override suspend fun getForecastByWaypointId(waypointId: String): WeatherForecast? {
-        delay(850)
-
-        if (waypointId.contains("error")) {
-            throw IllegalStateException("Mock ошибка загрузки прогноза")
-        }
-        if (waypointId.contains("empty")) {
-            return null
-        }
-
-        val cached = weatherCache[waypointId]
-        if (cached != null) return cached.copy(lastUpdated = System.currentTimeMillis())
-
-        val now = System.currentTimeMillis()
-        val status = randomStatus()
-        val forecast = WeatherForecast(
-            id = "wf-$waypointId",
-            waypointId = waypointId,
-            forecastTime = now + Random.nextLong(1_800_000, 14_400_000),
-            temperatureC = Random.nextDouble(-4.0, 24.0),
-            windSpeedMs = Random.nextDouble(1.0, 14.0),
-            windDirectionDeg = Random.nextInt(0, 360),
-            precipitationProbabilityPct = Random.nextInt(5, 95),
-            precipitationIntensityMmH = Random.nextDouble(0.0, 6.2),
-            pressure = Random.nextDouble(735.0, 770.0),
-            sourceType = "mock",
-            sourceName = "DemoWeatherEngine",
-            lastUpdated = now,
-            status = status
-        )
-        weatherCache[waypointId] = forecast
-        return forecast
+        delay(450)
+        return getForecastBundleByWaypointId(waypointId)?.aggregatedForecast
     }
 
-    private fun randomStatus(): WeatherStatus {
-        val value = Random.nextInt(100)
-        return when {
-            value < 60 -> WeatherStatus.FAVORABLE
-            value < 85 -> WeatherStatus.ATTENTION
-            else -> WeatherStatus.DANGEROUS
+    override suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle? {
+        delay(550)
+        val scenario = MockScenarioCatalog.scenarioForWaypointId(waypointId)
+        when (scenario) {
+            MockForecastScenario.ERROR ->
+                throw IllegalStateException("Mock ошибка загрузки прогноза")
+
+            MockForecastScenario.EMPTY -> return WaypointForecastBundle(
+                waypointId = waypointId,
+                sourceForecasts = emptyList(),
+                aggregatedForecast = null
+            )
+
+            else -> Unit
         }
+
+        val cached = bundleCacheByWaypointId[waypointId]
+        if (cached != null) {
+            val refreshedAt = System.currentTimeMillis()
+            val updatedSources = cached.sourceForecasts.map { it.copy(lastUpdated = refreshedAt) }
+            val updatedAggregated = cached.aggregatedForecast?.copy(lastUpdated = refreshedAt)
+            val refreshedBundle = CachedBundle(updatedSources, updatedAggregated)
+            bundleCacheByWaypointId[waypointId] = refreshedBundle
+            return WaypointForecastBundle(
+                waypointId = waypointId,
+                sourceForecasts = refreshedBundle.sourceForecasts,
+                aggregatedForecast = refreshedBundle.aggregatedForecast
+            )
+        }
+
+        val created = createBundleForWaypoint(waypointId)
+        bundleCacheByWaypointId[waypointId] = created
+        return WaypointForecastBundle(
+            waypointId = waypointId,
+            sourceForecasts = created.sourceForecasts,
+            aggregatedForecast = created.aggregatedForecast
+        )
+    }
+
+    override suspend fun getForecastBundlesByRouteId(routeId: String): List<WaypointForecastBundle> {
+        delay(700)
+        return buildRouteBundles(routeId, refresh = false)
+    }
+
+    override suspend fun refreshForecastByRouteId(routeId: String): List<WaypointForecastBundle> {
+        delay(950)
+        return buildRouteBundles(routeId, refresh = true)
+    }
+
+    private suspend fun buildRouteBundles(
+        routeId: String,
+        refresh: Boolean
+    ): List<WaypointForecastBundle> {
+        val waypoints = waypointsRepository.getWaypoints(routeId)
+        if (waypoints.isEmpty()) return emptyList()
+
+        return waypoints.mapNotNull { waypoint ->
+            if (refresh) {
+                refreshIterationByWaypointId[waypoint.id] = nextIteration(waypoint.id)
+                val scenario = MockScenarioCatalog.scenarioForWaypointId(waypoint.id)
+                when (scenario) {
+                    MockForecastScenario.ERROR -> throw IllegalStateException("Mock ошибка обновления прогноза")
+                    MockForecastScenario.EMPTY -> {
+                        bundleCacheByWaypointId.remove(waypoint.id)
+                        WaypointForecastBundle(
+                            waypointId = waypoint.id,
+                            sourceForecasts = emptyList(),
+                            aggregatedForecast = null
+                        )
+                    }
+
+                    else -> {
+                        val refreshed = createBundleForWaypoint(waypoint.id)
+                        bundleCacheByWaypointId[waypoint.id] = refreshed
+                        WaypointForecastBundle(
+                            waypointId = waypoint.id,
+                            sourceForecasts = refreshed.sourceForecasts,
+                            aggregatedForecast = refreshed.aggregatedForecast
+                        )
+                    }
+                }
+            } else {
+                getForecastBundleByWaypointId(waypoint.id)
+            }
+        }
+    }
+
+    private fun createBundleForWaypoint(waypointId: String): CachedBundle {
+        val now = System.currentTimeMillis()
+        val forecastTime = now + 10_800_000L
+        val scenario = MockScenarioCatalog.scenarioForWaypointId(waypointId)
+        val template = MockScenarioCatalog.templateForScenario(scenario)
+        val refreshIteration = refreshIterationByWaypointId[waypointId] ?: 0
+
+        val sourceForecasts = MockScenarioCatalog.weatherSourceNames.mapIndexed { index, sourceName ->
+            val sourceSeed = waypointId.hashCode() + index * 37 + refreshIteration * 101
+            val random = Random(sourceSeed)
+            val sourceTemperature = template.temperatureC + random.nextDouble(-1.1, 1.1)
+            val sourceWind = (template.windSpeedMs + random.nextDouble(-1.3, 1.3)).coerceAtLeast(0.1)
+            val sourceDirection = ((template.windDirectionDeg + random.nextInt(-25, 26)) + 360) % 360
+            val sourcePrecipProb = (template.precipitationProbabilityPct + random.nextInt(-8, 9))
+                .coerceIn(0, 100)
+            val sourcePrecipIntensity = template.precipitationIntensityMmH?.let { base ->
+                (base + random.nextDouble(-2.2, 2.2)).coerceAtLeast(0.0)
+            }
+            val sourcePressure = template.pressureHpa + random.nextDouble(-2.2, 2.2)
+
+            val status = WeatherConditionEvaluator.evaluate(
+                windSpeedMs = sourceWind,
+                precipitationProbabilityPct = sourcePrecipProb,
+                precipitationIntensityMmH = sourcePrecipIntensity
+            )
+
+            WeatherForecast(
+                id = "wf-$waypointId-$index-$refreshIteration",
+                waypointId = waypointId,
+                forecastTime = forecastTime,
+                temperatureC = sourceTemperature,
+                windSpeedMs = sourceWind,
+                windDirectionDeg = sourceDirection,
+                precipitationProbabilityPct = sourcePrecipProb,
+                precipitationIntensityMmH = sourcePrecipIntensity,
+                pressureHpa = sourcePressure,
+                sourceType = "SOURCE",
+                sourceName = sourceName,
+                lastUpdated = now,
+                conditionStatus = status
+            )
+        }
+
+        val aggregated = createAggregatedForecast(
+            waypointId = waypointId,
+            sourceForecasts = sourceForecasts,
+            forecastTime = forecastTime,
+            lastUpdated = now,
+            refreshIteration = refreshIteration
+        )
+
+        return CachedBundle(
+            sourceForecasts = sourceForecasts,
+            aggregatedForecast = aggregated
+        )
+    }
+
+    private fun createAggregatedForecast(
+        waypointId: String,
+        sourceForecasts: List<WeatherForecast>,
+        forecastTime: Long,
+        lastUpdated: Long,
+        refreshIteration: Int
+    ): WeatherForecast {
+        val temperature = sourceForecasts.map { it.temperatureC }.average()
+        val windSpeed = sourceForecasts.maxOf { it.windSpeedMs }
+        val direction = sourceForecasts.map { it.windDirectionDeg }.average().roundToInt() % 360
+        val precipProbability = sourceForecasts.maxOf { it.precipitationProbabilityPct }
+        val precipIntensity = sourceForecasts.mapNotNull { it.precipitationIntensityMmH }.maxOrNull()
+        val pressure = sourceForecasts.map { it.pressureHpa }.average()
+
+        val status = sourceForecasts
+            .map { it.conditionStatus }
+            .reduce { current, next ->
+                WeatherConditionEvaluator.maxSeverity(current, next)
+            }
+
+        return WeatherForecast(
+            id = "wf-$waypointId-aggregated-$refreshIteration",
+            waypointId = waypointId,
+            forecastTime = forecastTime,
+            temperatureC = temperature,
+            windSpeedMs = windSpeed,
+            windDirectionDeg = direction,
+            precipitationProbabilityPct = precipProbability,
+            precipitationIntensityMmH = precipIntensity,
+            pressureHpa = pressure,
+            sourceType = "AGGREGATED",
+            sourceName = "Mock Aggregator",
+            lastUpdated = lastUpdated,
+            conditionStatus = status
+        )
+    }
+
+    private fun nextIteration(waypointId: String): Int {
+        val current = refreshIterationByWaypointId[waypointId] ?: 0
+        return current + 1
     }
 }

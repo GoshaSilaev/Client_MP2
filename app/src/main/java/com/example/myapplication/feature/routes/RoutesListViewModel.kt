@@ -3,18 +3,16 @@ package com.example.myapplication.feature.routes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.launch
 
 class RoutesListViewModel : ViewModel() {
 
     private val authRepository = AppContainer.authRepository
     private val routesRepository = AppContainer.routesRepository
-    private val waypointsRepository = AppContainer.waypointsRepository
+    private val getRoutesWithWaypointCount = AppContainer.getRoutesWithWaypointCountUseCase
 
     private val _uiState = MutableStateFlow<RoutesUiState>(RoutesUiState.Loading)
     val uiState: StateFlow<RoutesUiState> = _uiState.asStateFlow()
@@ -28,17 +26,13 @@ class RoutesListViewModel : ViewModel() {
                 return@launch
             }
 
-            runCatching { routesRepository.getRoutes(userId) }
-                .onSuccess { routes ->
-                    val routeItems = supervisorScope {
-                        routes.map { route ->
-                            async {
-                                RouteListItem(
-                                    route = route,
-                                    waypointCount = waypointsRepository.getWaypointCount(route.id)
-                                )
-                            }
-                        }.map { deferred -> deferred.await() }
+            runCatching { getRoutesWithWaypointCount(userId) }
+                .onSuccess { routesWithCounts ->
+                    val routeItems = routesWithCounts.map { item ->
+                        RouteListItem(
+                            route = item.route,
+                            waypointCount = item.waypointCount
+                        )
                     }
 
                     _uiState.value = if (routeItems.isEmpty()) {

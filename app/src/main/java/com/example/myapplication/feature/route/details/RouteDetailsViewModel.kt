@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +16,7 @@ class RouteDetailsViewModel(
     private val authRepository = AppContainer.authRepository
     private val routesRepository = AppContainer.routesRepository
     private val waypointsRepository = AppContainer.waypointsRepository
+    private val refreshRouteForecastUseCase = AppContainer.refreshRouteForecastUseCase
 
     private val _uiState = MutableStateFlow<RouteDetailsUiState>(RouteDetailsUiState.Loading)
     val uiState: StateFlow<RouteDetailsUiState> = _uiState.asStateFlow()
@@ -64,11 +64,22 @@ class RouteDetailsViewModel(
                 isMockRequestInProgress = true,
                 infoMessage = null
             )
-            delay(750)
-            _uiState.value = state.copy(
-                isMockRequestInProgress = false,
-                infoMessage = "Mock-запрос прогноза отправлен для точек маршрута"
-            )
+            runCatching { refreshRouteForecastUseCase(routeId) }
+                .onSuccess { bundles ->
+                    _uiState.value = state.copy(
+                        isMockRequestInProgress = false,
+                        infoMessage = if (bundles.isEmpty()) {
+                            "Нет ключевых точек для запроса прогноза"
+                        } else {
+                            "Mock-прогноз обновлен для ${bundles.size} точек"
+                        }
+                    )
+                }
+                .onFailure { error ->
+                    _uiState.value = RouteDetailsUiState.Error(
+                        error.message ?: "Не удалось обновить прогноз"
+                    )
+                }
         }
     }
 

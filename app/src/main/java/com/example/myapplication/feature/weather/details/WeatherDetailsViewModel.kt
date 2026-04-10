@@ -15,7 +15,7 @@ class WeatherDetailsViewModel(
 ) : ViewModel() {
 
     private val waypointsRepository = AppContainer.waypointsRepository
-    private val weatherRepository = AppContainer.weatherRepository
+    private val getWaypointForecastBundle = AppContainer.getWaypointForecastBundleUseCase
 
     private val _uiState = MutableStateFlow<WeatherDetailsUiState>(WeatherDetailsUiState.Loading)
     val uiState: StateFlow<WeatherDetailsUiState> = _uiState.asStateFlow()
@@ -31,8 +31,8 @@ class WeatherDetailsViewModel(
             runCatching {
                 val waypoint = waypointsRepository.getWaypointById(routeId, waypointId)
                     ?: throw IllegalStateException("Точка не найдена")
-                val forecast = weatherRepository.getForecastByWaypointId(waypointId)
-                waypoint.pointName to forecast
+                val forecastBundle = getWaypointForecastBundle(waypointId)
+                waypoint.pointName to forecastBundle?.aggregatedForecast
             }.onSuccess { (waypointName, forecast) ->
                 _uiState.value = if (forecast == null) {
                     WeatherDetailsUiState.Empty(waypointName = waypointName)

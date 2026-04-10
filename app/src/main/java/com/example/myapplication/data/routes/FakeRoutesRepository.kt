@@ -1,7 +1,8 @@
 package com.example.myapplication.data.routes
 
-import com.example.myapplication.model.GeoPoint
+import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.model.Route
+import com.example.myapplication.model.RouteType
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -12,7 +13,9 @@ class FakeRoutesRepository : RoutesRepository {
     override suspend fun getRoutes(userId: String): List<Route> {
         delay(800)
         ensureSeedData(userId)
-        return routesByUserId[userId].orEmpty().sortedByDescending { it.updatedAt }
+        return routesByUserId[userId]
+            .orEmpty()
+            .sortedByDescending { route -> route.updatedAt }
     }
 
     override suspend fun getRouteById(userId: String, routeId: String): Route? {
@@ -22,7 +25,11 @@ class FakeRoutesRepository : RoutesRepository {
             ?.firstOrNull { route -> route.id == routeId }
     }
 
-    override suspend fun createRoute(userId: String, routeName: String): Route {
+    override suspend fun createRoute(
+        userId: String,
+        routeName: String,
+        routeType: RouteType
+    ): Route {
         delay(500)
         ensureSeedData(userId)
 
@@ -33,6 +40,7 @@ class FakeRoutesRepository : RoutesRepository {
             routeName = routeName,
             geometry = emptyList(),
             totalDistance = Random.nextDouble(from = 4.5, until = 28.0),
+            routeType = routeType,
             createdAt = now,
             updatedAt = now
         )
@@ -41,51 +49,31 @@ class FakeRoutesRepository : RoutesRepository {
         return route
     }
 
+    override suspend fun updateRoute(route: Route): Route {
+        delay(450)
+        val userId = route.userId
+            ?: throw IllegalStateException("Route.userId обязателен для fake update")
+        ensureSeedData(userId)
+
+        val list = routesByUserId.getOrPut(userId) { mutableListOf() }
+        val index = list.indexOfFirst { saved -> saved.id == route.id }
+        if (index == -1) throw IllegalStateException("Маршрут не найден")
+
+        val updated = route.copy(updatedAt = System.currentTimeMillis())
+        list[index] = updated
+        return updated
+    }
+
     override suspend fun deleteRoute(userId: String, routeId: String) {
         delay(350)
-        routesByUserId[userId]?.removeAll { it.id == routeId }
+        routesByUserId[userId]?.removeAll { route -> route.id == routeId }
     }
 
     private fun ensureSeedData(userId: String) {
         if (routesByUserId.containsKey(userId)) return
-
-        val now = System.currentTimeMillis()
-        routesByUserId[userId] = mutableListOf(
-            Route(
-                id = "route-1",
-                userId = userId,
-                routeName = "Карельский трек",
-                geometry = listOf(
-                    GeoPoint(61.7865, 34.3469),
-                    GeoPoint(61.7921, 34.4022),
-                    GeoPoint(61.8110, 34.4558)
-                ),
-                totalDistance = 12.7,
-                createdAt = now - 7_200_000,
-                updatedAt = now - 1_800_000
-            ),
-            Route(
-                id = "route-2",
-                userId = userId,
-                routeName = "Ладожский берег",
-                geometry = listOf(
-                    GeoPoint(61.0022, 30.1155),
-                    GeoPoint(61.0140, 30.1751)
-                ),
-                totalDistance = 8.3,
-                createdAt = now - 12_600_000,
-                updatedAt = now - 5_400_000
-            ),
-            Route(
-                id = "route-3",
-                userId = userId,
-                routeName = "Тестовый маршрут",
-                geometry = emptyList(),
-                totalDistance = 0.0,
-                createdAt = now - 16_200_000,
-                updatedAt = now - 10_800_000
-            )
+        routesByUserId[userId] = MockScenarioCatalog.seedRoutes(
+            userId = userId,
+            now = System.currentTimeMillis()
         )
     }
-
 }

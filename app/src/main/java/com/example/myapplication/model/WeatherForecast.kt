@@ -1,10 +1,12 @@
 package com.example.myapplication.model
 
-enum class WeatherStatus {
+enum class WeatherConditionStatus {
     FAVORABLE,
     ATTENTION,
     DANGEROUS
 }
+
+typealias WeatherStatus = WeatherConditionStatus
 
 data class WeatherForecast(
     val id: String,
@@ -14,10 +16,17 @@ data class WeatherForecast(
     val windSpeedMs: Double,
     val windDirectionDeg: Int,
     val precipitationProbabilityPct: Int,
-    val precipitationIntensityMmH: Double,
-    val pressure: Double,
+    val precipitationIntensityMmH: Double?,
+    val pressureHpa: Double,
     val sourceType: String,
-    val sourceName: String,
+    val sourceName: String?,
     val lastUpdated: Long,
-    val status: WeatherStatus
-)
+    val conditionStatus: WeatherConditionStatus
+) {
+    @Deprecated(
+        message = "Use conditionStatus",
+        replaceWith = ReplaceWith("conditionStatus")
+    )
+    val status: WeatherConditionStatus
+        get() = conditionStatus
+}

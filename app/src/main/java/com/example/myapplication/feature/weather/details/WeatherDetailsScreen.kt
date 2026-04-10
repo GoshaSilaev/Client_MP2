@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.WeatherForecast
-import com.example.myapplication.model.WeatherStatus
+import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import java.text.DateFormat
 import java.util.Date
@@ -92,7 +92,7 @@ fun WeatherDetailsScreen(
                     )
 
                     StatusBadge(
-                        status = forecast.status,
+                        status = forecast.conditionStatus,
                         modifier = Modifier.padding(top = 14.dp)
                     )
 
@@ -106,8 +106,11 @@ fun WeatherDetailsScreen(
                             WeatherField("Скорость ветра", "${forecast.windSpeedMs.format1()} м/с")
                             WeatherField("Направление ветра", "${forecast.windDirectionDeg}° (${directionLabel(forecast.windDirectionDeg)})")
                             WeatherField("Вероятность осадков", "${forecast.precipitationProbabilityPct}%")
-                            WeatherField("Интенсивность осадков", "${forecast.precipitationIntensityMmH.format1()} мм/ч")
-                            WeatherField("Давление", "${forecast.pressure.format1()} мм рт.ст.")
+                            WeatherField(
+                                "Интенсивность осадков",
+                                forecast.precipitationIntensityMmH?.let { "${it.format1()} мм/ч" } ?: "нет данных"
+                            )
+                            WeatherField("Давление", "${forecast.pressureHpa.format1()} гПа")
                             WeatherField("Высота волн", "— (placeholder)")
                             WeatherField("Период волнения", "— (placeholder)")
                             WeatherField("Время прогноза", formatTimestamp(forecast.forecastTime))
@@ -143,13 +146,13 @@ private fun WeatherField(label: String, value: String) {
 
 @Composable
 private fun StatusBadge(
-    status: WeatherStatus,
+    status: WeatherConditionStatus,
     modifier: Modifier = Modifier
 ) {
     val (label, backgroundColor, textColor) = when (status) {
-        WeatherStatus.FAVORABLE -> Triple("Благоприятно", Color(0xFFDFF3E3), Color(0xFF1B5E20))
-        WeatherStatus.ATTENTION -> Triple("Внимание", Color(0xFFFFF4D6), Color(0xFF8D6E00))
-        WeatherStatus.DANGEROUS -> Triple("Опасно", Color(0xFFFFE0E0), Color(0xFFB71C1C))
+        WeatherConditionStatus.FAVORABLE -> Triple("Благоприятно", Color(0xFFDFF3E3), Color(0xFF1B5E20))
+        WeatherConditionStatus.ATTENTION -> Triple("Внимание", Color(0xFFFFF4D6), Color(0xFF8D6E00))
+        WeatherConditionStatus.DANGEROUS -> Triple("Опасно", Color(0xFFFFE0E0), Color(0xFFB71C1C))
     }
 
     Row(
@@ -228,11 +231,11 @@ private fun WeatherDetailsPreview() {
                     windDirectionDeg = 122,
                     precipitationProbabilityPct = 40,
                     precipitationIntensityMmH = 1.2,
-                    pressure = 748.3,
+                    pressureHpa = 1011.3,
                     sourceType = "mock",
                     sourceName = "DemoWeatherEngine",
                     lastUpdated = System.currentTimeMillis(),
-                    status = WeatherStatus.ATTENTION
+                    conditionStatus = WeatherConditionStatus.ATTENTION
                 )
             ),
             onBack = {},

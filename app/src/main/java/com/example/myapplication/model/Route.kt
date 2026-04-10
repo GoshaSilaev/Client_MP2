@@ -5,12 +5,18 @@ data class GeoPoint(
     val longitude: Double
 )
 
+enum class RouteType {
+    HIKING,
+    WATER
+}
+
 data class Route(
     val id: String,
-    val userId: String,
+    val userId: String? = null,
     val routeName: String,
     val geometry: List<GeoPoint> = emptyList(),
     val totalDistance: Double = 0.0,
+    val routeType: RouteType = RouteType.HIKING,
     val createdAt: Long,
     val updatedAt: Long
 )

@@ -1,5 +1,6 @@
 package com.example.myapplication.data.waypoints
 
+import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.model.Waypoint
 import kotlinx.coroutines.delay
 import kotlin.random.Random
@@ -53,16 +54,32 @@ class FakeWaypointsRepository : WaypointsRepository {
         return waypoint
     }
 
-    override suspend fun updateWaypoint(waypoint: Waypoint): Waypoint {
+    override suspend fun upsertWaypoint(waypoint: Waypoint): Waypoint {
         delay(450)
         ensureSeedData(waypoint.routeId)
-
         val list = waypointsByRouteId.getOrPut(waypoint.routeId) { mutableListOf() }
         val index = list.indexOfFirst { saved -> saved.id == waypoint.id }
-        if (index == -1) throw IllegalStateException("Точка не найдена")
 
-        list[index] = waypoint
-        return waypoint
+        return if (index >= 0) {
+            list[index] = waypoint
+            waypoint
+        } else {
+            list.add(waypoint)
+            normalizeOrderIndexes(waypoint.routeId)
+            list.first { saved -> saved.id == waypoint.id }
+        }
+    }
+
+    override suspend fun updateWaypoint(waypoint: Waypoint): Waypoint {
+        val existing = getWaypointById(waypoint.routeId, waypoint.id)
+            ?: throw IllegalStateException("Точка не найдена")
+        return upsertWaypoint(existing.copy(
+            latitude = waypoint.latitude,
+            longitude = waypoint.longitude,
+            pointName = waypoint.pointName,
+            estimatedArrivalTime = waypoint.estimatedArrivalTime,
+            orderIndex = waypoint.orderIndex
+        ))
     }
 
     override suspend fun deleteWaypoint(routeId: String, waypointId: String) {
@@ -74,63 +91,10 @@ class FakeWaypointsRepository : WaypointsRepository {
 
     private fun ensureSeedData(routeId: String) {
         if (waypointsByRouteId.containsKey(routeId)) return
-
-        val now = System.currentTimeMillis()
-        val seed = when (routeId) {
-            "route-1" -> mutableListOf(
-                Waypoint(
-                    id = "wp-route-1-1",
-                    routeId = routeId,
-                    latitude = 61.7865,
-                    longitude = 34.3469,
-                    pointName = "Старт",
-                    estimatedArrivalTime = now + 1_800_000,
-                    orderIndex = 0
-                ),
-                Waypoint(
-                    id = "wp-route-1-2",
-                    routeId = routeId,
-                    latitude = 61.7921,
-                    longitude = 34.4022,
-                    pointName = "Смотровая точка",
-                    estimatedArrivalTime = now + 7_200_000,
-                    orderIndex = 1
-                ),
-                Waypoint(
-                    id = "wp-route-1-empty",
-                    routeId = routeId,
-                    latitude = 61.8110,
-                    longitude = 34.4558,
-                    pointName = "Лагерь",
-                    estimatedArrivalTime = now + 12_600_000,
-                    orderIndex = 2
-                )
-            )
-
-            "route-2" -> mutableListOf(
-                Waypoint(
-                    id = "wp-route-2-1",
-                    routeId = routeId,
-                    latitude = 61.0022,
-                    longitude = 30.1155,
-                    pointName = "Пирс",
-                    estimatedArrivalTime = now + 2_400_000,
-                    orderIndex = 0
-                ),
-                Waypoint(
-                    id = "wp-route-2-error",
-                    routeId = routeId,
-                    latitude = 61.0140,
-                    longitude = 30.1751,
-                    pointName = "Северный мыс",
-                    estimatedArrivalTime = now + 8_100_000,
-                    orderIndex = 1
-                )
-            )
-
-            else -> mutableListOf()
-        }
-        waypointsByRouteId[routeId] = seed
+        waypointsByRouteId[routeId] = MockScenarioCatalog.seedWaypoints(
+            routeId = routeId,
+            now = System.currentTimeMillis()
+        )
     }
 
     private fun normalizeOrderIndexes(routeId: String) {

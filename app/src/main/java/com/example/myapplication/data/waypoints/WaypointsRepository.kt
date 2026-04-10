@@ -7,6 +7,7 @@ interface WaypointsRepository {
     suspend fun getWaypointCount(routeId: String): Int
     suspend fun getWaypointById(routeId: String, waypointId: String): Waypoint?
     suspend fun createWaypoint(routeId: String, pointName: String? = null): Waypoint
+    suspend fun upsertWaypoint(waypoint: Waypoint): Waypoint
     suspend fun updateWaypoint(waypoint: Waypoint): Waypoint
     suspend fun deleteWaypoint(routeId: String, waypointId: String)
 }
