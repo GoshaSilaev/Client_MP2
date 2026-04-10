@@ -3,22 +3,21 @@ package com.example.myapplication.feature.routes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.launch
 
 class RoutesListViewModel : ViewModel() {
 
     private val authRepository = AppContainer.authRepository
     private val routesRepository = AppContainer.routesRepository
+    private val waypointsRepository = AppContainer.waypointsRepository
 
     private val _uiState = MutableStateFlow<RoutesUiState>(RoutesUiState.Loading)
     val uiState: StateFlow<RoutesUiState> = _uiState.asStateFlow()
-
-    init {
-        loadRoutes()
-    }
 
     fun loadRoutes() {
         viewModelScope.launch {
@@ -31,10 +30,21 @@ class RoutesListViewModel : ViewModel() {
 
             runCatching { routesRepository.getRoutes(userId) }
                 .onSuccess { routes ->
-                    _uiState.value = if (routes.isEmpty()) {
+                    val routeItems = supervisorScope {
+                        routes.map { route ->
+                            async {
+                                RouteListItem(
+                                    route = route,
+                                    waypointCount = waypointsRepository.getWaypointCount(route.id)
+                                )
+                            }
+                        }.map { deferred -> deferred.await() }
+                    }
+
+                    _uiState.value = if (routeItems.isEmpty()) {
                         RoutesUiState.Empty
                     } else {
-                        RoutesUiState.Content(routes)
+                        RoutesUiState.Content(routeItems)
                     }
                 }
                 .onFailure { error ->

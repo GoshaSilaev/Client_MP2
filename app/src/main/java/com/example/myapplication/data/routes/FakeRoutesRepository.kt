@@ -15,6 +15,13 @@ class FakeRoutesRepository : RoutesRepository {
         return routesByUserId[userId].orEmpty().sortedByDescending { it.updatedAt }
     }
 
+    override suspend fun getRouteById(userId: String, routeId: String): Route? {
+        delay(400)
+        ensureSeedData(userId)
+        return routesByUserId[userId]
+            ?.firstOrNull { route -> route.id == routeId }
+    }
+
     override suspend fun createRoute(userId: String, routeName: String): Route {
         delay(500)
         ensureSeedData(userId)
@@ -24,7 +31,7 @@ class FakeRoutesRepository : RoutesRepository {
             id = "route-$now",
             userId = userId,
             routeName = routeName,
-            geometry = demoGeometry(),
+            geometry = emptyList(),
             totalDistance = Random.nextDouble(from = 4.5, until = 28.0),
             createdAt = now,
             updatedAt = now
@@ -81,11 +88,4 @@ class FakeRoutesRepository : RoutesRepository {
         )
     }
 
-    private fun demoGeometry(): List<GeoPoint> {
-        return listOf(
-            GeoPoint(59.9386, 30.3141),
-            GeoPoint(59.9440, 30.3320),
-            GeoPoint(59.9523, 30.3555)
-        )
-    }
 }

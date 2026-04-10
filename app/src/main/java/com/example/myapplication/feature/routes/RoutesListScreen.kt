@@ -105,12 +105,13 @@ fun RoutesListScreen(
                     ) {
                         items(
                             items = uiState.routes,
-                            key = { route -> route.id }
-                        ) { route ->
+                            key = { routeItem -> routeItem.route.id }
+                        ) { routeItem ->
                             RouteCard(
-                                route = route,
-                                onOpen = { onOpenRoute(route.id) },
-                                onDelete = { onDeleteRoute(route.id) }
+                                route = routeItem.route,
+                                waypointCount = routeItem.waypointCount,
+                                onOpen = { onOpenRoute(routeItem.route.id) },
+                                onDelete = { onDeleteRoute(routeItem.route.id) }
                             )
                         }
                     }
@@ -123,6 +124,7 @@ fun RoutesListScreen(
 @Composable
 private fun RouteCard(
     route: Route,
+    waypointCount: Int,
     onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -147,7 +149,7 @@ private fun RouteCard(
                 modifier = Modifier.padding(top = 6.dp)
             )
             Text(
-                text = "Точек геометрии: ${route.geometry.size}",
+                text = "Ключевых точек: $waypointCount",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
@@ -219,13 +221,16 @@ private fun RoutesListScreenContentPreview() {
         RoutesListScreen(
             uiState = RoutesUiState.Content(
                 routes = listOf(
-                    Route(
-                        id = "route-1",
-                        userId = "user-1",
-                        routeName = "Демо маршрут",
-                        totalDistance = 14.2,
-                        createdAt = System.currentTimeMillis(),
-                        updatedAt = System.currentTimeMillis()
+                    RouteListItem(
+                        route = Route(
+                            id = "route-1",
+                            userId = "user-1",
+                            routeName = "Демо маршрут",
+                            totalDistance = 14.2,
+                            createdAt = System.currentTimeMillis(),
+                            updatedAt = System.currentTimeMillis()
+                        ),
+                        waypointCount = 3
                     )
                 )
             ),

@@ -6,11 +6,28 @@ object AppDestinations {
     const val REGISTER = "register"
     const val ROUTES = "routes"
 
-    const val ROUTE_DETAILS = "route_details"
     const val ROUTE_ID_ARG = "routeId"
+    const val WAYPOINT_ID_ARG = "waypointId"
+
+    const val ROUTE_DETAILS = "route_details"
     const val ROUTE_DETAILS_PATTERN = "$ROUTE_DETAILS/{$ROUTE_ID_ARG}"
+
+    const val WAYPOINTS = "waypoints"
+    const val WAYPOINTS_PATTERN = "$WAYPOINTS/{$ROUTE_ID_ARG}"
+
+    const val WAYPOINT_EDIT = "waypoint_edit"
+    const val WAYPOINT_EDIT_PATTERN = "$WAYPOINT_EDIT/{$ROUTE_ID_ARG}/{$WAYPOINT_ID_ARG}"
+
+    const val WEATHER_DETAILS = "weather_details"
+    const val WEATHER_DETAILS_PATTERN = "$WEATHER_DETAILS/{$ROUTE_ID_ARG}/{$WAYPOINT_ID_ARG}"
 
     const val SETTINGS = "settings"
 
     fun routeDetails(routeId: String): String = "$ROUTE_DETAILS/$routeId"
+    fun waypoints(routeId: String): String = "$WAYPOINTS/$routeId"
+    fun waypointEdit(routeId: String, waypointId: String): String =
+        "$WAYPOINT_EDIT/$routeId/$waypointId"
+
+    fun weatherDetails(routeId: String, waypointId: String): String =
+        "$WEATHER_DETAILS/$routeId/$waypointId"
 }
