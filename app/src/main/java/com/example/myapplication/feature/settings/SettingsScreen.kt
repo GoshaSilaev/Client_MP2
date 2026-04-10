@@ -1,14 +1,16 @@
 package com.example.myapplication.feature.settings
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -17,6 +19,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.components.AppMessageCard
+import com.example.myapplication.ui.components.AppSectionCard
+import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,6 +30,8 @@ fun SettingsScreen(
     uiState: SettingsUiState,
     onBack: () -> Unit,
     onLogout: () -> Unit,
+    onDemoDataEnabledChange: (Boolean) -> Unit,
+    onUseImperialUnitsChange: (Boolean) -> Unit,
     onLogoutSuccess: () -> Unit
 ) {
     LaunchedEffect(uiState.logoutCompleted) {
@@ -41,65 +48,92 @@ fun SettingsScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp)
+                .padding(innerPadding),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "Профиль",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+            item {
+                AppSectionCard(
+                    title = "Профиль",
+                    subtitle = "Сессия хранится локально и восстанавливается на старте приложения."
+                ) {
                     Text(
                         text = if (uiState.currentEmail.isBlank()) {
                             "Не авторизован"
                         } else {
                             uiState.currentEmail
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 6.dp)
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
-
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+            item {
+                AppSectionCard(
+                    title = "Локальные параметры",
+                    subtitle = "Эти значения уже готовы для маппинга на реальные backend-настройки пользователя."
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Демо-данные")
+                        Switch(
+                            checked = uiState.demoDataEnabled,
+                            enabled = !uiState.isUpdatingSettings,
+                            onCheckedChange = onDemoDataEnabledChange
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Погодные единицы: mph / °F")
+                        Switch(
+                            checked = uiState.useImperialUnits,
+                            enabled = !uiState.isUpdatingSettings,
+                            onCheckedChange = onUseImperialUnitsChange
+                        )
+                    }
                     Text(
-                        text = "Технический режим",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = "Данные: mock/in-memory\nAPI: отключено\nСинхронизация: placeholder\nDataStore: placeholder",
+                        text = "Первый запуск: ${if (uiState.isFirstLaunch) "Да" else "Нет"}",
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 6.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            item {
+                AppSectionCard(
+                    title = "Контур интеграции",
+                    subtitle = "Этап 8 завершает UX-подготовку, но backend пока не подключен."
+                ) {
+                    Text(
+                        text = "Маршруты, точки, прогнозы и сессия уже разделены на самостоятельные слои. Следующий шаг может заменить fake/mock реализацию на реальные API без переделки экранов.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             if (uiState.errorMessage != null) {
-                Text(
-                    text = uiState.errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
+                item {
+                    AppMessageCard(
+                        message = uiState.errorMessage,
+                        tone = MessageTone.Error
+                    )
+                }
             }
 
-            Button(
-                onClick = onLogout,
-                enabled = !uiState.isLoggingOut,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp)
-            ) {
-                Text(if (uiState.isLoggingOut) "Выход..." else "Выйти из аккаунта")
+            item {
+                Button(
+                    onClick = onLogout,
+                    enabled = !uiState.isLoggingOut && !uiState.isUpdatingSettings,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (uiState.isLoggingOut) "Выход..." else "Выйти из аккаунта")
+                }
             }
         }
     }
@@ -113,6 +147,8 @@ private fun SettingsPreview() {
             uiState = SettingsUiState(currentEmail = "demo@route.app"),
             onBack = {},
             onLogout = {},
+            onDemoDataEnabledChange = {},
+            onUseImperialUnitsChange = {},
             onLogoutSuccess = {}
         )
     }

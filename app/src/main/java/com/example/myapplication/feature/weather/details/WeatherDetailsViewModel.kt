@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.domain.weather.WeatherStatusExplainer
+import com.example.myapplication.model.WaypointForecastBundle
+import com.example.myapplication.model.WeatherConditionStatus
+import com.example.myapplication.model.WeatherForecast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +20,7 @@ class WeatherDetailsViewModel(
 
     private val waypointsRepository = AppContainer.waypointsRepository
     private val getWaypointForecastBundle = AppContainer.getWaypointForecastBundleUseCase
+    private val settingsRepository = AppContainer.settingsRepository
 
     private val _uiState = MutableStateFlow<WeatherDetailsUiState>(WeatherDetailsUiState.Loading)
     val uiState: StateFlow<WeatherDetailsUiState> = _uiState.asStateFlow()
@@ -32,14 +37,26 @@ class WeatherDetailsViewModel(
                 val waypoint = waypointsRepository.getWaypointById(routeId, waypointId)
                     ?: throw IllegalStateException("Точка не найдена")
                 val forecastBundle = getWaypointForecastBundle(waypointId)
-                waypoint.pointName to forecastBundle?.aggregatedForecast
-            }.onSuccess { (waypointName, forecast) ->
-                _uiState.value = if (forecast == null) {
+                Triple(
+                    waypoint.pointName,
+                    forecastBundle,
+                    settingsRepository.getSettings().useImperialUnits
+                )
+            }.onSuccess { (waypointName, bundle, useImperialUnits) ->
+                val isEmpty = bundle == null ||
+                    (bundle.aggregatedForecast == null && bundle.sourceForecasts.isEmpty())
+                _uiState.value = if (isEmpty) {
                     WeatherDetailsUiState.Empty(waypointName = waypointName)
                 } else {
+                    val statusSource = resolveStatusSource(bundle)
                     WeatherDetailsUiState.Content(
                         waypointName = waypointName,
-                        forecast = forecast
+                        aggregatedForecast = bundle?.aggregatedForecast,
+                        sourceForecasts = bundle?.sourceForecasts.orEmpty(),
+                        statusExplanation = statusSource?.let { WeatherStatusExplainer.explain(it) }
+                            ?: "Недостаточно данных для объяснения статуса",
+                        isMockData = true,
+                        useImperialUnits = useImperialUnits
                     )
                 }
             }.onFailure { error ->
@@ -48,6 +65,20 @@ class WeatherDetailsViewModel(
                 )
             }
         }
+    }
+
+    private fun resolveStatusSource(bundle: WaypointForecastBundle?): WeatherForecast? {
+        if (bundle == null) return null
+        val aggregated = bundle.aggregatedForecast
+        if (aggregated != null) return aggregated
+        return bundle.sourceForecasts
+            .maxByOrNull { forecast ->
+                when (forecast.conditionStatus) {
+                    WeatherConditionStatus.FAVORABLE -> 0
+                    WeatherConditionStatus.ATTENTION -> 1
+                    WeatherConditionStatus.DANGEROUS -> 2
+                }
+            }
     }
 
     companion object {

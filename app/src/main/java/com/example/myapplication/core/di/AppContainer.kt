@@ -1,23 +1,79 @@
 package com.example.myapplication.core.di
 
+import android.content.Context
+import com.example.myapplication.data.auth.AuthSessionStore
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.FakeAuthRepository
-import com.example.myapplication.data.routes.FakeRoutesRepository
+import com.example.myapplication.data.local.db.AppDatabase
+import com.example.myapplication.data.local.seed.DemoSeedInitializer
+import com.example.myapplication.data.routes.RoomRoutesRepository
 import com.example.myapplication.data.routes.RoutesRepository
-import com.example.myapplication.data.waypoints.FakeWaypointsRepository
+import com.example.myapplication.data.settings.DataStoreSettingsRepository
+import com.example.myapplication.data.settings.SettingsRepository
+import com.example.myapplication.data.waypoints.RoomWaypointsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
-import com.example.myapplication.data.weather.FakeWeatherRepository
+import com.example.myapplication.data.weather.RoomWeatherRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
 import com.example.myapplication.domain.usecase.RefreshRouteForecastUseCase
 
 object AppContainer {
-    val authRepository: AuthRepository by lazy { FakeAuthRepository() }
-    val routesRepository: RoutesRepository by lazy { FakeRoutesRepository() }
-    val waypointsRepository: WaypointsRepository by lazy { FakeWaypointsRepository() }
+
+    private lateinit var appContext: Context
+
+    fun init(context: Context) {
+        if (!::appContext.isInitialized) {
+            appContext = context.applicationContext
+        }
+    }
+
+    private fun requireContext(): Context {
+        check(::appContext.isInitialized) {
+            "AppContainer.init(context) must be called before use"
+        }
+        return appContext
+    }
+
+    private val database: AppDatabase by lazy {
+        AppDatabase.create(requireContext())
+    }
+
+    val settingsRepository: SettingsRepository by lazy {
+        DataStoreSettingsRepository(requireContext())
+    }
+
+    private val authSessionStore: AuthSessionStore by lazy {
+        AuthSessionStore(requireContext())
+    }
+
+    private val demoSeedInitializer: DemoSeedInitializer by lazy {
+        DemoSeedInitializer(
+            routeDao = database.routeDao(),
+            waypointDao = database.waypointDao(),
+            settingsRepository = settingsRepository
+        )
+    }
+
+    val authRepository: AuthRepository by lazy {
+        FakeAuthRepository(sessionStore = authSessionStore)
+    }
+    val routesRepository: RoutesRepository by lazy {
+        RoomRoutesRepository(
+            routeDao = database.routeDao(),
+            demoSeedInitializer = demoSeedInitializer
+        )
+    }
+    val waypointsRepository: WaypointsRepository by lazy {
+        RoomWaypointsRepository(
+            waypointDao = database.waypointDao()
+        )
+    }
     val weatherRepository: WeatherRepository by lazy {
-        FakeWeatherRepository(waypointsRepository = waypointsRepository)
+        RoomWeatherRepository(
+            waypointDao = database.waypointDao(),
+            weatherForecastDao = database.weatherForecastDao()
+        )
     }
 
     val getRoutesWithWaypointCountUseCase: GetRoutesWithWaypointCountUseCase by lazy {

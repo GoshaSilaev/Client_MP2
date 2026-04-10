@@ -4,7 +4,6 @@ import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
 import kotlinx.coroutines.delay
-import kotlin.random.Random
 
 class FakeRoutesRepository : RoutesRepository {
 
@@ -39,7 +38,7 @@ class FakeRoutesRepository : RoutesRepository {
             userId = userId,
             routeName = routeName,
             geometry = emptyList(),
-            totalDistance = Random.nextDouble(from = 4.5, until = 28.0),
+            totalDistance = 0.0,
             routeType = routeType,
             createdAt = now,
             updatedAt = now

@@ -13,12 +13,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.myapplication.feature.account.AccountStubScreen
 import com.example.myapplication.feature.auth.login.LoginScreen
 import com.example.myapplication.feature.auth.login.LoginViewModel
 import com.example.myapplication.feature.auth.register.RegisterScreen
 import com.example.myapplication.feature.auth.register.RegisterViewModel
+import com.example.myapplication.feature.map.home.MapHomeScreen
+import com.example.myapplication.feature.map.home.MapHomeViewModel
 import com.example.myapplication.feature.route.details.RouteDetailsScreen
 import com.example.myapplication.feature.route.details.RouteDetailsViewModel
+import com.example.myapplication.feature.route.edit.RouteEditScreen
+import com.example.myapplication.feature.route.edit.RouteEditViewModel
 import com.example.myapplication.feature.routes.RoutesListScreen
 import com.example.myapplication.feature.routes.RoutesListViewModel
 import com.example.myapplication.feature.settings.SettingsScreen
@@ -31,6 +36,8 @@ import com.example.myapplication.feature.waypoints.list.WaypointsListScreen
 import com.example.myapplication.feature.waypoints.list.WaypointsListViewModel
 import com.example.myapplication.feature.weather.details.WeatherDetailsScreen
 import com.example.myapplication.feature.weather.details.WeatherDetailsViewModel
+import com.example.myapplication.feature.weather.route.RouteForecastScreen
+import com.example.myapplication.feature.weather.route.RouteForecastViewModel
 
 @Composable
 fun RoutePlannerApp() {
@@ -53,7 +60,7 @@ fun RoutePlannerApp() {
                     }
                 },
                 onNavigateToRoutes = {
-                    navController.navigate(AppDestinations.ROUTES) {
+                    navController.navigate(AppDestinations.MAP_HOME) {
                         popUpTo(AppDestinations.SPLASH) { inclusive = true }
                     }
                 }
@@ -74,7 +81,7 @@ fun RoutePlannerApp() {
                 },
                 onLoginSuccess = {
                     viewModel.onNavigationHandled()
-                    navController.navigate(AppDestinations.ROUTES) {
+                    navController.navigate(AppDestinations.MAP_HOME) {
                         popUpTo(AppDestinations.LOGIN) { inclusive = true }
                     }
                 }
@@ -93,10 +100,45 @@ fun RoutePlannerApp() {
                 onBackToLogin = { navController.popBackStack() },
                 onRegistrationSuccess = {
                     viewModel.onNavigationHandled()
-                    navController.navigate(AppDestinations.ROUTES) {
+                    navController.navigate(AppDestinations.MAP_HOME) {
                         popUpTo(AppDestinations.LOGIN) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        composable(AppDestinations.MAP_HOME) {
+            val viewModel: MapHomeViewModel = viewModel()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            OnResumeEffect(onResume = viewModel::loadHome)
+
+            MapHomeScreen(
+                uiState = uiState,
+                onRetry = viewModel::loadHome,
+                onCreateRoute = viewModel::createRoute,
+                onOpenSavedRoutes = {
+                    navController.navigate(AppDestinations.ROUTES)
+                },
+                onOpenSettings = {
+                    navController.navigate(AppDestinations.SETTINGS)
+                },
+                onOpenAccountStub = {
+                    navController.navigate(AppDestinations.ACCOUNT_STUB)
+                },
+                onSelectRoute = viewModel::selectRoute,
+                onOpenRouteDetails = { routeId ->
+                    navController.navigate(AppDestinations.routeDetails(routeId))
+                },
+                onOpenRouteEdit = { routeId ->
+                    navController.navigate(AppDestinations.routeEdit(routeId))
+                },
+                onOpenWaypoints = { routeId ->
+                    navController.navigate(AppDestinations.waypoints(routeId))
+                },
+                onOpenRouteForecast = { routeId ->
+                    navController.navigate(AppDestinations.routeForecast(routeId))
+                },
+                onCreatedRouteNavigationHandled = viewModel::onCreatedRouteNavigationHandled
             )
         }
 
@@ -107,12 +149,14 @@ fun RoutePlannerApp() {
 
             RoutesListScreen(
                 uiState = uiState,
+                screenTitle = "Сохраненные маршруты",
                 onCreateRoute = viewModel::createRoute,
                 onDeleteRoute = viewModel::deleteRoute,
                 onOpenRoute = { routeId ->
                     navController.navigate(AppDestinations.routeDetails(routeId))
                 },
                 onRetry = viewModel::loadRoutes,
+                onBack = { navController.popBackStack() },
                 onOpenSettings = {
                     navController.navigate(AppDestinations.SETTINGS)
                 }
@@ -139,11 +183,81 @@ fun RoutePlannerApp() {
             RouteDetailsScreen(
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
+                onOpenRouteEdit = { currentRouteId ->
+                    navController.navigate(AppDestinations.routeEdit(currentRouteId))
+                },
                 onOpenWaypoints = { currentRouteId ->
                     navController.navigate(AppDestinations.waypoints(currentRouteId))
                 },
+                onOpenRouteForecast = { currentRouteId ->
+                    navController.navigate(AppDestinations.routeForecast(currentRouteId))
+                },
                 onRequestForecast = viewModel::requestForecastMock,
                 onRetry = viewModel::loadRoute
+            )
+        }
+
+        composable(
+            route = AppDestinations.ROUTE_EDIT_PATTERN,
+            arguments = listOf(
+                navArgument(AppDestinations.ROUTE_ID_ARG) {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val routeId = backStackEntry.arguments
+                ?.getString(AppDestinations.ROUTE_ID_ARG)
+                .orEmpty()
+            val viewModel: RouteEditViewModel = viewModel(
+                factory = RouteEditViewModel.factory(routeId)
+            )
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            RouteEditScreen(
+                uiState = uiState,
+                onBack = { navController.popBackStack() },
+                onRouteNameChange = viewModel::onRouteNameChange,
+                onRouteTypeChange = viewModel::onRouteTypeChange,
+                onNewLatitudeChange = viewModel::onNewLatitudeChange,
+                onNewLongitudeChange = viewModel::onNewLongitudeChange,
+                onAddGeometryPoint = viewModel::addGeometryPoint,
+                onRemoveGeometryPoint = viewModel::removeGeometryPoint,
+                onClearGeometry = viewModel::clearGeometryPoints,
+                onOpenWaypoints = { currentRouteId ->
+                    navController.navigate(AppDestinations.waypoints(currentRouteId))
+                },
+                onOpenRouteForecast = { currentRouteId ->
+                    navController.navigate(AppDestinations.routeForecast(currentRouteId))
+                },
+                onSave = viewModel::save,
+                onRetry = viewModel::loadRoute
+            )
+        }
+
+        composable(
+            route = AppDestinations.ROUTE_FORECAST_PATTERN,
+            arguments = listOf(
+                navArgument(AppDestinations.ROUTE_ID_ARG) {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val routeId = backStackEntry.arguments
+                ?.getString(AppDestinations.ROUTE_ID_ARG)
+                .orEmpty()
+            val viewModel: RouteForecastViewModel = viewModel(
+                factory = RouteForecastViewModel.factory(routeId)
+            )
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            RouteForecastScreen(
+                uiState = uiState,
+                onBack = { navController.popBackStack() },
+                onRefresh = viewModel::refreshForecast,
+                onOpenWaypointForecastDetails = { waypointId ->
+                    navController.navigate(AppDestinations.weatherDetails(routeId, waypointId))
+                },
+                onRetry = viewModel::loadForecast
             )
         }
 
@@ -167,8 +281,11 @@ fun RoutePlannerApp() {
             WaypointsListScreen(
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
-                onAddWaypoint = viewModel::addWaypoint,
+                onAddWaypoint = {
+                    navController.navigate(AppDestinations.newWaypointEdit(routeId))
+                },
                 onDeleteWaypoint = viewModel::deleteWaypoint,
+                onSelectWaypoint = viewModel::selectWaypoint,
                 onEditWaypoint = { waypointId ->
                     navController.navigate(AppDestinations.waypointEdit(routeId, waypointId))
                 },
@@ -256,6 +373,8 @@ fun RoutePlannerApp() {
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
                 onLogout = viewModel::logout,
+                onDemoDataEnabledChange = viewModel::onDemoDataEnabledChange,
+                onUseImperialUnitsChange = viewModel::onUseImperialUnitsChange,
                 onLogoutSuccess = {
                     viewModel.onLogoutHandled()
                     navController.navigate(AppDestinations.LOGIN) {
@@ -263,6 +382,12 @@ fun RoutePlannerApp() {
                         launchSingleTop = true
                     }
                 }
+            )
+        }
+
+        composable(AppDestinations.ACCOUNT_STUB) {
+            AccountStubScreen(
+                onBack = { navController.popBackStack() }
             )
         }
     }

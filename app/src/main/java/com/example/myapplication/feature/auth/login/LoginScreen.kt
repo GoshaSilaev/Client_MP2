@@ -1,10 +1,12 @@
 package com.example.myapplication.feature.auth.login
 
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -18,6 +20,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
+import com.example.myapplication.ui.components.AppMessageCard
+import com.example.myapplication.ui.components.AppSectionCard
+import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @Composable
@@ -36,6 +41,7 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
@@ -43,60 +49,51 @@ fun LoginScreen(
             text = "Вход",
             style = MaterialTheme.typography.headlineMedium
         )
-        Text(
-            text = "Demo аккаунт: demo@route.app / 123456",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
-        )
-
-        OutlinedTextField(
-            value = uiState.email,
-            onValueChange = onEmailChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Email") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-        )
-
-        OutlinedTextField(
-            value = uiState.password,
-            onValueChange = onPasswordChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            label = { Text("Пароль") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-        )
-
-        if (uiState.errorMessage != null) {
-            Text(
-                text = uiState.errorMessage,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 12.dp)
+        AppSectionCard(
+            title = "Локальный доступ",
+            subtitle = "Demo аккаунт: demo@route.app / 123456",
+            modifier = Modifier.padding(top = 16.dp)
+        ) {
+            OutlinedTextField(
+                value = uiState.email,
+                onValueChange = onEmailChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Email") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
             )
-        }
 
-        Button(
-            onClick = onLoginClick,
-            enabled = !uiState.isLoading,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 20.dp)
-        ) {
-            Text(if (uiState.isLoading) "Вход..." else "Войти")
-        }
+            OutlinedTextField(
+                value = uiState.password,
+                onValueChange = onPasswordChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Пароль") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+            )
 
-        TextButton(
-            onClick = onNavigateToRegister,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-        ) {
-            Text("Нет аккаунта? Зарегистрироваться")
+            if (uiState.errorMessage != null) {
+                AppMessageCard(
+                    message = uiState.errorMessage,
+                    tone = MessageTone.Error
+                )
+            }
+
+            Button(
+                onClick = onLoginClick,
+                enabled = !uiState.isLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (uiState.isLoading) "Вход..." else "Войти")
+            }
+
+            TextButton(
+                onClick = onNavigateToRegister,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Нет аккаунта? Зарегистрироваться")
+            }
         }
     }
 }

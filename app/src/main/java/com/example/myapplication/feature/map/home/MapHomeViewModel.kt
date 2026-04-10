@@ -1,0 +1,141 @@
+package com.example.myapplication.feature.map.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.feature.routes.RouteListItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class MapHomeViewModel : ViewModel() {
+
+    private val authRepository = AppContainer.authRepository
+    private val routesRepository = AppContainer.routesRepository
+    private val getRoutesWithWaypointCount = AppContainer.getRoutesWithWaypointCountUseCase
+
+    private val _uiState = MutableStateFlow<MapHomeUiState>(MapHomeUiState.Loading)
+    val uiState: StateFlow<MapHomeUiState> = _uiState.asStateFlow()
+
+    init {
+        loadHome()
+    }
+
+    fun loadHome(
+        selectedRouteId: String? = null,
+        createdRouteId: String? = null,
+        infoMessage: String? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.value = MapHomeUiState.Loading
+            val currentUser = authRepository.currentUser.value
+            val userId = currentUser?.id
+            if (userId == null) {
+                _uiState.value = MapHomeUiState.Error("Сессия не найдена. Войдите снова.")
+                return@launch
+            }
+
+            runCatching { getRoutesWithWaypointCount(userId) }
+                .onSuccess { routesWithCounts ->
+                    val routeItems = routesWithCounts.map { item ->
+                        RouteListItem(
+                            route = item.route,
+                            waypointCount = item.waypointCount
+                        )
+                    }
+                    if (routeItems.isEmpty()) {
+                        _uiState.value = MapHomeUiState.Empty(
+                            userEmail = currentUser.email,
+                            createdRouteId = createdRouteId,
+                            infoMessage = infoMessage
+                        )
+                        return@onSuccess
+                    }
+
+                    val targetRouteId = selectedRouteId
+                        ?: createdRouteId
+                        ?: routeItems.first().route.id
+
+                    val exists = routeItems.any { item -> item.route.id == targetRouteId }
+                    _uiState.value = MapHomeUiState.Content(
+                        userEmail = currentUser.email,
+                        routes = routeItems,
+                        selectedRouteId = if (exists) targetRouteId else routeItems.first().route.id,
+                        createdRouteId = createdRouteId,
+                        infoMessage = infoMessage
+                    )
+                }
+                .onFailure { error ->
+                    _uiState.value = MapHomeUiState.Error(
+                        error.message ?: "Не удалось загрузить главный экран"
+                    )
+                }
+        }
+    }
+
+    fun selectRoute(routeId: String) {
+        val state = _uiState.value as? MapHomeUiState.Content ?: return
+        if (state.selectedRouteId == routeId) return
+        _uiState.value = state.copy(
+            selectedRouteId = routeId,
+            infoMessage = null
+        )
+    }
+
+    fun createRoute() {
+        val currentState = _uiState.value
+        val currentUser = authRepository.currentUser.value
+        val userId = currentUser?.id
+        if (userId == null) {
+            _uiState.value = MapHomeUiState.Error("Сессия не найдена. Войдите снова.")
+            return
+        }
+
+        markCreating(true)
+
+        val currentCount = when (currentState) {
+            is MapHomeUiState.Content -> currentState.routes.size
+            else -> 0
+        }
+        val routeName = "Новый маршрут ${currentCount + 1}"
+
+        viewModelScope.launch {
+            runCatching {
+                routesRepository.createRoute(
+                    userId = userId,
+                    routeName = routeName
+                )
+            }.onSuccess { route ->
+                loadHome(
+                    selectedRouteId = route.id,
+                    createdRouteId = route.id,
+                    infoMessage = "Маршрут создан: ${route.routeName}"
+                )
+            }.onFailure { error ->
+                markCreating(false)
+                _uiState.value = MapHomeUiState.Error(
+                    error.message ?: "Не удалось создать маршрут"
+                )
+            }
+        }
+    }
+
+    fun onCreatedRouteNavigationHandled() {
+        val state = _uiState.value
+        _uiState.value = when (state) {
+            is MapHomeUiState.Content -> state.copy(createdRouteId = null)
+            is MapHomeUiState.Empty -> state.copy(createdRouteId = null)
+            else -> state
+        }
+    }
+
+    private fun markCreating(isCreating: Boolean) {
+        val state = _uiState.value
+        _uiState.value = when (state) {
+            is MapHomeUiState.Content -> state.copy(isCreatingRoute = isCreating)
+            is MapHomeUiState.Empty -> state.copy(isCreatingRoute = isCreating)
+            else -> state
+        }
+    }
+}

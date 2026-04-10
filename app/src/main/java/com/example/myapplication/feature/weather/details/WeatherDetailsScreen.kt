@@ -1,15 +1,13 @@
 package com.example.myapplication.feature.weather.details
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -17,17 +15,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.model.WeatherConditionStatus
+import com.example.myapplication.model.WeatherForecast
+import com.example.myapplication.ui.components.AppEmptyState
+import com.example.myapplication.ui.components.AppMessageCard
+import com.example.myapplication.ui.components.AppSectionCard
+import com.example.myapplication.ui.components.MessageTone
+import com.example.myapplication.ui.components.RetryState
+import com.example.myapplication.ui.components.WeatherStatusBadge
+import com.example.myapplication.ui.format.formatPressure
+import com.example.myapplication.ui.format.formatPrecipitationIntensity
+import com.example.myapplication.ui.format.formatTemperature
+import com.example.myapplication.ui.format.formatTimestamp
+import com.example.myapplication.ui.format.formatWindSpeed
 import com.example.myapplication.ui.theme.MyApplicationTheme
-import java.text.DateFormat
-import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,15 +54,17 @@ fun WeatherDetailsScreen(
     ) { innerPadding ->
         when (uiState) {
             WeatherDetailsUiState.Loading -> {
-                CenterState(
-                    text = "Загрузка mock-прогноза...",
+                AppEmptyState(
+                    title = "Прогноз загружается",
+                    message = "Подтягиваем агрегированный результат и forecast по отдельным источникам.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
 
             is WeatherDetailsUiState.Empty -> {
-                CenterState(
-                    text = "Для точки \"${uiState.waypointName}\" нет данных прогноза",
+                AppEmptyState(
+                    title = "Прогноз пока пуст",
+                    message = "Для точки \"${uiState.waypointName}\" еще нет сохраненных данных прогноза.",
                     actionText = "Обновить",
                     onAction = onRetry,
                     modifier = Modifier.padding(innerPadding)
@@ -64,8 +72,9 @@ fun WeatherDetailsScreen(
             }
 
             is WeatherDetailsUiState.Error -> {
-                CenterState(
-                    text = uiState.message,
+                RetryState(
+                    title = "Не удалось открыть прогноз",
+                    message = uiState.message,
                     actionText = "Повторить",
                     onAction = onRetry,
                     modifier = Modifier.padding(innerPadding)
@@ -73,52 +82,151 @@ fun WeatherDetailsScreen(
             }
 
             is WeatherDetailsUiState.Content -> {
-                val forecast = uiState.forecast
-                Column(
+                val aggregated = uiState.aggregatedForecast
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(16.dp)
+                    ,
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = uiState.waypointName,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    Text(
-                        text = "Источник: ${forecast.sourceName} (${forecast.sourceType})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
+                    item {
+                        Text(
+                            text = uiState.waypointName,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                    }
 
-                    StatusBadge(
-                        status = forecast.conditionStatus,
-                        modifier = Modifier.padding(top = 14.dp)
-                    )
-
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 14.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            WeatherField("Температура", "${forecast.temperatureC.format1()} °C")
-                            WeatherField("Скорость ветра", "${forecast.windSpeedMs.format1()} м/с")
-                            WeatherField("Направление ветра", "${forecast.windDirectionDeg}° (${directionLabel(forecast.windDirectionDeg)})")
-                            WeatherField("Вероятность осадков", "${forecast.precipitationProbabilityPct}%")
-                            WeatherField(
-                                "Интенсивность осадков",
-                                forecast.precipitationIntensityMmH?.let { "${it.format1()} мм/ч" } ?: "нет данных"
+                    if (uiState.isMockData) {
+                        item {
+                            AppMessageCard(
+                                message = "Источник данных: локальный mock/fake слой. Экран уже готов к замене на реальные API без смены структуры UI.",
+                                tone = MessageTone.Neutral
                             )
-                            WeatherField("Давление", "${forecast.pressureHpa.format1()} гПа")
-                            WeatherField("Высота волн", "— (placeholder)")
-                            WeatherField("Период волнения", "— (placeholder)")
-                            WeatherField("Время прогноза", formatTimestamp(forecast.forecastTime))
-                            WeatherField("Последнее обновление", formatTimestamp(forecast.lastUpdated))
+                        }
+                    }
+                    item {
+                        AppMessageCard(
+                            message = if (uiState.useImperialUnits) {
+                                "Погодные значения показаны в mph / °F."
+                            } else {
+                                "Погодные значения показаны в м/с / °C."
+                            },
+                            tone = MessageTone.Info
+                        )
+                    }
+
+                    if (aggregated != null) {
+                        item {
+                            AppSectionCard(
+                                title = "Агрегированный результат",
+                                subtitle = "Источник: ${aggregated.sourceName ?: "—"} (${aggregated.sourceType})"
+                            ) {
+                                WeatherStatusBadge(
+                                    status = aggregated.conditionStatus,
+                                    includePrefix = true
+                                )
+                                ForecastDetailsCard(
+                                    forecast = aggregated,
+                                    useImperialUnits = uiState.useImperialUnits
+                                )
+                            }
+                        }
+                    } else {
+                        item {
+                            Text(
+                                text = "Агрегированный прогноз отсутствует",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    item {
+                        AppSectionCard(
+                            title = "Объяснение статуса"
+                        ) {
+                            Text(
+                                text = uiState.statusExplanation,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (uiState.sourceForecasts.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Источники прогноза (${uiState.sourceForecasts.size})",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                        items(uiState.sourceForecasts.size) { index ->
+                            SourceForecastCard(
+                                forecast = uiState.sourceForecasts[index],
+                                useImperialUnits = uiState.useImperialUnits
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ForecastDetailsCard(
+    forecast: WeatherForecast,
+    useImperialUnits: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        WeatherField("Температура", formatTemperature(forecast.temperatureC, useImperialUnits))
+        WeatherField("Скорость ветра", formatWindSpeed(forecast.windSpeedMs, useImperialUnits))
+        WeatherField("Направление ветра", "${forecast.windDirectionDeg}° (${directionLabel(forecast.windDirectionDeg)})")
+        WeatherField("Вероятность осадков", "${forecast.precipitationProbabilityPct}%")
+        WeatherField(
+            "Интенсивность осадков",
+            formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)
+        )
+        WeatherField("Давление", formatPressure(forecast.pressureHpa))
+        WeatherField("Время прогноза", formatTimestamp(forecast.forecastTime))
+        WeatherField("Последнее обновление", formatTimestamp(forecast.lastUpdated))
+    }
+}
+
+@Composable
+private fun SourceForecastCard(
+    forecast: WeatherForecast,
+    useImperialUnits: Boolean,
+    modifier: Modifier = Modifier
+) {
+    AppSectionCard(
+        title = forecast.sourceName ?: "Источник",
+        subtitle = "${forecast.sourceType} · обновлено ${formatTimestamp(forecast.lastUpdated)}",
+        modifier = modifier
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            WeatherStatusBadge(
+                status = forecast.conditionStatus,
+                includePrefix = true
+            )
+            Text(
+                text = "Температура: ${formatTemperature(forecast.temperatureC, useImperialUnits)}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = "Ветер: ${formatWindSpeed(forecast.windSpeedMs, useImperialUnits)} · ${forecast.windDirectionDeg}° (${directionLabel(forecast.windDirectionDeg)})",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = "Осадки: ${forecast.precipitationProbabilityPct}% · ${formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)}",
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
@@ -144,63 +252,6 @@ private fun WeatherField(label: String, value: String) {
     }
 }
 
-@Composable
-private fun StatusBadge(
-    status: WeatherConditionStatus,
-    modifier: Modifier = Modifier
-) {
-    val (label, backgroundColor, textColor) = when (status) {
-        WeatherConditionStatus.FAVORABLE -> Triple("Благоприятно", Color(0xFFDFF3E3), Color(0xFF1B5E20))
-        WeatherConditionStatus.ATTENTION -> Triple("Внимание", Color(0xFFFFF4D6), Color(0xFF8D6E00))
-        WeatherConditionStatus.DANGEROUS -> Triple("Опасно", Color(0xFFFFE0E0), Color(0xFFB71C1C))
-    }
-
-    Row(
-        modifier = modifier
-            .background(backgroundColor, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Статус условий: $label",
-            color = textColor,
-            style = MaterialTheme.typography.bodyMedium
-        )
-    }
-}
-
-@Composable
-private fun CenterState(
-    text: String,
-    actionText: String? = null,
-    onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(text = text, style = MaterialTheme.typography.bodyLarge)
-        if (actionText != null && onAction != null) {
-            Button(onClick = onAction, modifier = Modifier.padding(top = 14.dp)) {
-                Text(actionText)
-            }
-        }
-    }
-}
-
-private fun formatTimestamp(timestamp: Long): String {
-    return DateFormat.getDateTimeInstance(
-        DateFormat.SHORT,
-        DateFormat.SHORT
-    ).format(Date(timestamp))
-}
-
-private fun Double.format1(): String = "%.1f".format(this)
-
 private fun directionLabel(degrees: Int): String {
     val normalized = ((degrees % 360) + 360) % 360
     return when (normalized) {
@@ -222,21 +273,39 @@ private fun WeatherDetailsPreview() {
         WeatherDetailsScreen(
             uiState = WeatherDetailsUiState.Content(
                 waypointName = "Смотровая точка",
-                forecast = WeatherForecast(
+                aggregatedForecast = WeatherForecast(
                     id = "wf-1",
                     waypointId = "wp-1",
                     forecastTime = System.currentTimeMillis() + 3_600_000,
                     temperatureC = 12.6,
-                    windSpeedMs = 5.8,
+                    windSpeedMs = 13.8,
                     windDirectionDeg = 122,
-                    precipitationProbabilityPct = 40,
+                    precipitationProbabilityPct = 74,
                     precipitationIntensityMmH = 1.2,
                     pressureHpa = 1011.3,
-                    sourceType = "mock",
-                    sourceName = "DemoWeatherEngine",
+                    sourceType = "AGGREGATED",
+                    sourceName = "Mock Aggregator",
                     lastUpdated = System.currentTimeMillis(),
                     conditionStatus = WeatherConditionStatus.ATTENTION
-                )
+                ),
+                sourceForecasts = listOf(
+                    WeatherForecast(
+                        id = "wf-1-openmeteo",
+                        waypointId = "wp-1",
+                        forecastTime = System.currentTimeMillis() + 3_600_000,
+                        temperatureC = 12.1,
+                        windSpeedMs = 12.9,
+                        windDirectionDeg = 118,
+                        precipitationProbabilityPct = 73,
+                        precipitationIntensityMmH = 1.0,
+                        pressureHpa = 1011.1,
+                        sourceType = "SOURCE",
+                        sourceName = "Open-Meteo",
+                        lastUpdated = System.currentTimeMillis(),
+                        conditionStatus = WeatherConditionStatus.ATTENTION
+                    )
+                ),
+                statusExplanation = "Итоговый статус: Внимание. Причины: ветер > 12 м/с"
             ),
             onBack = {},
             onRetry = {}

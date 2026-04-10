@@ -1,18 +1,29 @@
 package com.example.myapplication.feature.waypoints.list
 
+import com.example.myapplication.model.GeoPoint
+import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.Waypoint
+
+data class WaypointListItem(
+    val waypoint: Waypoint,
+    val quickStatus: WeatherConditionStatus?,
+    val statusErrorMessage: String? = null
+)
 
 sealed interface WaypointsListUiState {
     data object Loading : WaypointsListUiState
     data class Content(
         val routeId: String,
         val routeName: String,
-        val waypoints: List<Waypoint>
+        val routeGeometry: List<GeoPoint>,
+        val waypoints: List<WaypointListItem>,
+        val selectedWaypointId: String? = null
     ) : WaypointsListUiState
 
     data class Empty(
         val routeId: String,
-        val routeName: String
+        val routeName: String,
+        val routeGeometry: List<GeoPoint>
     ) : WaypointsListUiState
 
     data class Error(val message: String) : WaypointsListUiState

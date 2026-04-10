@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.components.AppMessageCard
+import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @Composable
@@ -38,18 +40,22 @@ fun SplashScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Text(
+            text = "Планировщик маршрутов",
+            style = MaterialTheme.typography.headlineSmall
+        )
         if (uiState.isLoading) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(modifier = Modifier.padding(top = 18.dp))
             Text(
-                text = "Инициализация mock-сессии...",
+                text = "Инициализация локальной сессии и восстановление сохраненных данных...",
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 16.dp)
             )
         } else if (uiState.errorMessage != null) {
-            Text(
-                text = uiState.errorMessage,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyLarge
+            AppMessageCard(
+                message = uiState.errorMessage,
+                tone = MessageTone.Error,
+                modifier = Modifier.padding(top = 18.dp)
             )
             Button(
                 onClick = onRetry,

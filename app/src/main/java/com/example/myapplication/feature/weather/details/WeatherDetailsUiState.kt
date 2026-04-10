@@ -6,7 +6,11 @@ sealed interface WeatherDetailsUiState {
     data object Loading : WeatherDetailsUiState
     data class Content(
         val waypointName: String,
-        val forecast: WeatherForecast
+        val aggregatedForecast: WeatherForecast?,
+        val sourceForecasts: List<WeatherForecast>,
+        val statusExplanation: String,
+        val isMockData: Boolean = true,
+        val useImperialUnits: Boolean = false
     ) : WeatherDetailsUiState
 
     data class Empty(val waypointName: String) : WeatherDetailsUiState

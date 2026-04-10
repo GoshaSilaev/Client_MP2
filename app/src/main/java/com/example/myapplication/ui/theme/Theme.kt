@@ -9,35 +9,57 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = PineGreenDark,
+    onPrimary = ForestInk,
+    primaryContainer = PineGreenContainerDark,
+    onPrimaryContainer = ForestInkDark,
+    secondary = FjordBlueDark,
+    onSecondary = ForestInk,
+    secondaryContainer = FjordBlueContainerDark,
+    onSecondaryContainer = FjordInkDark,
+    tertiary = SandDarkAccent,
+    onTertiary = ForestInk,
+    tertiaryContainer = SandContainerDark,
+    background = CanvasDark,
+    onBackground = ForestInkDark,
+    surface = SurfaceDark,
+    onSurface = ForestInkDark,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = Color(0xFFC2CBC3),
+    outline = OutlineDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = PineGreen,
     onPrimary = Color.White,
+    primaryContainer = PineGreenContainer,
+    onPrimaryContainer = ForestInk,
+    secondary = FjordBlue,
     onSecondary = Color.White,
+    secondaryContainer = FjordBlueContainer,
+    onSecondaryContainer = FjordInk,
+    tertiary = Clay,
     onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    tertiaryContainer = SandContainer,
+    onTertiaryContainer = Clay,
+    background = CanvasLight,
+    onBackground = ForestInk,
+    surface = SurfaceLight,
+    onSurface = ForestInk,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OutlineLight,
+    outline = OutlineLight
 )
 
 @Composable
 fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {

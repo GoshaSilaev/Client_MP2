@@ -1,0 +1,89 @@
+package com.example.myapplication.data.waypoints
+
+import com.example.myapplication.data.local.db.dao.WaypointDao
+import com.example.myapplication.data.local.db.mapper.toDomain
+import com.example.myapplication.data.local.db.mapper.toEntity
+import com.example.myapplication.model.Waypoint
+import kotlinx.coroutines.delay
+import kotlin.random.Random
+
+class RoomWaypointsRepository(
+    private val waypointDao: WaypointDao
+) : WaypointsRepository {
+
+    override suspend fun getWaypoints(routeId: String): List<Waypoint> {
+        delay(340)
+        normalizeOrderIndexes(routeId)
+        return waypointDao.getWaypointsByRouteId(routeId).map { entity -> entity.toDomain() }
+    }
+
+    override suspend fun getWaypointCount(routeId: String): Int {
+        normalizeOrderIndexes(routeId)
+        return waypointDao.getWaypointCountByRouteId(routeId)
+    }
+
+    override suspend fun getWaypointById(routeId: String, waypointId: String): Waypoint? {
+        delay(220)
+        normalizeOrderIndexes(routeId)
+        return waypointDao.getWaypointByRouteIdAndId(routeId, waypointId)?.toDomain()
+    }
+
+    override suspend fun createWaypoint(routeId: String, pointName: String?): Waypoint {
+        delay(280)
+        val orderIndex = waypointDao.getWaypointCountByRouteId(routeId)
+        val now = System.currentTimeMillis()
+        val created = Waypoint(
+            id = "wp-$routeId-$now",
+            routeId = routeId,
+            latitude = 59.90 + Random.nextDouble(-0.05, 0.05),
+            longitude = 30.30 + Random.nextDouble(-0.05, 0.05),
+            pointName = pointName?.takeIf { it.isNotBlank() } ?: "Точка ${orderIndex + 1}",
+            estimatedArrivalTime = now + (orderIndex + 1) * 3_600_000L,
+            orderIndex = orderIndex
+        )
+        waypointDao.upsert(created.toEntity())
+        return created
+    }
+
+    override suspend fun upsertWaypoint(waypoint: Waypoint): Waypoint {
+        delay(260)
+        waypointDao.upsert(waypoint.toEntity())
+        normalizeOrderIndexes(waypoint.routeId)
+        return waypointDao.getWaypointByRouteIdAndId(waypoint.routeId, waypoint.id)
+            ?.toDomain()
+            ?: waypoint
+    }
+
+    override suspend fun updateWaypoint(waypoint: Waypoint): Waypoint {
+        val existing = waypointDao.getWaypointByRouteIdAndId(waypoint.routeId, waypoint.id)
+            ?: throw IllegalStateException("Точка не найдена")
+        return upsertWaypoint(
+            existing.toDomain().copy(
+                latitude = waypoint.latitude,
+                longitude = waypoint.longitude,
+                pointName = waypoint.pointName,
+                estimatedArrivalTime = waypoint.estimatedArrivalTime,
+                orderIndex = waypoint.orderIndex
+            )
+        )
+    }
+
+    override suspend fun deleteWaypoint(routeId: String, waypointId: String) {
+        delay(210)
+        waypointDao.deleteByRouteIdAndWaypointId(routeId, waypointId)
+        normalizeOrderIndexes(routeId)
+    }
+
+    private suspend fun normalizeOrderIndexes(routeId: String) {
+        val sorted = waypointDao.getWaypointsByRouteId(routeId)
+            .sortedBy { entity -> entity.orderIndex }
+        if (sorted.isEmpty()) return
+
+        val normalized = sorted.mapIndexed { index, entity ->
+            if (entity.orderIndex == index) entity else entity.copy(orderIndex = index)
+        }
+        if (normalized != sorted) {
+            waypointDao.upsertAll(normalized)
+        }
+    }
+}

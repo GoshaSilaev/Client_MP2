@@ -1,6 +1,5 @@
 package com.example.myapplication.feature.routes
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,61 +9,71 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.Route
+import com.example.myapplication.ui.components.AppEmptyState
+import com.example.myapplication.ui.components.AppMessageCard
+import com.example.myapplication.ui.components.AppSectionCard
+import com.example.myapplication.ui.components.MessageTone
+import com.example.myapplication.ui.components.MetricBadge
+import com.example.myapplication.ui.components.RetryState
+import com.example.myapplication.ui.format.displayLabel
+import com.example.myapplication.ui.format.formatDistanceKm
+import com.example.myapplication.ui.format.formatTimestamp
 import com.example.myapplication.ui.theme.MyApplicationTheme
-import java.text.DateFormat
-import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutesListScreen(
     uiState: RoutesUiState,
+    screenTitle: String = "Сохраненные маршруты",
     onCreateRoute: () -> Unit,
     onDeleteRoute: (String) -> Unit,
     onOpenRoute: (String) -> Unit,
     onRetry: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onOpenSettings: () -> Unit
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Маршруты") },
+                title = { Text(screenTitle) },
+                navigationIcon = {
+                    if (onBack != null) {
+                        TextButton(onClick = onBack) { Text("Назад") }
+                    }
+                },
                 actions = {
                     TextButton(onClick = onOpenSettings) {
                         Text("Настройки")
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                }
             )
         }
     ) { innerPadding ->
         when (uiState) {
             RoutesUiState.Loading -> {
-                CenterStateBlock(
-                    text = "Загрузка mock-маршрутов...",
+                AppEmptyState(
+                    title = "Маршруты загружаются",
+                    message = "Восстанавливаем локальные данные маршрутов и список ключевых точек.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
 
             RoutesUiState.Empty -> {
-                CenterStateBlock(
-                    text = "Маршрутов пока нет",
+                AppEmptyState(
+                    title = "Маршрутов пока нет",
+                    message = "Создай первый маршрут, затем добавь геометрию, точки и прогноз.",
                     actionText = "Создать маршрут",
                     onAction = onCreateRoute,
                     modifier = Modifier.padding(innerPadding)
@@ -72,8 +81,9 @@ fun RoutesListScreen(
             }
 
             is RoutesUiState.Error -> {
-                CenterStateBlock(
-                    text = uiState.message,
+                RetryState(
+                    title = "Не удалось открыть маршруты",
+                    message = uiState.message,
                     actionText = "Повторить",
                     onAction = onRetry,
                     modifier = Modifier.padding(innerPadding)
@@ -86,6 +96,12 @@ fun RoutesListScreen(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
+                    AppMessageCard(
+                        message = "Локальная база уже готова к следующему шагу: вместо fake/mock источника можно будет подключить backend без смены навигации и экранов.",
+                        tone = MessageTone.Neutral,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
+                    )
+
                     Button(
                         onClick = onCreateRoute,
                         modifier = Modifier
@@ -128,90 +144,42 @@ private fun RouteCard(
     onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen)
+    AppSectionCard(
+        title = route.routeName,
+        subtitle = "Обновлено ${formatTimestamp(route.updatedAt)}"
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = route.routeName,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "Дистанция: ${"%.1f".format(route.totalDistance)} км",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp)
-            )
-            Text(
-                text = "Ключевых точек: $waypointCount",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-            Text(
-                text = "Обновлено: ${formatTimestamp(route.updatedAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onOpen) {
-                    Text("Открыть")
-                }
-                TextButton(onClick = onDelete) {
-                    Text("Удалить")
-                }
-            }
+            MetricBadge(route.routeType.displayLabel())
+            MetricBadge("$waypointCount точек")
         }
-    }
-}
-
-@Composable
-private fun CenterStateBlock(
-    text: String,
-    actionText: String? = null,
-    onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge
+            text = "Дистанция: ${formatDistanceKm(route.totalDistance)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (actionText != null && onAction != null) {
-            Button(
-                onClick = onAction,
-                modifier = Modifier.padding(top = 16.dp)
-            ) {
-                Text(actionText)
-            }
+        Text(
+            text = "Геометрия: ${route.geometry.size} опорных точек",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "Маршрут уже готов для офлайн-открытия, редактирования и следующего шага backend-интеграции.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onOpen) { Text("Открыть") }
+            TextButton(onClick = onDelete) { Text("Удалить") }
         }
     }
-}
-
-private fun formatTimestamp(timestamp: Long): String {
-    return DateFormat.getDateTimeInstance(
-        DateFormat.SHORT,
-        DateFormat.SHORT
-    ).format(Date(timestamp))
 }
 
 @Preview(showBackground = true)
@@ -238,6 +206,7 @@ private fun RoutesListScreenContentPreview() {
             onDeleteRoute = {},
             onOpenRoute = {},
             onRetry = {},
+            onBack = null,
             onOpenSettings = {}
         )
     }

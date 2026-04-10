@@ -1,0 +1,74 @@
+package com.example.myapplication.ui.format
+
+import com.example.myapplication.model.GeoPoint
+import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.WeatherConditionStatus
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+
+fun formatTimestamp(timestamp: Long): String {
+    return DateFormat.getDateTimeInstance(
+        DateFormat.SHORT,
+        DateFormat.SHORT
+    ).format(Date(timestamp))
+}
+
+fun formatTimestampOrDash(timestamp: Long?): String {
+    return timestamp?.let(::formatTimestamp) ?: "Не указано"
+}
+
+fun formatCoordinate(value: Double, digits: Int = 4): String {
+    return "%.${digits}f".format(Locale.US, value)
+}
+
+fun formatGeoPoint(point: GeoPoint, digits: Int = 4): String {
+    return "${formatCoordinate(point.latitude, digits)} / ${formatCoordinate(point.longitude, digits)}"
+}
+
+fun formatDistanceKm(distanceKm: Double, digits: Int = 1): String {
+    return "%.${digits}f км".format(Locale.US, distanceKm)
+}
+
+fun formatTemperature(valueC: Double, useImperialUnits: Boolean): String {
+    return if (useImperialUnits) {
+        "%.1f °F".format(Locale.US, valueC * 9.0 / 5.0 + 32.0)
+    } else {
+        "%.1f °C".format(Locale.US, valueC)
+    }
+}
+
+fun formatWindSpeed(valueMs: Double, useImperialUnits: Boolean): String {
+    return if (useImperialUnits) {
+        "%.1f mph".format(Locale.US, valueMs * 2.2369362921)
+    } else {
+        "%.1f м/с".format(Locale.US, valueMs)
+    }
+}
+
+fun formatPrecipitationIntensity(valueMmH: Double?, useImperialUnits: Boolean): String {
+    return when {
+        valueMmH == null -> "Нет данных"
+        useImperialUnits -> "%.2f in/h".format(Locale.US, valueMmH / 25.4)
+        else -> "%.1f мм/ч".format(Locale.US, valueMmH)
+    }
+}
+
+fun formatPressure(valueHpa: Double): String {
+    return "%.0f гПа".format(Locale.US, valueHpa)
+}
+
+fun RouteType.displayLabel(): String {
+    return when (this) {
+        RouteType.HIKING -> "Пеший / автономный"
+        RouteType.WATER -> "Водный"
+    }
+}
+
+fun WeatherConditionStatus.displayLabel(): String {
+    return when (this) {
+        WeatherConditionStatus.FAVORABLE -> "Благоприятно"
+        WeatherConditionStatus.ATTENTION -> "Нужно внимание"
+        WeatherConditionStatus.DANGEROUS -> "Опасно"
+    }
+}

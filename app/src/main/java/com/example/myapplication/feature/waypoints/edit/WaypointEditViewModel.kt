@@ -4,18 +4,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Waypoint
+import com.example.myapplication.navigation.AppDestinations
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 class WaypointEditViewModel(
     private val routeId: String,
     private val waypointId: String
 ) : ViewModel() {
 
+    private val authRepository = AppContainer.authRepository
+    private val routesRepository = AppContainer.routesRepository
     private val waypointsRepository = AppContainer.waypointsRepository
+
+    private val etaFormatter = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).apply {
+        isLenient = false
+        timeZone = TimeZone.getDefault()
+    }
 
     private var loadedWaypoint: Waypoint? = null
 
@@ -29,6 +42,11 @@ class WaypointEditViewModel(
     fun loadWaypoint() {
         viewModelScope.launch {
             _uiState.value = WaypointEditUiState(isLoading = true)
+            if (waypointId == AppDestinations.NEW_WAYPOINT_ID) {
+                loadCreateMode()
+                return@launch
+            }
+
             runCatching {
                 waypointsRepository.getWaypointById(routeId, waypointId)
             }.onSuccess { waypoint ->
@@ -41,9 +59,12 @@ class WaypointEditViewModel(
                 }
                 loadedWaypoint = waypoint
                 _uiState.value = WaypointEditUiState(
+                    isCreateMode = false,
                     isLoading = false,
+                    screenTitle = "Редактирование точки",
+                    orderIndex = waypoint.orderIndex,
                     pointName = waypoint.pointName,
-                    estimatedArrivalText = waypoint.estimatedArrivalTime?.toString().orEmpty(),
+                    estimatedArrivalText = formatEta(waypoint.estimatedArrivalTime),
                     latitudeText = waypoint.latitude.toString(),
                     longitudeText = waypoint.longitude.toString()
                 )
@@ -57,63 +78,119 @@ class WaypointEditViewModel(
     }
 
     fun onPointNameChange(value: String) {
-        _uiState.value = _uiState.value.copy(pointName = value, errorMessage = null)
+        _uiState.value = _uiState.value.copy(
+            pointName = value,
+            pointNameError = null,
+            errorMessage = null,
+            infoMessage = null
+        )
     }
 
     fun onEstimatedArrivalChange(value: String) {
-        _uiState.value = _uiState.value.copy(estimatedArrivalText = value, errorMessage = null)
+        _uiState.value = _uiState.value.copy(
+            estimatedArrivalText = value,
+            estimatedArrivalError = null,
+            errorMessage = null,
+            infoMessage = null
+        )
     }
 
     fun onLatitudeChange(value: String) {
-        _uiState.value = _uiState.value.copy(latitudeText = value, errorMessage = null)
+        _uiState.value = _uiState.value.copy(
+            latitudeText = value,
+            latitudeError = null,
+            errorMessage = null,
+            infoMessage = null
+        )
     }
 
     fun onLongitudeChange(value: String) {
-        _uiState.value = _uiState.value.copy(longitudeText = value, errorMessage = null)
+        _uiState.value = _uiState.value.copy(
+            longitudeText = value,
+            longitudeError = null,
+            errorMessage = null,
+            infoMessage = null
+        )
     }
 
     fun save() {
         val state = _uiState.value
-        val source = loadedWaypoint ?: return
 
         if (state.pointName.isBlank()) {
-            _uiState.value = state.copy(errorMessage = "Название точки обязательно")
+            _uiState.value = state.copy(
+                pointNameError = "Введите название точки",
+                errorMessage = null
+            )
             return
         }
 
-        val latitude = state.latitudeText.toDoubleOrNull()
-        val longitude = state.longitudeText.toDoubleOrNull()
-        if (latitude == null || longitude == null) {
-            _uiState.value = state.copy(errorMessage = "Координаты должны быть числами")
+        val latitudeResult = validateLatitude(state.latitudeText)
+        val longitudeResult = validateLongitude(state.longitudeText)
+        if (latitudeResult.error != null || longitudeResult.error != null) {
+            _uiState.value = state.copy(
+                latitudeError = latitudeResult.error,
+                longitudeError = longitudeResult.error,
+                errorMessage = null
+            )
             return
         }
 
-        val eta = state.estimatedArrivalText.trim().let { value ->
-            if (value.isEmpty()) return@let null
-            value.toLongOrNull()
-        }
+        val eta = parseEta(state.estimatedArrivalText.trim())
         if (state.estimatedArrivalText.isNotBlank() && eta == null) {
-            _uiState.value = state.copy(errorMessage = "Время должно быть epoch millis")
+            _uiState.value = state.copy(
+                estimatedArrivalError = "Используй формат дд.мм.гггг чч:мм",
+                errorMessage = null
+            )
             return
         }
 
         viewModelScope.launch {
             _uiState.value = state.copy(
                 isSaving = true,
+                pointNameError = null,
+                estimatedArrivalError = null,
+                latitudeError = null,
+                longitudeError = null,
                 errorMessage = null,
+                infoMessage = null,
                 isSaved = false
             )
             runCatching {
-                val updated = source.copy(
-                    pointName = state.pointName.trim(),
-                    latitude = latitude,
-                    longitude = longitude,
-                    estimatedArrivalTime = eta
-                )
-                waypointsRepository.updateWaypoint(updated)
-            }.onSuccess {
+                if (state.isCreateMode || loadedWaypoint == null) {
+                    val created = Waypoint(
+                        id = "wp-$routeId-${System.currentTimeMillis()}",
+                        routeId = routeId,
+                        latitude = latitudeResult.value!!,
+                        longitude = longitudeResult.value!!,
+                        pointName = state.pointName.trim(),
+                        estimatedArrivalTime = eta,
+                        orderIndex = state.orderIndex
+                    )
+                    waypointsRepository.upsertWaypoint(created)
+                } else {
+                    val source = loadedWaypoint
+                        ?: throw IllegalStateException("Точка не найдена")
+                    val updated = source.copy(
+                        pointName = state.pointName.trim(),
+                        latitude = latitudeResult.value!!,
+                        longitude = longitudeResult.value!!,
+                        estimatedArrivalTime = eta,
+                        orderIndex = state.orderIndex
+                    )
+                    waypointsRepository.updateWaypoint(updated)
+                }
+            }.onSuccess { saved ->
+                loadedWaypoint = saved
                 _uiState.value = _uiState.value.copy(
+                    isCreateMode = false,
                     isSaving = false,
+                    screenTitle = "Редактирование точки",
+                    orderIndex = saved.orderIndex,
+                    pointName = saved.pointName,
+                    estimatedArrivalText = formatEta(saved.estimatedArrivalTime),
+                    latitudeText = saved.latitude.toString(),
+                    longitudeText = saved.longitude.toString(),
+                    infoMessage = "Точка сохранена",
                     isSaved = true
                 )
             }.onFailure { error ->
@@ -128,6 +205,84 @@ class WaypointEditViewModel(
     fun onSavedHandled() {
         _uiState.value = _uiState.value.copy(isSaved = false)
     }
+
+    private suspend fun loadCreateMode() {
+        runCatching {
+            val count = waypointsRepository.getWaypointCount(routeId)
+            val defaultPoint = resolveDefaultPoint(count)
+            val eta = System.currentTimeMillis() + (count + 1) * 3_600_000L
+            WaypointEditUiState(
+                isCreateMode = true,
+                isLoading = false,
+                screenTitle = "Создание точки",
+                orderIndex = count,
+                pointName = "Точка ${count + 1}",
+                estimatedArrivalText = formatEta(eta),
+                latitudeText = defaultPoint.latitude.toString(),
+                longitudeText = defaultPoint.longitude.toString(),
+                infoMessage = "Используй координаты маршрута или введи вручную"
+            )
+        }.onSuccess { state ->
+            _uiState.value = state
+        }.onFailure { error ->
+            _uiState.value = WaypointEditUiState(
+                isCreateMode = true,
+                isLoading = false,
+                screenTitle = "Создание точки",
+                errorMessage = error.message ?: "Ошибка инициализации формы"
+            )
+        }
+    }
+
+    private suspend fun resolveDefaultPoint(orderIndex: Int): GeoPoint {
+        val userId = authRepository.currentUser.value?.id
+        if (userId != null) {
+            val route = routesRepository.getRouteById(userId, routeId)
+            val geometry = route?.geometry.orEmpty()
+            if (geometry.isNotEmpty()) {
+                val geometryIndex = orderIndex.coerceAtMost(geometry.lastIndex)
+                return geometry[geometryIndex]
+            }
+        }
+        val existing = waypointsRepository.getWaypoints(routeId)
+        if (existing.isNotEmpty()) {
+            val last = existing.last()
+            return GeoPoint(last.latitude, last.longitude)
+        }
+        return GeoPoint(59.9386, 30.3141)
+    }
+
+    private fun formatEta(timestamp: Long?): String {
+        return timestamp?.let { etaFormatter.format(Date(it)) }.orEmpty()
+    }
+
+    private fun parseEta(text: String): Long? {
+        if (text.isBlank()) return null
+        return runCatching { etaFormatter.parse(text)?.time }.getOrNull()
+    }
+
+    private fun validateLatitude(raw: String): ValidationResult {
+        val value = raw.trim().toDoubleOrNull()
+            ?: return ValidationResult(error = "Введите число от -90 до 90")
+        if (value !in -90.0..90.0) {
+            return ValidationResult(error = "Широта должна быть в диапазоне -90..90")
+        }
+        return ValidationResult(value = value)
+    }
+
+    private fun validateLongitude(raw: String): ValidationResult {
+        val value = raw.trim().toDoubleOrNull()
+            ?: return ValidationResult(error = "Введите число от -180 до 180")
+        if (value !in -180.0..180.0) {
+            return ValidationResult(error = "Долгота должна быть в диапазоне -180..180")
+        }
+        return ValidationResult(value = value)
+    }
+
+    private data class ValidationResult(
+        val value: Double? = null,
+        val error: String? = null
+    )
 
     companion object {
         fun factory(routeId: String, waypointId: String): ViewModelProvider.Factory {

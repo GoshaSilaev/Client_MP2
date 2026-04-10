@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,11 +18,12 @@ class WaypointsListViewModel(
     private val authRepository = AppContainer.authRepository
     private val routesRepository = AppContainer.routesRepository
     private val waypointsRepository = AppContainer.waypointsRepository
+    private val weatherRepository = AppContainer.weatherRepository
 
     private val _uiState = MutableStateFlow<WaypointsListUiState>(WaypointsListUiState.Loading)
     val uiState: StateFlow<WaypointsListUiState> = _uiState.asStateFlow()
 
-    fun loadWaypoints() {
+    fun loadWaypoints(selectedWaypointId: String? = null) {
         viewModelScope.launch {
             _uiState.value = WaypointsListUiState.Loading
             val userId = authRepository.currentUser.value?.id
@@ -35,13 +38,40 @@ class WaypointsListViewModel(
                     throw IllegalStateException("Маршрут не найден")
                 }
                 val waypoints = waypointsRepository.getWaypoints(routeId)
-                route to waypoints
-            }.onSuccess { (route, waypoints) ->
-                _uiState.value = if (waypoints.isEmpty()) {
-                    WaypointsListUiState.Empty(route.id, route.routeName)
-                } else {
-                    WaypointsListUiState.Content(route.id, route.routeName, waypoints)
+                val items = coroutineScope {
+                    waypoints.map { waypoint ->
+                        async {
+                            val bundleResult = runCatching {
+                                weatherRepository.getForecastBundleByWaypointId(waypoint.id)
+                            }
+                            WaypointListItem(
+                                waypoint = waypoint,
+                                quickStatus = bundleResult.getOrNull()?.aggregatedForecast?.conditionStatus,
+                                statusErrorMessage = bundleResult.exceptionOrNull()?.message
+                            )
+                        }
+                    }.map { deferred -> deferred.await() }
                 }
+                route to items
+            }.onSuccess { (route, items) ->
+                if (items.isEmpty()) {
+                    _uiState.value = WaypointsListUiState.Empty(
+                        routeId = route.id,
+                        routeName = route.routeName,
+                        routeGeometry = route.geometry
+                    )
+                    return@onSuccess
+                }
+
+                val targetId = selectedWaypointId ?: items.first().waypoint.id
+                val hasTarget = items.any { it.waypoint.id == targetId }
+                _uiState.value = WaypointsListUiState.Content(
+                    routeId = route.id,
+                    routeName = route.routeName,
+                    routeGeometry = route.geometry,
+                    waypoints = items,
+                    selectedWaypointId = if (hasTarget) targetId else items.first().waypoint.id
+                )
             }.onFailure { error ->
                 _uiState.value = WaypointsListUiState.Error(
                     error.message ?: "Не удалось загрузить ключевые точки"
@@ -50,21 +80,14 @@ class WaypointsListViewModel(
         }
     }
 
-    fun addWaypoint() {
-        viewModelScope.launch {
-            runCatching {
-                waypointsRepository.createWaypoint(routeId = routeId)
-            }.onFailure { error ->
-                _uiState.value = WaypointsListUiState.Error(
-                    error.message ?: "Не удалось добавить точку"
-                )
-                return@launch
-            }
-            loadWaypoints()
-        }
+    fun selectWaypoint(waypointId: String) {
+        val state = _uiState.value as? WaypointsListUiState.Content ?: return
+        if (state.selectedWaypointId == waypointId) return
+        _uiState.value = state.copy(selectedWaypointId = waypointId)
     }
 
     fun deleteWaypoint(waypointId: String) {
+        val previouslySelected = (_uiState.value as? WaypointsListUiState.Content)?.selectedWaypointId
         viewModelScope.launch {
             runCatching {
                 waypointsRepository.deleteWaypoint(routeId, waypointId)
@@ -74,7 +97,8 @@ class WaypointsListViewModel(
                 )
                 return@launch
             }
-            loadWaypoints()
+            val nextSelected = if (previouslySelected == waypointId) null else previouslySelected
+            loadWaypoints(selectedWaypointId = nextSelected)
         }
     }
 

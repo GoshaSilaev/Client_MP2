@@ -6,16 +6,22 @@ import com.example.myapplication.core.di.AppContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SettingsViewModel : ViewModel() {
 
     private val authRepository = AppContainer.authRepository
+    private val settingsRepository = AppContainer.settingsRepository
 
-    private val _uiState = MutableStateFlow(
-        SettingsUiState(currentEmail = authRepository.currentUser.value?.email.orEmpty())
-    )
+    private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    init {
+        observeAuth()
+        observeSettings()
+    }
 
     fun logout() {
         if (_uiState.value.isLoggingOut) return
@@ -28,21 +34,76 @@ class SettingsViewModel : ViewModel() {
             )
             runCatching { authRepository.logout() }
                 .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        isLoggingOut = false,
-                        logoutCompleted = true
-                    )
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoggingOut = false,
+                            logoutCompleted = true
+                        )
+                    }
                 }
                 .onFailure { error ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoggingOut = false,
-                        errorMessage = error.message ?: "Ошибка выхода из аккаунта"
-                    )
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoggingOut = false,
+                            errorMessage = error.message ?: "Ошибка выхода из аккаунта"
+                        )
+                    }
                 }
         }
     }
 
+    fun onDemoDataEnabledChange(enabled: Boolean) {
+        updateSettings { settingsRepository.setDemoDataEnabled(enabled) }
+    }
+
+    fun onUseImperialUnitsChange(enabled: Boolean) {
+        updateSettings { settingsRepository.setUseImperialUnits(enabled) }
+    }
+
     fun onLogoutHandled() {
         _uiState.value = _uiState.value.copy(logoutCompleted = false)
+    }
+
+    private fun observeAuth() {
+        viewModelScope.launch {
+            authRepository.currentUser.collect { user ->
+                _uiState.update { state ->
+                    state.copy(currentEmail = user?.email.orEmpty())
+                }
+            }
+        }
+    }
+
+    private fun observeSettings() {
+        viewModelScope.launch {
+            settingsRepository.settingsFlow.collect { settings ->
+                _uiState.update { state ->
+                    state.copy(
+                        isFirstLaunch = settings.isFirstLaunch,
+                        demoDataEnabled = settings.demoDataEnabled,
+                        useImperialUnits = settings.useImperialUnits
+                    )
+                }
+            }
+        }
+    }
+
+    private fun updateSettings(action: suspend () -> Unit) {
+        if (_uiState.value.isUpdatingSettings) return
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    isUpdatingSettings = true,
+                    errorMessage = null
+                )
+            }
+            runCatching { action() }
+                .onFailure { error ->
+                    _uiState.update { state ->
+                        state.copy(errorMessage = error.message ?: "Ошибка обновления настроек")
+                    }
+                }
+            _uiState.update { state -> state.copy(isUpdatingSettings = false) }
+        }
     }
 }

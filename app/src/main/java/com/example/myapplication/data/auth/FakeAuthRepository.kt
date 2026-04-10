@@ -4,8 +4,11 @@ import com.example.myapplication.model.UserProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 
-class FakeAuthRepository : AuthRepository {
+class FakeAuthRepository(
+    private val sessionStore: AuthSessionStore
+) : AuthRepository {
 
     private val userPasswords = mutableMapOf<String, String>()
     private val userProfiles = mutableMapOf<String, UserProfile>()
@@ -21,11 +24,31 @@ class FakeAuthRepository : AuthRepository {
         )
         userPasswords[demoUser.email] = "123456"
         userProfiles[demoUser.email] = demoUser
+
+        val restoredUser = runBlocking {
+            runCatching { sessionStore.loadActiveSession() }.getOrNull()
+        }
+        if (restoredUser != null) {
+            userProfiles[restoredUser.email] = restoredUser
+            if (!userPasswords.containsKey(restoredUser.email)) {
+                userPasswords[restoredUser.email] = "123456"
+            }
+            _currentUser.value = restoredUser
+        }
     }
 
     override suspend fun hasActiveSession(): Boolean {
-        delay(700)
-        return _currentUser.value != null
+        delay(450)
+        val existing = _currentUser.value
+        if (existing != null) return true
+
+        val restoredUser = sessionStore.loadActiveSession()
+        if (restoredUser != null) {
+            userProfiles[restoredUser.email] = restoredUser
+            _currentUser.value = restoredUser
+            return true
+        }
+        return false
     }
 
     override suspend fun login(email: String, password: String): Result<UserProfile> {
@@ -51,6 +74,7 @@ class FakeAuthRepository : AuthRepository {
                         email = normalizedEmail
                     )
                 _currentUser.value = user
+                sessionStore.saveActiveSession(user)
                 Result.success(user)
             }
         }
@@ -76,6 +100,7 @@ class FakeAuthRepository : AuthRepository {
                 userPasswords[normalizedEmail] = password
                 userProfiles[normalizedEmail] = user
                 _currentUser.value = user
+                sessionStore.saveActiveSession(user)
                 Result.success(user)
             }
         }
@@ -83,6 +108,7 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun logout() {
         delay(300)
+        sessionStore.clearActiveSession()
         _currentUser.value = null
     }
 }
