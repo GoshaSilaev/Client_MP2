@@ -27,9 +27,20 @@ class RoomWeatherRepository(
 
     override suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle? {
         delay(380)
+        val stored = loadStoredForecasts(waypointId)
         val scenario = MockScenarioCatalog.scenarioForWaypointId(waypointId)
         when (scenario) {
-            MockForecastScenario.ERROR -> throw IllegalStateException("Mock ошибка загрузки прогноза")
+            MockForecastScenario.ERROR -> {
+                if (stored.isNotEmpty()) {
+                    return toBundle(
+                        waypointId = waypointId,
+                        items = stored,
+                        isStale = true,
+                        message = "Показан последний сохраненный прогноз. Обновление сейчас недоступно."
+                    )
+                }
+                throw IllegalStateException("Mock ошибка загрузки прогноза")
+            }
             MockForecastScenario.EMPTY -> {
                 weatherForecastDao.deleteByWaypointId(waypointId)
                 return WaypointForecastBundle(
@@ -42,7 +53,6 @@ class RoomWeatherRepository(
             else -> Unit
         }
 
-        val stored = weatherForecastDao.getByWaypointId(waypointId).map { entity -> entity.toDomain() }
         if (stored.isNotEmpty()) return toBundle(waypointId, stored)
 
         val iteration = refreshIterationByWaypointId[waypointId] ?: 0
@@ -55,8 +65,22 @@ class RoomWeatherRepository(
         delay(520)
         val waypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
         if (waypointIds.isEmpty()) return emptyList()
-        return waypointIds.mapNotNull { waypointId ->
-            getForecastBundleByWaypointId(waypointId)
+        return waypointIds.map { waypointId ->
+            runCatching {
+                getForecastBundleByWaypointId(waypointId)
+            }.getOrElse { error ->
+                WaypointForecastBundle(
+                    waypointId = waypointId,
+                    sourceForecasts = emptyList(),
+                    aggregatedForecast = null,
+                    isStale = true,
+                    message = error.message ?: "Не удалось загрузить прогноз"
+                )
+            } ?: WaypointForecastBundle(
+                waypointId = waypointId,
+                sourceForecasts = emptyList(),
+                aggregatedForecast = null
+            )
         }
     }
 
@@ -69,7 +93,12 @@ class RoomWeatherRepository(
         waypointIds.forEach { waypointId ->
             val scenario = MockScenarioCatalog.scenarioForWaypointId(waypointId)
             when (scenario) {
-                MockForecastScenario.ERROR -> throw IllegalStateException("Mock ошибка обновления прогноза")
+                MockForecastScenario.ERROR -> {
+                    refreshed += loadStoredBundleOrFallback(
+                        waypointId = waypointId,
+                        message = "Не удалось обновить прогноз. Показана последняя сохраненная версия."
+                    )
+                }
                 MockForecastScenario.EMPTY -> {
                     weatherForecastDao.deleteByWaypointId(waypointId)
                     refreshed += WaypointForecastBundle(
@@ -91,6 +120,32 @@ class RoomWeatherRepository(
         return refreshed
     }
 
+    private suspend fun loadStoredBundleOrFallback(
+        waypointId: String,
+        message: String
+    ): WaypointForecastBundle {
+        val stored = loadStoredForecasts(waypointId)
+        if (stored.isNotEmpty()) {
+            return toBundle(
+                waypointId = waypointId,
+                items = stored,
+                isStale = true,
+                message = message
+            )
+        }
+        return WaypointForecastBundle(
+            waypointId = waypointId,
+            sourceForecasts = emptyList(),
+            aggregatedForecast = null,
+            isStale = true,
+            message = message
+        )
+    }
+
+    private suspend fun loadStoredForecasts(waypointId: String): List<WeatherForecast> {
+        return weatherForecastDao.getByWaypointId(waypointId).map { entity -> entity.toDomain() }
+    }
+
     private suspend fun persistBundle(bundle: WaypointForecastBundle) {
         weatherForecastDao.deleteByWaypointId(bundle.waypointId)
         val entities = bundle.sourceForecasts.map { forecast -> forecast.toEntity() } +
@@ -102,7 +157,9 @@ class RoomWeatherRepository(
 
     private fun toBundle(
         waypointId: String,
-        items: List<WeatherForecast>
+        items: List<WeatherForecast>,
+        isStale: Boolean = false,
+        message: String? = null
     ): WaypointForecastBundle {
         val aggregated = items.firstOrNull { forecast -> forecast.sourceType == "AGGREGATED" }
         val sources = items
@@ -111,7 +168,9 @@ class RoomWeatherRepository(
         return WaypointForecastBundle(
             waypointId = waypointId,
             sourceForecasts = sources,
-            aggregatedForecast = aggregated
+            aggregatedForecast = aggregated,
+            isStale = isStale,
+            message = message
         )
     }
 

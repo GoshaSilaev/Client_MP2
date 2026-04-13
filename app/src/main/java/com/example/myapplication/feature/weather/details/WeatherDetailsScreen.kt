@@ -106,6 +106,14 @@ fun WeatherDetailsScreen(
                             )
                         }
                     }
+                    if (!uiState.message.isNullOrBlank()) {
+                        item {
+                            AppMessageCard(
+                                message = uiState.message,
+                                tone = if (uiState.isStale) MessageTone.Warning else MessageTone.Info
+                            )
+                        }
+                    }
                     item {
                         AppMessageCard(
                             message = if (uiState.useImperialUnits) {
@@ -305,7 +313,9 @@ private fun WeatherDetailsPreview() {
                         conditionStatus = WeatherConditionStatus.ATTENTION
                     )
                 ),
-                statusExplanation = "Итоговый статус: Внимание. Причины: ветер > 12 м/с"
+                statusExplanation = "Итоговый статус: Внимание. Причины: ветер > 12 м/с",
+                isStale = true,
+                message = "Показан последний сохраненный прогноз."
             ),
             onBack = {},
             onRetry = {}

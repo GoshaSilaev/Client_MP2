@@ -66,10 +66,13 @@ class RouteDetailsViewModel(
             )
             runCatching { refreshRouteForecastUseCase(routeId) }
                 .onSuccess { bundles ->
+                    val staleCount = bundles.count { bundle -> bundle.isStale }
                     _uiState.value = state.copy(
                         isMockRequestInProgress = false,
                         infoMessage = if (bundles.isEmpty()) {
                             "Нет ключевых точек для запроса прогноза"
+                        } else if (staleCount > 0) {
+                            "Прогноз обновлен частично. Для $staleCount точек оставлена последняя сохраненная версия."
                         } else {
                             "Mock-прогноз обновлен для ${bundles.size} точек"
                         }

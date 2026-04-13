@@ -7,7 +7,9 @@ data class RouteForecastItem(
     val pointName: String,
     val estimatedArrivalTime: Long?,
     val sourceCount: Int,
-    val aggregatedForecast: WeatherForecast?
+    val aggregatedForecast: WeatherForecast?,
+    val isStale: Boolean = false,
+    val message: String? = null
 )
 
 sealed interface RouteForecastUiState {

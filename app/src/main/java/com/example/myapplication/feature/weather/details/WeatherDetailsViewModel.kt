@@ -56,7 +56,9 @@ class WeatherDetailsViewModel(
                         statusExplanation = statusSource?.let { WeatherStatusExplainer.explain(it) }
                             ?: "Недостаточно данных для объяснения статуса",
                         isMockData = true,
-                        useImperialUnits = useImperialUnits
+                        useImperialUnits = useImperialUnits,
+                        isStale = bundle?.isStale == true,
+                        message = bundle?.message
                     )
                 }
             }.onFailure { error ->

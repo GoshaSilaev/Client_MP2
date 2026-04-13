@@ -55,11 +55,7 @@ class RouteForecastViewModel(
                         routeName = routeName,
                         items = items,
                         useImperialUnits = useImperialUnits,
-                        infoMessage = if (items.any { it.aggregatedForecast == null }) {
-                            "Часть точек без агрегированного прогноза"
-                        } else {
-                            null
-                        }
+                        infoMessage = buildInfoMessage(items)
                     )
                 }
             }.onFailure { error ->
@@ -86,11 +82,7 @@ class RouteForecastViewModel(
                     items = items,
                     useImperialUnits = useImperialUnits,
                     isRefreshing = false,
-                    infoMessage = if (items.any { it.aggregatedForecast == null }) {
-                        "Прогноз обновлен, но часть точек без результата"
-                    } else {
-                        "Прогноз обновлен"
-                    },
+                    infoMessage = buildRefreshMessage(items),
                     errorMessage = null
                 )
             }.onFailure { error ->
@@ -114,8 +106,30 @@ class RouteForecastViewModel(
                 pointName = waypoint.pointName,
                 estimatedArrivalTime = waypoint.estimatedArrivalTime,
                 sourceCount = bundle?.sourceForecasts?.size ?: 0,
-                aggregatedForecast = bundle?.aggregatedForecast
+                aggregatedForecast = bundle?.aggregatedForecast,
+                isStale = bundle?.isStale == true,
+                message = bundle?.message
             )
+        }
+    }
+
+    private fun buildInfoMessage(items: List<RouteForecastItem>): String? {
+        val staleCount = items.count { it.isStale }
+        val emptyCount = items.count { it.aggregatedForecast == null }
+        return when {
+            staleCount > 0 -> "Часть точек показана из последнего сохраненного прогноза"
+            emptyCount > 0 -> "Часть точек без агрегированного прогноза"
+            else -> null
+        }
+    }
+
+    private fun buildRefreshMessage(items: List<RouteForecastItem>): String {
+        val staleCount = items.count { it.isStale }
+        val emptyCount = items.count { it.aggregatedForecast == null }
+        return when {
+            staleCount > 0 -> "Прогноз обновлен частично. Для части точек сохранена предыдущая версия."
+            emptyCount > 0 -> "Прогноз обновлен, но часть точек без результата"
+            else -> "Прогноз обновлен"
         }
     }
 

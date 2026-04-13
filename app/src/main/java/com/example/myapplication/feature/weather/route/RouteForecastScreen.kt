@@ -176,6 +176,18 @@ private fun RouteForecastCard(
         title = item.pointName,
         subtitle = "ETA: ${formatTimestampOrDash(item.estimatedArrivalTime)} · источников: ${item.sourceCount}"
     ) {
+        if (item.isStale && !item.message.isNullOrBlank()) {
+            AppMessageCard(
+                message = item.message,
+                tone = MessageTone.Warning
+            )
+        } else if (!item.message.isNullOrBlank()) {
+            AppMessageCard(
+                message = item.message,
+                tone = MessageTone.Info
+            )
+        }
+
         val aggregated = item.aggregatedForecast
         if (aggregated == null) {
             AppMessageCard(
@@ -246,6 +258,8 @@ private fun RouteForecastPreview() {
                         pointName = "Старт",
                         estimatedArrivalTime = System.currentTimeMillis() + 3_600_000,
                         sourceCount = 3,
+                        isStale = true,
+                        message = "Показан последний сохраненный прогноз.",
                         aggregatedForecast = WeatherForecast(
                             id = "wf-1",
                             waypointId = "wp-1",
