@@ -99,6 +99,13 @@ fun WaypointEditScreen(
                                     )
                                 }
                             }
+                        ),
+                        geoPoints = listOfNotNull(
+                            uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
+                                uiState.longitudeText.toDoubleOrNull()?.let { longitude ->
+                                    GeoPoint(latitude, longitude)
+                                }
+                            }
                         )
                     )
                 }

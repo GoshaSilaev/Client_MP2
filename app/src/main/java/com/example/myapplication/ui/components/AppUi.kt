@@ -1,12 +1,15 @@
 package com.example.myapplication.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -19,7 +22,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.ui.format.displayLabel
 
@@ -205,6 +215,7 @@ fun RouteMapPlaceholderCard(
     details: String?,
     geometryPreview: List<String>,
     modifier: Modifier = Modifier,
+    geoPoints: List<GeoPoint> = emptyList(),
     footer: String = "Локальная схема связана с навигацией. Реальный map SDK подключим на этапе backend-интеграции."
 ) {
     AppSectionCard(
@@ -219,6 +230,10 @@ fun RouteMapPlaceholderCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        RouteSketchMap(
+            geoPoints = geoPoints,
+            modifier = Modifier.fillMaxWidth()
+        )
         if (geometryPreview.isEmpty()) {
             Text(
                 text = "Геометрия пока не задана. Добавь опорные точки, чтобы собрать маршрут.",
@@ -240,6 +255,87 @@ fun RouteMapPlaceholderCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp)
         )
+    }
+}
+
+@Composable
+private fun RouteSketchMap(
+    geoPoints: List<GeoPoint>,
+    modifier: Modifier = Modifier,
+    height: Dp = 150.dp
+) {
+    val containerColor = MaterialTheme.colorScheme.surfaceVariant
+    val lineColor = MaterialTheme.colorScheme.primary
+    val pointColor = MaterialTheme.colorScheme.tertiary
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .background(
+                color = containerColor,
+                shape = RoundedCornerShape(18.dp)
+            )
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(10.dp)
+        ) {
+            clipRect {
+                drawRoundRect(
+                    color = borderColor,
+                    style = Stroke(width = 2f)
+                )
+
+                if (geoPoints.isEmpty()) return@Canvas
+
+                val left = geoPoints.minOf { point -> point.longitude.toFloat() }
+                val right = geoPoints.maxOf { point -> point.longitude.toFloat() }
+                val top = geoPoints.maxOf { point -> point.latitude.toFloat() }
+                val bottom = geoPoints.minOf { point -> point.latitude.toFloat() }
+
+                val horizontalSpan = (right - left).takeIf { span -> span > 0f } ?: 1f
+                val verticalSpan = (top - bottom).takeIf { span -> span > 0f } ?: 1f
+                val padding = 14f
+                val usableWidth = size.width - padding * 2
+                val usableHeight = size.height - padding * 2
+
+                val points = geoPoints.map { point ->
+                    val x = padding + ((point.longitude.toFloat() - left) / horizontalSpan) * usableWidth
+                    val y = padding + ((top - point.latitude.toFloat()) / verticalSpan) * usableHeight
+                    androidx.compose.ui.geometry.Offset(x, y)
+                }
+
+                if (points.size > 1) {
+                    val path = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { point ->
+                            lineTo(point.x, point.y)
+                        }
+                    }
+                    drawPath(
+                        path = path,
+                        color = lineColor,
+                        style = Stroke(width = 5f, cap = StrokeCap.Round)
+                    )
+                }
+
+                points.forEachIndexed { index, point ->
+                    val radius = when (index) {
+                        0 -> 8f
+                        points.lastIndex -> 7f
+                        else -> 6f
+                    }
+                    drawCircle(
+                        color = if (index == 0) lineColor else pointColor,
+                        radius = radius,
+                        center = point,
+                        style = Fill
+                    )
+                }
+            }
+        }
     }
 }
 

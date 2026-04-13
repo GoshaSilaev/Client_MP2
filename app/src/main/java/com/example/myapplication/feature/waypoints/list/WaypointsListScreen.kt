@@ -98,6 +98,7 @@ fun WaypointsListScreen(
                         subtitle = uiState.routeName,
                         details = "Маршрут готов, но ключевые точки еще не добавлены.",
                         geometryPreview = uiState.routeGeometry.take(4).map { formatGeoPoint(it) },
+                        geoPoints = uiState.routeGeometry,
                         modifier = Modifier.fillMaxWidth()
                     )
                     AppEmptyState(
@@ -126,6 +127,7 @@ fun WaypointsListScreen(
                             "Выбрана точка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
                         } ?: "Выбери точку, чтобы быстро проверить координаты и статус.",
                         geometryPreview = uiState.routeGeometry.take(4).map { formatGeoPoint(it) },
+                        geoPoints = uiState.routeGeometry,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)

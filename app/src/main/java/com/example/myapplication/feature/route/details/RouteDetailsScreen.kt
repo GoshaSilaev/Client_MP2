@@ -105,7 +105,8 @@ fun RouteDetailsScreen(
                         RouteMapPlaceholderCard(
                             subtitle = "Маршрут обновлен ${formatTimestamp(uiState.route.updatedAt)}",
                             details = "Геометрия: ${uiState.route.geometry.size} точек · ETA по точкам сохраняется локально",
-                            geometryPreview = uiState.route.geometry.take(4).map { formatGeoPoint(it) }
+                            geometryPreview = uiState.route.geometry.take(4).map { formatGeoPoint(it) },
+                            geoPoints = uiState.route.geometry
                         )
                     }
                     if (uiState.infoMessage != null) {

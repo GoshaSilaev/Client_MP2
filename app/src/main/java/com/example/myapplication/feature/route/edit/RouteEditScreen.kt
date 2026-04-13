@@ -148,7 +148,8 @@ fun RouteEditScreen(
                 RouteMapPlaceholderCard(
                     subtitle = uiState.routeType.displayLabel(),
                     details = "Точек геометрии: ${uiState.geometryPointCount} · длина ${formatDistanceKm(uiState.totalDistanceKm, digits = 2)}",
-                    geometryPreview = uiState.geometryPoints.take(4).map { formatGeoPoint(it, digits = 5) }
+                    geometryPreview = uiState.geometryPoints.take(4).map { formatGeoPoint(it, digits = 5) },
+                    geoPoints = uiState.geometryPoints
                 )
             }
 

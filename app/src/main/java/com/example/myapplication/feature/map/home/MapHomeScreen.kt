@@ -109,6 +109,7 @@ fun MapHomeScreen(
                         subtitle = "Маршрутов пока нет",
                         details = "Создай первый маршрут, затем добавь геометрию, точки и локальный прогноз.",
                         geometryPreview = emptyList(),
+                        geoPoints = emptyList(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!uiState.infoMessage.isNullOrBlank()) {
@@ -149,6 +150,7 @@ fun MapHomeScreen(
                         subtitle = "Текущий маршрут: ${selected.route.routeName}",
                         details = "${selected.route.routeType.displayLabel()} · ${formatDistanceKm(selected.route.totalDistance, digits = 2)} · точек геометрии: ${selected.route.geometry.size}",
                         geometryPreview = selected.route.geometry.take(4).map(::formatGeoPoint),
+                        geoPoints = selected.route.geometry,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
