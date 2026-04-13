@@ -26,6 +26,7 @@ import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.RouteMapPlaceholderCard
+import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
@@ -104,6 +105,16 @@ fun WaypointEditScreen(
                             uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
                                 uiState.longitudeText.toDoubleOrNull()?.let { longitude ->
                                     GeoPoint(latitude, longitude)
+                                }
+                            }
+                        ),
+                        markers = listOfNotNull(
+                            uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
+                                uiState.longitudeText.toDoubleOrNull()?.let { longitude ->
+                                    RouteSketchMarker(
+                                        point = GeoPoint(latitude, longitude),
+                                        isSelected = true
+                                    )
                                 }
                             }
                         )

@@ -31,6 +31,7 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.RouteMapPlaceholderCard
+import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatGeoPoint
@@ -99,6 +100,7 @@ fun WaypointsListScreen(
                         details = "Маршрут готов, но ключевые точки еще не добавлены.",
                         geometryPreview = uiState.routeGeometry.take(4).map { formatGeoPoint(it) },
                         geoPoints = uiState.routeGeometry,
+                        markers = emptyList(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     AppEmptyState(
@@ -128,6 +130,16 @@ fun WaypointsListScreen(
                         } ?: "Выбери точку, чтобы быстро проверить координаты и статус.",
                         geometryPreview = uiState.routeGeometry.take(4).map { formatGeoPoint(it) },
                         geoPoints = uiState.routeGeometry,
+                        markers = uiState.waypoints.map { item ->
+                            RouteSketchMarker(
+                                point = GeoPoint(
+                                    item.waypoint.latitude,
+                                    item.waypoint.longitude
+                                ),
+                                status = item.quickStatus,
+                                isSelected = item.waypoint.id == uiState.selectedWaypointId
+                            )
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)

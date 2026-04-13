@@ -28,6 +28,7 @@ import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.MetricBadge
 import com.example.myapplication.ui.components.RouteMapPlaceholderCard
+import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.format.displayLabel
@@ -106,7 +107,15 @@ fun RouteDetailsScreen(
                             subtitle = "Маршрут обновлен ${formatTimestamp(uiState.route.updatedAt)}",
                             details = "Геометрия: ${uiState.route.geometry.size} точек · ETA по точкам сохраняется локально",
                             geometryPreview = uiState.route.geometry.take(4).map { formatGeoPoint(it) },
-                            geoPoints = uiState.route.geometry
+                            geoPoints = uiState.route.geometry,
+                            markers = uiState.waypoints.map { waypoint ->
+                                RouteSketchMarker(
+                                    point = com.example.myapplication.model.GeoPoint(
+                                        waypoint.latitude,
+                                        waypoint.longitude
+                                    )
+                                )
+                            }
                         )
                     }
                     if (uiState.infoMessage != null) {

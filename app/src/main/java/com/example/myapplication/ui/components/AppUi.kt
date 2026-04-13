@@ -41,6 +41,12 @@ enum class MessageTone {
     Neutral
 }
 
+data class RouteSketchMarker(
+    val point: GeoPoint,
+    val status: WeatherConditionStatus? = null,
+    val isSelected: Boolean = false
+)
+
 @Composable
 fun AppSectionCard(
     title: String,
@@ -216,6 +222,7 @@ fun RouteMapPlaceholderCard(
     geometryPreview: List<String>,
     modifier: Modifier = Modifier,
     geoPoints: List<GeoPoint> = emptyList(),
+    markers: List<RouteSketchMarker> = emptyList(),
     footer: String = "Локальная схема связана с навигацией. Реальный map SDK подключим на этапе backend-интеграции."
 ) {
     AppSectionCard(
@@ -232,6 +239,7 @@ fun RouteMapPlaceholderCard(
         }
         RouteSketchMap(
             geoPoints = geoPoints,
+            markers = markers,
             modifier = Modifier.fillMaxWidth()
         )
         if (geometryPreview.isEmpty()) {
@@ -261,6 +269,7 @@ fun RouteMapPlaceholderCard(
 @Composable
 private fun RouteSketchMap(
     geoPoints: List<GeoPoint>,
+    markers: List<RouteSketchMarker>,
     modifier: Modifier = Modifier,
     height: Dp = 150.dp
 ) {
@@ -268,6 +277,7 @@ private fun RouteSketchMap(
     val lineColor = MaterialTheme.colorScheme.primary
     val pointColor = MaterialTheme.colorScheme.tertiary
     val borderColor = MaterialTheme.colorScheme.outlineVariant
+    val selectedRingColor = MaterialTheme.colorScheme.primary
 
     Box(
         modifier = modifier
@@ -288,12 +298,16 @@ private fun RouteSketchMap(
                     style = Stroke(width = 2f)
                 )
 
-                if (geoPoints.isEmpty()) return@Canvas
+                val allPoints = buildList {
+                    addAll(geoPoints)
+                    addAll(markers.map { marker -> marker.point })
+                }
+                if (allPoints.isEmpty()) return@Canvas
 
-                val left = geoPoints.minOf { point -> point.longitude.toFloat() }
-                val right = geoPoints.maxOf { point -> point.longitude.toFloat() }
-                val top = geoPoints.maxOf { point -> point.latitude.toFloat() }
-                val bottom = geoPoints.minOf { point -> point.latitude.toFloat() }
+                val left = allPoints.minOf { point -> point.longitude.toFloat() }
+                val right = allPoints.maxOf { point -> point.longitude.toFloat() }
+                val top = allPoints.maxOf { point -> point.latitude.toFloat() }
+                val bottom = allPoints.minOf { point -> point.latitude.toFloat() }
 
                 val horizontalSpan = (right - left).takeIf { span -> span > 0f } ?: 1f
                 val verticalSpan = (top - bottom).takeIf { span -> span > 0f } ?: 1f
@@ -334,8 +348,41 @@ private fun RouteSketchMap(
                         style = Fill
                     )
                 }
+
+                markers.forEach { marker ->
+                    val point = marker.point
+                    val x = padding + ((point.longitude.toFloat() - left) / horizontalSpan) * usableWidth
+                    val y = padding + ((top - point.latitude.toFloat()) / verticalSpan) * usableHeight
+                    val center = androidx.compose.ui.geometry.Offset(x, y)
+                    if (marker.isSelected) {
+                        drawCircle(
+                            color = selectedRingColor,
+                            radius = 11f,
+                            center = center,
+                            style = Stroke(width = 3f)
+                        )
+                    }
+                    drawCircle(
+                        color = markerColor(marker.status, pointColor),
+                        radius = if (marker.isSelected) 7f else 6f,
+                        center = center,
+                        style = Fill
+                    )
+                }
             }
         }
+    }
+}
+
+private fun markerColor(
+    status: WeatherConditionStatus?,
+    fallback: Color
+): Color {
+    return when (status) {
+        WeatherConditionStatus.FAVORABLE -> Color(0xFF1E8E3E)
+        WeatherConditionStatus.ATTENTION -> Color(0xFFD09100)
+        WeatherConditionStatus.DANGEROUS -> Color(0xFFC62828)
+        null -> fallback
     }
 }
 
