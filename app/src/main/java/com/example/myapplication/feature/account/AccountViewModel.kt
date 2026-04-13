@@ -23,6 +23,54 @@ class AccountViewModel : ViewModel() {
         observeCurrentUser()
     }
 
+    fun syncNow() {
+        val currentUser = authRepository.currentUser.value
+            ?: run {
+                _uiState.update { state ->
+                    state.copy(errorMessage = "Активная сессия не найдена")
+                }
+                return
+            }
+        if (_uiState.value.isSyncing || _uiState.value.isLoggingOut) return
+
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    isSyncing = true,
+                    infoMessage = null,
+                    errorMessage = null
+                )
+            }
+
+            runCatching {
+                val now = System.currentTimeMillis()
+                val routes = getRoutesWithWaypointCountUseCase(currentUser.id)
+                val waypointCount = routes.sumOf { item -> item.waypointCount }
+                val updatedUser = currentUser.copy(lastSyncTimestamp = now)
+                userProfilesRepository.upsertProfile(updatedUser)
+                authRepository.updateCurrentUserProfile(updatedUser)
+                routes.size to waypointCount
+            }.onSuccess { (routeCount, waypointCount) ->
+                _uiState.update { state ->
+                    state.copy(
+                        isSyncing = false,
+                        lastSyncTimestamp = authRepository.currentUser.value?.lastSyncTimestamp
+                            ?: state.lastSyncTimestamp,
+                        infoMessage = "Mock sync завершена. Маршрутов: $routeCount, точек: $waypointCount",
+                        errorMessage = null
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { state ->
+                    state.copy(
+                        isSyncing = false,
+                        errorMessage = error.message ?: "Не удалось выполнить mock sync"
+                    )
+                }
+            }
+        }
+    }
+
     fun logout() {
         if (_uiState.value.isLoggingOut) return
 
@@ -30,6 +78,7 @@ class AccountViewModel : ViewModel() {
             _uiState.update { state ->
                 state.copy(
                     isLoggingOut = true,
+                    infoMessage = null,
                     errorMessage = null,
                     logoutCompleted = false
                 )
@@ -65,6 +114,7 @@ class AccountViewModel : ViewModel() {
                     _uiState.value = AccountUiState(
                         isLoading = false,
                         isAuthorized = false,
+                        isSyncing = false,
                         logoutCompleted = _uiState.value.logoutCompleted
                     )
                     return@collectLatest
@@ -102,8 +152,10 @@ class AccountViewModel : ViewModel() {
                     )
                 }.onSuccess { loadedState ->
                     _uiState.value = loadedState.copy(
+                        isSyncing = _uiState.value.isSyncing,
                         isLoggingOut = _uiState.value.isLoggingOut,
-                        logoutCompleted = _uiState.value.logoutCompleted
+                        logoutCompleted = _uiState.value.logoutCompleted,
+                        infoMessage = _uiState.value.infoMessage
                     )
                 }.onFailure { error ->
                     _uiState.update { state ->

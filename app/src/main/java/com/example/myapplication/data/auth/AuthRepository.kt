@@ -9,5 +9,6 @@ interface AuthRepository {
     suspend fun hasActiveSession(): Boolean
     suspend fun login(email: String, password: String): Result<UserProfile>
     suspend fun register(email: String, password: String): Result<UserProfile>
+    suspend fun updateCurrentUserProfile(user: UserProfile)
     suspend fun logout()
 }

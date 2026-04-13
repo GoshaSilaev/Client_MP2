@@ -397,6 +397,7 @@ fun RoutePlannerApp() {
             AccountScreen(
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
+                onSyncNow = viewModel::syncNow,
                 onLogout = viewModel::logout,
                 onOpenSettings = {
                     navController.navigate(AppDestinations.SETTINGS)

@@ -9,7 +9,9 @@ data class AccountUiState(
     val routeCount: Int = 0,
     val waypointCount: Int = 0,
     val routeSummaries: List<String> = emptyList(),
+    val isSyncing: Boolean = false,
     val isLoggingOut: Boolean = false,
     val logoutCompleted: Boolean = false,
+    val infoMessage: String? = null,
     val errorMessage: String? = null
 )

@@ -117,6 +117,26 @@ class FakeAuthRepository(
         }
     }
 
+    override suspend fun updateCurrentUserProfile(user: UserProfile) {
+        val normalizedEmail = user.email.trim().lowercase()
+        val current = _currentUser.value ?: throw IllegalStateException("Активная сессия не найдена")
+        val previousEmail = current.email.trim().lowercase()
+
+        val updatedUser = user.copy(email = normalizedEmail)
+        if (previousEmail != normalizedEmail) {
+            val password = userPasswords.remove(previousEmail)
+            if (password != null) {
+                userPasswords[normalizedEmail] = password
+            }
+            userProfiles.remove(previousEmail)
+        }
+
+        userProfiles[normalizedEmail] = updatedUser
+        _currentUser.value = updatedUser
+        sessionStore.saveActiveSession(updatedUser)
+        userProfilesRepository.upsertProfile(updatedUser)
+    }
+
     override suspend fun logout() {
         delay(300)
         sessionStore.clearActiveSession()

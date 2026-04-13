@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +31,7 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 fun AccountScreen(
     uiState: AccountUiState,
     onBack: () -> Unit,
+    onSyncNow: () -> Unit,
     onLogout: () -> Unit,
     onOpenSettings: () -> Unit,
     onLogoutSuccess: () -> Unit
@@ -144,6 +146,15 @@ fun AccountScreen(
                         )
                     }
 
+                    if (!uiState.infoMessage.isNullOrBlank()) {
+                        item {
+                            AppMessageCard(
+                                message = uiState.infoMessage,
+                                tone = MessageTone.Success
+                            )
+                        }
+                    }
+
                     if (!uiState.errorMessage.isNullOrBlank()) {
                         item {
                             AppMessageCard(
@@ -154,12 +165,24 @@ fun AccountScreen(
                     }
 
                     item {
-                        Button(
-                            onClick = onLogout,
-                            enabled = !uiState.isLoggingOut,
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(if (uiState.isLoggingOut) "Выход..." else "Выйти из аккаунта")
+                            OutlinedButton(
+                                onClick = onSyncNow,
+                                enabled = !uiState.isSyncing && !uiState.isLoggingOut,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (uiState.isSyncing) "Синхронизация..." else "Mock sync")
+                            }
+                            Button(
+                                onClick = onLogout,
+                                enabled = !uiState.isLoggingOut && !uiState.isSyncing,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (uiState.isLoggingOut) "Выход..." else "Выйти")
+                            }
                         }
                     }
                 }
@@ -225,6 +248,7 @@ private fun AccountScreenPreview() {
                 )
             ),
             onBack = {},
+            onSyncNow = {},
             onLogout = {},
             onOpenSettings = {},
             onLogoutSuccess = {}
