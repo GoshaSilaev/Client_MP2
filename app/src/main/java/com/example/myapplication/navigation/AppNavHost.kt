@@ -402,6 +402,8 @@ fun RoutePlannerApp() {
                 onSyncNow = viewModel::syncNow,
                 onExportBackup = viewModel::exportBackup,
                 onImportBackup = viewModel::importBackup,
+                onExportBackupToDocument = viewModel::exportBackupToDocument,
+                onImportBackupFromDocument = viewModel::importBackupFromDocument,
                 onLogout = viewModel::logout,
                 onOpenSettings = {
                     navController.navigate(AppDestinations.SETTINGS)

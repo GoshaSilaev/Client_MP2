@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.account
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
@@ -167,6 +168,97 @@ class AccountViewModel : ViewModel() {
                     state.copy(
                         isImportingBackup = false,
                         errorMessage = error.message ?: "Не удалось импортировать backup"
+                    )
+                }
+            }
+        }
+    }
+
+    fun exportBackupToDocument(destinationUri: Uri) {
+        val currentUser = authRepository.currentUser.value
+            ?: run {
+                _uiState.update { state -> state.copy(errorMessage = "Активная сессия не найдена") }
+                return
+            }
+        if (_uiState.value.isExportingBackup || _uiState.value.isImportingBackup || _uiState.value.isLoggingOut) {
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    isExportingBackup = true,
+                    infoMessage = null,
+                    errorMessage = null
+                )
+            }
+
+            runCatching {
+                routeBackupRepository.exportBackupToUri(currentUser.id, destinationUri)
+            }.onSuccess { result ->
+                _uiState.update { state ->
+                    state.copy(
+                        isExportingBackup = false,
+                        backupFilePath = result.filePath,
+                        backupExportedAt = result.exportedAt,
+                        backupRouteCount = result.routeCount,
+                        backupWaypointCount = result.waypointCount,
+                        backupForecastCount = result.forecastCount,
+                        infoMessage = "Backup сохранен в документ и локально. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        errorMessage = null
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { state ->
+                    state.copy(
+                        isExportingBackup = false,
+                        errorMessage = error.message ?: "Не удалось сохранить backup в документ"
+                    )
+                }
+            }
+        }
+    }
+
+    fun importBackupFromDocument(sourceUri: Uri) {
+        val currentUser = authRepository.currentUser.value
+            ?: run {
+                _uiState.update { state -> state.copy(errorMessage = "Активная сессия не найдена") }
+                return
+            }
+        if (_uiState.value.isImportingBackup || _uiState.value.isExportingBackup || _uiState.value.isLoggingOut) {
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    isImportingBackup = true,
+                    infoMessage = null,
+                    errorMessage = null
+                )
+            }
+
+            runCatching {
+                routeBackupRepository.importBackupFromUri(currentUser.id, sourceUri)
+            }.onSuccess { result ->
+                _uiState.update { state ->
+                    state.copy(
+                        isImportingBackup = false,
+                        backupFilePath = result.filePath,
+                        backupExportedAt = result.exportedAt,
+                        backupRouteCount = result.routeCount,
+                        backupWaypointCount = result.waypointCount,
+                        backupForecastCount = result.forecastCount,
+                        infoMessage = "Backup импортирован из документа. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        errorMessage = null
+                    )
+                }
+                reload()
+            }.onFailure { error ->
+                _uiState.update { state ->
+                    state.copy(
+                        isImportingBackup = false,
+                        errorMessage = error.message ?: "Не удалось импортировать backup из документа"
                     )
                 }
             }

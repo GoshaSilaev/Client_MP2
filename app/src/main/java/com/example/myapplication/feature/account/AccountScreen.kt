@@ -1,5 +1,8 @@
 package com.example.myapplication.feature.account
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,10 +37,23 @@ fun AccountScreen(
     onSyncNow: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
+    onExportBackupToDocument: (Uri) -> Unit,
+    onImportBackupFromDocument: (Uri) -> Unit,
     onLogout: () -> Unit,
     onOpenSettings: () -> Unit,
     onLogoutSuccess: () -> Unit
 ) {
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onExportBackupToDocument(uri)
+    }
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportBackupFromDocument(uri)
+    }
+
     LaunchedEffect(uiState.logoutCompleted) {
         if (uiState.logoutCompleted) onLogoutSuccess()
     }
@@ -206,6 +222,31 @@ fun AccountScreen(
                                     Text(if (uiState.isImportingBackup) "Импорт..." else "Import JSON")
                                 }
                             }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        createDocumentLauncher.launch(defaultBackupDocumentName(uiState.userId))
+                                    },
+                                    enabled = !uiState.isExportingBackup && !uiState.isImportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (uiState.isExportingBackup) "Сохранение..." else "Save As")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        openDocumentLauncher.launch(arrayOf("application/json", "text/*"))
+                                    },
+                                    enabled = !uiState.isImportingBackup && !uiState.isExportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (uiState.isImportingBackup) "Открытие..." else "Open JSON")
+                                }
+                            }
                         }
                     }
 
@@ -321,9 +362,16 @@ private fun AccountScreenPreview() {
             onSyncNow = {},
             onExportBackup = {},
             onImportBackup = {},
+            onExportBackupToDocument = {},
+            onImportBackupFromDocument = {},
             onLogout = {},
             onOpenSettings = {},
             onLogoutSuccess = {}
         )
     }
+}
+
+private fun defaultBackupDocumentName(userId: String): String {
+    val safeUserId = userId.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "user" }
+    return "$safeUserId-routes-backup.json"
 }
