@@ -281,6 +281,7 @@ private fun RouteCompactCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetricBadge(if (isSelected) "Выбран на карте" else "Доступен")
+            MetricBadge(if (item.isPendingSync) "Needs sync" else "Synced")
             MetricBadge("${item.route.geometry.size} geo")
         }
         Text(
@@ -324,7 +325,8 @@ private fun MapHomePreview() {
                             createdAt = 0L,
                             updatedAt = 0L
                         ),
-                        waypointCount = 3
+                        waypointCount = 3,
+                        isPendingSync = true
                     )
                 ),
                 selectedRouteId = "route-1"

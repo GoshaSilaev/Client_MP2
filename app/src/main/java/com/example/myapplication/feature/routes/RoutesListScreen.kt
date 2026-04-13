@@ -126,6 +126,7 @@ fun RoutesListScreen(
                             RouteCard(
                                 route = routeItem.route,
                                 waypointCount = routeItem.waypointCount,
+                                isPendingSync = routeItem.isPendingSync,
                                 onOpen = { onOpenRoute(routeItem.route.id) },
                                 onDelete = { onDeleteRoute(routeItem.route.id) }
                             )
@@ -141,6 +142,7 @@ fun RoutesListScreen(
 private fun RouteCard(
     route: Route,
     waypointCount: Int,
+    isPendingSync: Boolean,
     onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -155,6 +157,7 @@ private fun RouteCard(
         ) {
             MetricBadge(route.routeType.displayLabel())
             MetricBadge("$waypointCount точек")
+            MetricBadge(if (isPendingSync) "Needs sync" else "Synced")
         }
         Text(
             text = "Дистанция: ${formatDistanceKm(route.totalDistance)}",
@@ -198,7 +201,8 @@ private fun RoutesListScreenContentPreview() {
                             createdAt = System.currentTimeMillis(),
                             updatedAt = System.currentTimeMillis()
                         ),
-                        waypointCount = 3
+                        waypointCount = 3,
+                        isPendingSync = true
                     )
                 )
             ),

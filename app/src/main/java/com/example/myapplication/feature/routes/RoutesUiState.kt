@@ -4,7 +4,8 @@ import com.example.myapplication.model.Route
 
 data class RouteListItem(
     val route: Route,
-    val waypointCount: Int
+    val waypointCount: Int,
+    val isPendingSync: Boolean = false
 )
 
 sealed interface RoutesUiState {

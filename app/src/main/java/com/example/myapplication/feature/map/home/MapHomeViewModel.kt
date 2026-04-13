@@ -31,6 +31,7 @@ class MapHomeViewModel : ViewModel() {
             _uiState.value = MapHomeUiState.Loading
             val currentUser = authRepository.currentUser.value
             val userId = currentUser?.id
+            val lastSyncTimestamp = currentUser?.lastSyncTimestamp
             if (userId == null) {
                 _uiState.value = MapHomeUiState.Error("Сессия не найдена. Войдите снова.")
                 return@launch
@@ -41,7 +42,9 @@ class MapHomeViewModel : ViewModel() {
                     val routeItems = routesWithCounts.map { item ->
                         RouteListItem(
                             route = item.route,
-                            waypointCount = item.waypointCount
+                            waypointCount = item.waypointCount,
+                            isPendingSync = lastSyncTimestamp == null ||
+                                item.route.updatedAt > lastSyncTimestamp
                         )
                     }
                     if (routeItems.isEmpty()) {

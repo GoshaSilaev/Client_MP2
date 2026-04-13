@@ -21,6 +21,7 @@ class RoutesListViewModel : ViewModel() {
         viewModelScope.launch {
             _uiState.value = RoutesUiState.Loading
             val userId = authRepository.currentUser.value?.id
+            val lastSyncTimestamp = authRepository.currentUser.value?.lastSyncTimestamp
             if (userId == null) {
                 _uiState.value = RoutesUiState.Error("Сессия не найдена. Войдите снова.")
                 return@launch
@@ -31,7 +32,9 @@ class RoutesListViewModel : ViewModel() {
                     val routeItems = routesWithCounts.map { item ->
                         RouteListItem(
                             route = item.route,
-                            waypointCount = item.waypointCount
+                            waypointCount = item.waypointCount,
+                            isPendingSync = lastSyncTimestamp == null ||
+                                item.route.updatedAt > lastSyncTimestamp
                         )
                     }
 
