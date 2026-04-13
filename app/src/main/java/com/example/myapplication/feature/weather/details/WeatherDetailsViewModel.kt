@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.settings.SettingsRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherConditionStatus
@@ -15,12 +18,11 @@ import kotlinx.coroutines.launch
 
 class WeatherDetailsViewModel(
     private val routeId: String,
-    private val waypointId: String
+    private val waypointId: String,
+    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository,
+    private val getWaypointForecastBundle: GetWaypointForecastBundleUseCase = AppContainer.getWaypointForecastBundleUseCase,
+    private val settingsRepository: SettingsRepository = AppContainer.settingsRepository
 ) : ViewModel() {
-
-    private val waypointsRepository = AppContainer.waypointsRepository
-    private val getWaypointForecastBundle = AppContainer.getWaypointForecastBundleUseCase
-    private val settingsRepository = AppContainer.settingsRepository
 
     private val _uiState = MutableStateFlow<WeatherDetailsUiState>(WeatherDetailsUiState.Loading)
     val uiState: StateFlow<WeatherDetailsUiState> = _uiState.asStateFlow()
