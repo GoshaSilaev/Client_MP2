@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
+import com.example.myapplication.model.WaypointForecastBundle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +18,7 @@ class RouteDetailsViewModel(
     private val authRepository = AppContainer.authRepository
     private val routesRepository = AppContainer.routesRepository
     private val waypointsRepository = AppContainer.waypointsRepository
+    private val weatherRepository = AppContainer.weatherRepository
     private val refreshRouteForecastUseCase = AppContainer.refreshRouteForecastUseCase
 
     private val _uiState = MutableStateFlow<RouteDetailsUiState>(RouteDetailsUiState.Loading)
@@ -35,17 +38,27 @@ class RouteDetailsViewModel(
                 if (route == null) {
                     null
                 } else {
-                    route to waypointsRepository.getWaypoints(routeId)
+                    Triple(
+                        route,
+                        waypointsRepository.getWaypoints(routeId),
+                        weatherRepository.getForecastBundlesByRouteId(routeId)
+                    )
                 }
             }.onSuccess { result ->
                 val route = result?.first
                 val waypoints = result?.second.orEmpty()
+                val bundles = result?.third.orEmpty()
                 if (route == null) {
                     _uiState.value = RouteDetailsUiState.Error("Маршрут не найден")
                 } else {
+                    val summary = RouteWeatherSummaryBuilder.fromBundles(bundles)
                     _uiState.value = RouteDetailsUiState.Content(
                         route = route,
-                        waypoints = waypoints
+                        waypoints = waypoints,
+                        weatherStatus = summary.status,
+                        weatherSummary = summary.summaryText,
+                        isWeatherStale = summary.isStale,
+                        waypointStatuses = buildWaypointStatusMap(bundles)
                     )
                 }
             }
@@ -67,7 +80,12 @@ class RouteDetailsViewModel(
             runCatching { refreshRouteForecastUseCase(routeId) }
                 .onSuccess { bundles ->
                     val staleCount = bundles.count { bundle -> bundle.isStale }
+                    val summary = RouteWeatherSummaryBuilder.fromBundles(bundles)
                     _uiState.value = state.copy(
+                        weatherStatus = summary.status,
+                        weatherSummary = summary.summaryText,
+                        isWeatherStale = summary.isStale,
+                        waypointStatuses = buildWaypointStatusMap(bundles),
                         isMockRequestInProgress = false,
                         infoMessage = if (bundles.isEmpty()) {
                             "Нет ключевых точек для запроса прогноза"
@@ -83,6 +101,14 @@ class RouteDetailsViewModel(
                         error.message ?: "Не удалось обновить прогноз"
                     )
                 }
+        }
+    }
+
+    private fun buildWaypointStatusMap(
+        bundles: List<WaypointForecastBundle>
+    ): Map<String, com.example.myapplication.model.WeatherConditionStatus?> {
+        return bundles.associate { bundle ->
+            bundle.waypointId to bundle.aggregatedForecast?.conditionStatus
         }
     }
 

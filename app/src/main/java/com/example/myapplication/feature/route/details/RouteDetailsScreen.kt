@@ -31,6 +31,7 @@ import com.example.myapplication.ui.components.RouteMapPlaceholderCard
 import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.RetryState
+import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
 import com.example.myapplication.ui.format.formatGeoPoint
@@ -100,6 +101,24 @@ fun RouteDetailsScreen(
                             MetricBadge(uiState.route.routeType.displayLabel())
                             MetricBadge("Ключевых точек: ${uiState.waypoints.size}")
                             MetricBadge("Дистанция: ${formatDistanceKm(uiState.route.totalDistance)}")
+                            if (uiState.isWeatherStale) {
+                                MetricBadge("Прогноз устарел")
+                            }
+                            if (uiState.weatherStatus != null) {
+                                WeatherStatusBadge(
+                                    status = uiState.weatherStatus,
+                                    includePrefix = true
+                                )
+                            } else {
+                                MetricBadge("Нет прогноза")
+                            }
+                            if (!uiState.weatherSummary.isNullOrBlank()) {
+                                Text(
+                                    text = "Сводка: ${uiState.weatherSummary}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                     item {
@@ -113,7 +132,8 @@ fun RouteDetailsScreen(
                                     point = com.example.myapplication.model.GeoPoint(
                                         waypoint.latitude,
                                         waypoint.longitude
-                                    )
+                                    ),
+                                    status = uiState.waypointStatuses[waypoint.id]
                                 )
                             }
                         )
@@ -234,6 +254,13 @@ private fun RouteDetailsPreview() {
                         estimatedArrivalTime = null,
                         orderIndex = 1
                     )
+                ),
+                weatherStatus = com.example.myapplication.model.WeatherConditionStatus.ATTENTION,
+                weatherSummary = "Часть точек с устаревшим прогнозом",
+                isWeatherStale = true,
+                waypointStatuses = mapOf(
+                    "wp-1" to com.example.myapplication.model.WeatherConditionStatus.FAVORABLE,
+                    "wp-2" to com.example.myapplication.model.WeatherConditionStatus.ATTENTION
                 )
             ),
             onBack = {},
