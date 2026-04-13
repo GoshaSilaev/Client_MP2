@@ -112,6 +112,23 @@ fun AccountScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                StatsCard(
+                                    title = "Ждут sync",
+                                    value = uiState.pendingSyncCount.toString(),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatsCard(
+                                    title = "Состояние",
+                                    value = if (uiState.pendingSyncCount > 0) "Dirty" else "Clean",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
 

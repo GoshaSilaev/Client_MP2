@@ -8,6 +8,7 @@ data class AccountUiState(
     val lastSyncTimestamp: Long? = null,
     val routeCount: Int = 0,
     val waypointCount: Int = 0,
+    val pendingSyncCount: Int = 0,
     val routeSummaries: List<String> = emptyList(),
     val isSyncing: Boolean = false,
     val isLoggingOut: Boolean = false,

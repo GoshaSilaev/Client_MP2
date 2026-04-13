@@ -393,6 +393,7 @@ fun RoutePlannerApp() {
         composable(AppDestinations.ACCOUNT_STUB) {
             val viewModel: AccountViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            OnResumeEffect(onResume = viewModel::reload)
 
             AccountScreen(
                 uiState = uiState,

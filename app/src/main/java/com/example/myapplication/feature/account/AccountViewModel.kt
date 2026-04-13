@@ -23,6 +23,11 @@ class AccountViewModel : ViewModel() {
         observeCurrentUser()
     }
 
+    fun reload() {
+        val currentUser = authRepository.currentUser.value ?: return
+        loadAccountSnapshot(currentUser)
+    }
+
     fun syncNow() {
         val currentUser = authRepository.currentUser.value
             ?: run {
@@ -43,20 +48,25 @@ class AccountViewModel : ViewModel() {
             }
 
             runCatching {
-                val now = System.currentTimeMillis()
                 val routes = getRoutesWithWaypointCountUseCase(currentUser.id)
+                val pendingSyncCount = calculatePendingSyncCount(
+                    lastSyncTimestamp = currentUser.lastSyncTimestamp,
+                    routes = routes
+                )
+                val now = System.currentTimeMillis()
                 val waypointCount = routes.sumOf { item -> item.waypointCount }
                 val updatedUser = currentUser.copy(lastSyncTimestamp = now)
                 userProfilesRepository.upsertProfile(updatedUser)
                 authRepository.updateCurrentUserProfile(updatedUser)
-                routes.size to waypointCount
-            }.onSuccess { (routeCount, waypointCount) ->
+                Triple(routes.size, waypointCount, pendingSyncCount)
+            }.onSuccess { (routeCount, waypointCount, pendingSyncCount) ->
                 _uiState.update { state ->
                     state.copy(
                         isSyncing = false,
                         lastSyncTimestamp = authRepository.currentUser.value?.lastSyncTimestamp
                             ?: state.lastSyncTimestamp,
-                        infoMessage = "Mock sync завершена. Маршрутов: $routeCount, точек: $waypointCount",
+                        pendingSyncCount = 0,
+                        infoMessage = "Mock sync завершена. Отправлено маршрутов: $pendingSyncCount, всего маршрутов: $routeCount, точек: $waypointCount",
                         errorMessage = null
                     )
                 }
@@ -120,52 +130,75 @@ class AccountViewModel : ViewModel() {
                     return@collectLatest
                 }
 
+                loadAccountSnapshot(user)
+            }
+        }
+    }
+
+    private fun loadAccountSnapshot(user: com.example.myapplication.model.UserProfile) {
+        _uiState.update { state ->
+            state.copy(
+                isLoading = true,
+                isAuthorized = true,
+                userId = user.id,
+                email = user.email,
+                lastSyncTimestamp = user.lastSyncTimestamp,
+                errorMessage = null
+            )
+        }
+
+        viewModelScope.launch {
+            runCatching {
+                val persistedProfile = userProfilesRepository.getById(user.id)
+                val routes = getRoutesWithWaypointCountUseCase(user.id)
+                val waypointCount = routes.sumOf { item -> item.waypointCount }
+                val effectiveLastSync = persistedProfile?.lastSyncTimestamp ?: user.lastSyncTimestamp
+                AccountUiState(
+                    isLoading = false,
+                    isAuthorized = true,
+                    userId = user.id,
+                    email = user.email,
+                    lastSyncTimestamp = effectiveLastSync,
+                    routeCount = routes.size,
+                    waypointCount = waypointCount,
+                    pendingSyncCount = calculatePendingSyncCount(
+                        lastSyncTimestamp = effectiveLastSync,
+                        routes = routes
+                    ),
+                    routeSummaries = routes
+                        .sortedByDescending { item -> item.route.updatedAt }
+                        .take(3)
+                        .map { item ->
+                            "${item.route.routeName} · точек ${item.waypointCount}"
+                        }
+                )
+            }.onSuccess { loadedState ->
+                _uiState.value = loadedState.copy(
+                    isSyncing = _uiState.value.isSyncing,
+                    isLoggingOut = _uiState.value.isLoggingOut,
+                    logoutCompleted = _uiState.value.logoutCompleted,
+                    infoMessage = _uiState.value.infoMessage
+                )
+            }.onFailure { error ->
                 _uiState.update { state ->
                     state.copy(
-                        isLoading = true,
-                        isAuthorized = true,
-                        userId = user.id,
-                        email = user.email,
-                        lastSyncTimestamp = user.lastSyncTimestamp,
-                        errorMessage = null
-                    )
-                }
-
-                runCatching {
-                    val persistedProfile = userProfilesRepository.getById(user.id)
-                    val routes = getRoutesWithWaypointCountUseCase(user.id)
-                    val waypointCount = routes.sumOf { item -> item.waypointCount }
-                    AccountUiState(
                         isLoading = false,
-                        isAuthorized = true,
-                        userId = user.id,
-                        email = user.email,
-                        lastSyncTimestamp = persistedProfile?.lastSyncTimestamp ?: user.lastSyncTimestamp,
-                        routeCount = routes.size,
-                        waypointCount = waypointCount,
-                        routeSummaries = routes
-                            .sortedByDescending { item -> item.route.updatedAt }
-                            .take(3)
-                            .map { item ->
-                                "${item.route.routeName} · точек ${item.waypointCount}"
-                            }
+                        errorMessage = error.message ?: "Не удалось загрузить профиль"
                     )
-                }.onSuccess { loadedState ->
-                    _uiState.value = loadedState.copy(
-                        isSyncing = _uiState.value.isSyncing,
-                        isLoggingOut = _uiState.value.isLoggingOut,
-                        logoutCompleted = _uiState.value.logoutCompleted,
-                        infoMessage = _uiState.value.infoMessage
-                    )
-                }.onFailure { error ->
-                    _uiState.update { state ->
-                        state.copy(
-                            isLoading = false,
-                            errorMessage = error.message ?: "Не удалось загрузить профиль"
-                        )
-                    }
                 }
             }
+        }
+    }
+
+    private fun calculatePendingSyncCount(
+        lastSyncTimestamp: Long?,
+        routes: List<com.example.myapplication.domain.usecase.RouteWithWaypointCount>
+    ): Int {
+        if (routes.isEmpty()) return 0
+        return if (lastSyncTimestamp == null) {
+            routes.size
+        } else {
+            routes.count { item -> item.route.updatedAt > lastSyncTimestamp }
         }
     }
 }

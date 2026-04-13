@@ -23,6 +23,9 @@ interface RouteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(routes: List<RouteEntity>)
 
+    @Query("UPDATE routes SET updatedAt = :updatedAt WHERE id = :routeId")
+    suspend fun touchRoute(routeId: String, updatedAt: Long)
+
     @Query("DELETE FROM routes WHERE userId = :userId AND id = :routeId")
     suspend fun deleteByUserIdAndRouteId(userId: String, routeId: String)
 }

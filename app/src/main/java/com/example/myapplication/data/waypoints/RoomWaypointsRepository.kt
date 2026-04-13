@@ -1,5 +1,6 @@
 package com.example.myapplication.data.waypoints
 
+import com.example.myapplication.data.local.db.dao.RouteDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
@@ -8,7 +9,8 @@ import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 class RoomWaypointsRepository(
-    private val waypointDao: WaypointDao
+    private val waypointDao: WaypointDao,
+    private val routeDao: RouteDao
 ) : WaypointsRepository {
 
     override suspend fun getWaypoints(routeId: String): List<Waypoint> {
@@ -42,6 +44,7 @@ class RoomWaypointsRepository(
             orderIndex = orderIndex
         )
         waypointDao.upsert(created.toEntity())
+        touchRoute(routeId)
         return created
     }
 
@@ -49,6 +52,7 @@ class RoomWaypointsRepository(
         delay(260)
         waypointDao.upsert(waypoint.toEntity())
         normalizeOrderIndexes(waypoint.routeId)
+        touchRoute(waypoint.routeId)
         return waypointDao.getWaypointByRouteIdAndId(waypoint.routeId, waypoint.id)
             ?.toDomain()
             ?: waypoint
@@ -89,6 +93,7 @@ class RoomWaypointsRepository(
                 if (entity.orderIndex == index) entity else entity.copy(orderIndex = index)
             }
         )
+        touchRoute(routeId)
 
         return waypointDao.getWaypointByRouteIdAndId(routeId, waypointId)?.toDomain()
     }
@@ -97,6 +102,7 @@ class RoomWaypointsRepository(
         delay(210)
         waypointDao.deleteByRouteIdAndWaypointId(routeId, waypointId)
         normalizeOrderIndexes(routeId)
+        touchRoute(routeId)
     }
 
     private suspend fun normalizeOrderIndexes(routeId: String) {
@@ -110,5 +116,9 @@ class RoomWaypointsRepository(
         if (normalized != sorted) {
             waypointDao.upsertAll(normalized)
         }
+    }
+
+    private suspend fun touchRoute(routeId: String) {
+        routeDao.touchRoute(routeId = routeId, updatedAt = System.currentTimeMillis())
     }
 }
