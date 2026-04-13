@@ -228,7 +228,10 @@ class RoomWeatherRepository(
             val status = WeatherConditionEvaluator.evaluate(
                 windSpeedMs = sourceWind,
                 precipitationProbabilityPct = sourcePrecipProb,
-                precipitationIntensityMmH = sourcePrecipIntensity
+                precipitationIntensityMmH = sourcePrecipIntensity,
+                waveHeightM = sourceWaveHeight,
+                wavePeriodSeconds = sourceWavePeriod,
+                isWaterRoute = isWaterRoute
             )
 
             WeatherForecast(

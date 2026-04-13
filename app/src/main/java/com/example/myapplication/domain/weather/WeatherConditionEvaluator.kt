@@ -7,7 +7,10 @@ object WeatherConditionEvaluator {
     fun evaluate(
         windSpeedMs: Double,
         precipitationProbabilityPct: Int,
-        precipitationIntensityMmH: Double?
+        precipitationIntensityMmH: Double?,
+        waveHeightM: Double? = null,
+        wavePeriodSeconds: Double? = null,
+        isWaterRoute: Boolean = false
     ): WeatherConditionStatus {
         val byWind = when {
             windSpeedMs > 17.0 -> WeatherConditionStatus.DANGEROUS
@@ -21,7 +24,34 @@ object WeatherConditionEvaluator {
             else -> WeatherConditionStatus.FAVORABLE
         }
 
-        return maxSeverity(byWind, byPrecipitation)
+        val baseStatus = maxSeverity(byWind, byPrecipitation)
+        if (!isWaterRoute) return baseStatus
+
+        return maxSeverity(
+            baseStatus,
+            evaluateWater(
+                waveHeightM = waveHeightM,
+                wavePeriodSeconds = wavePeriodSeconds
+            )
+        )
+    }
+
+    fun evaluateWater(
+        waveHeightM: Double?,
+        wavePeriodSeconds: Double?
+    ): WeatherConditionStatus {
+        val byWaveHeight = when {
+            (waveHeightM ?: 0.0) > 2.2 -> WeatherConditionStatus.DANGEROUS
+            (waveHeightM ?: 0.0) > 1.2 -> WeatherConditionStatus.ATTENTION
+            else -> WeatherConditionStatus.FAVORABLE
+        }
+        val byWavePeriod = when {
+            (wavePeriodSeconds ?: 0.0) > 5.8 -> WeatherConditionStatus.DANGEROUS
+            (wavePeriodSeconds ?: 0.0) > 4.5 -> WeatherConditionStatus.ATTENTION
+            else -> WeatherConditionStatus.FAVORABLE
+        }
+
+        return maxSeverity(byWaveHeight, byWavePeriod)
     }
 
     fun maxSeverity(

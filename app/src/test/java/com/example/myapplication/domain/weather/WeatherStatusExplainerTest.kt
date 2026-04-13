@@ -29,6 +29,8 @@ class WeatherStatusExplainerTest {
                 windSpeedMs = 18.4,
                 precipitationProbabilityPct = 75,
                 precipitationIntensityMmH = 3.0,
+                waveHeightM = null,
+                wavePeriodSeconds = null,
                 status = WeatherConditionStatus.DANGEROUS
             )
         )
@@ -39,10 +41,32 @@ class WeatherStatusExplainerTest {
         assertTrue(explanation.contains("вероятность осадков 75%"))
     }
 
+    @Test
+    fun `explains water risk with wave reasons`() {
+        val explanation = WeatherStatusExplainer.explain(
+            forecast = forecast(
+                windSpeedMs = 6.0,
+                precipitationProbabilityPct = 20,
+                precipitationIntensityMmH = null,
+                waveHeightM = 2.4,
+                wavePeriodSeconds = 5.9,
+                status = WeatherConditionStatus.DANGEROUS
+            )
+        )
+
+        assertTrue(explanation.contains("высота волн"))
+        assertTrue(explanation.contains("> 2.2 м"))
+        assertTrue(explanation.contains("период волнения"))
+        assertTrue(explanation.contains("> 5.8 с"))
+        assertTrue(explanation.contains("Опасно"))
+    }
+
     private fun forecast(
         windSpeedMs: Double,
         precipitationProbabilityPct: Int,
         precipitationIntensityMmH: Double?,
+        waveHeightM: Double? = null,
+        wavePeriodSeconds: Double? = null,
         status: WeatherConditionStatus
     ): WeatherForecast {
         return WeatherForecast(
@@ -55,6 +79,8 @@ class WeatherStatusExplainerTest {
             precipitationProbabilityPct = precipitationProbabilityPct,
             precipitationIntensityMmH = precipitationIntensityMmH,
             pressureHpa = 1012.0,
+            waveHeightM = waveHeightM,
+            wavePeriodSeconds = wavePeriodSeconds,
             sourceType = "AGGREGATED",
             sourceName = "Test",
             lastUpdated = 2_000L,

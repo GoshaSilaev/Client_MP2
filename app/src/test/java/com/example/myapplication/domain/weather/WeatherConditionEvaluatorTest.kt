@@ -62,6 +62,34 @@ class WeatherConditionEvaluatorTest {
     }
 
     @Test
+    fun `returns attention for moderate waves on water route`() {
+        val result = WeatherConditionEvaluator.evaluate(
+            windSpeedMs = 4.0,
+            precipitationProbabilityPct = 20,
+            precipitationIntensityMmH = null,
+            waveHeightM = 1.4,
+            wavePeriodSeconds = 4.0,
+            isWaterRoute = true
+        )
+
+        assertEquals(WeatherConditionStatus.ATTENTION, result)
+    }
+
+    @Test
+    fun `returns dangerous for large waves on water route`() {
+        val result = WeatherConditionEvaluator.evaluate(
+            windSpeedMs = 4.0,
+            precipitationProbabilityPct = 20,
+            precipitationIntensityMmH = null,
+            waveHeightM = 2.5,
+            wavePeriodSeconds = 6.0,
+            isWaterRoute = true
+        )
+
+        assertEquals(WeatherConditionStatus.DANGEROUS, result)
+    }
+
+    @Test
     fun `max severity keeps more severe status`() {
         val result = WeatherConditionEvaluator.maxSeverity(
             first = WeatherConditionStatus.ATTENTION,

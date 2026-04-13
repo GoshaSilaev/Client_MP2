@@ -25,6 +25,22 @@ object WeatherStatusExplainer {
         if (forecast.precipitationProbabilityPct > 70) {
             reasons += "вероятность осадков ${forecast.precipitationProbabilityPct}% (> 70%) => минимум Внимание"
         }
+        val waveHeight = forecast.waveHeightM
+        when {
+            waveHeight != null && waveHeight > 2.2 ->
+                reasons += "высота волн ${waveHeight.format1()} м (> 2.2 м) => минимум Опасно"
+
+            waveHeight != null && waveHeight > 1.2 ->
+                reasons += "высота волн ${waveHeight.format1()} м (> 1.2 м) => минимум Внимание"
+        }
+        val wavePeriod = forecast.wavePeriodSeconds
+        when {
+            wavePeriod != null && wavePeriod > 5.8 ->
+                reasons += "период волнения ${wavePeriod.format1()} с (> 5.8 с) => минимум Опасно"
+
+            wavePeriod != null && wavePeriod > 4.5 ->
+                reasons += "период волнения ${wavePeriod.format1()} с (> 4.5 с) => минимум Внимание"
+        }
 
         if (reasons.isEmpty()) {
             reasons += "пороговые значения не превышены"
