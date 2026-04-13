@@ -86,6 +86,14 @@ class WaypointsListViewModel(
         _uiState.value = state.copy(selectedWaypointId = waypointId)
     }
 
+    fun moveWaypointUp(waypointId: String) {
+        moveWaypoint(waypointId = waypointId, offset = -1)
+    }
+
+    fun moveWaypointDown(waypointId: String) {
+        moveWaypoint(waypointId = waypointId, offset = 1)
+    }
+
     fun deleteWaypoint(waypointId: String) {
         val previouslySelected = (_uiState.value as? WaypointsListUiState.Content)?.selectedWaypointId
         viewModelScope.launch {
@@ -99,6 +107,31 @@ class WaypointsListViewModel(
             }
             val nextSelected = if (previouslySelected == waypointId) null else previouslySelected
             loadWaypoints(selectedWaypointId = nextSelected)
+        }
+    }
+
+    private fun moveWaypoint(waypointId: String, offset: Int) {
+        val state = _uiState.value as? WaypointsListUiState.Content ?: return
+        val currentIndex = state.waypoints.indexOfFirst { item -> item.waypoint.id == waypointId }
+        if (currentIndex < 0) return
+
+        val targetIndex = currentIndex + offset
+        if (targetIndex !in state.waypoints.indices) return
+
+        viewModelScope.launch {
+            runCatching {
+                waypointsRepository.moveWaypoint(
+                    routeId = routeId,
+                    waypointId = waypointId,
+                    newIndex = targetIndex
+                )
+            }.onFailure { error ->
+                _uiState.value = WaypointsListUiState.Error(
+                    error.message ?: "Не удалось изменить порядок точек"
+                )
+                return@launch
+            }
+            loadWaypoints(selectedWaypointId = waypointId)
         }
     }
 

@@ -45,6 +45,8 @@ fun WaypointsListScreen(
     onAddWaypoint: () -> Unit,
     onDeleteWaypoint: (String) -> Unit,
     onSelectWaypoint: (String) -> Unit,
+    onMoveWaypointUp: (String) -> Unit,
+    onMoveWaypointDown: (String) -> Unit,
     onEditWaypoint: (String) -> Unit,
     onOpenWeather: (String) -> Unit,
     onRetry: () -> Unit
@@ -150,9 +152,13 @@ fun WaypointsListScreen(
                             WaypointCard(
                                 item = item,
                                 isSelected = item.waypoint.id == uiState.selectedWaypointId,
+                                canMoveUp = item.waypoint.orderIndex > 0,
+                                canMoveDown = item.waypoint.orderIndex < uiState.waypoints.lastIndex,
                                 onSelect = {
                                     onSelectWaypoint(item.waypoint.id)
                                 },
+                                onMoveUp = { onMoveWaypointUp(item.waypoint.id) },
+                                onMoveDown = { onMoveWaypointDown(item.waypoint.id) },
                                 onEdit = { onEditWaypoint(item.waypoint.id) },
                                 onWeather = { onOpenWeather(item.waypoint.id) },
                                 onDelete = { onDeleteWaypoint(item.waypoint.id) }
@@ -169,7 +175,11 @@ fun WaypointsListScreen(
 private fun WaypointCard(
     item: WaypointListItem,
     isSelected: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
     onSelect: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     onEdit: () -> Unit,
     onWeather: () -> Unit,
     onDelete: () -> Unit
@@ -205,6 +215,25 @@ private fun WaypointCard(
                     message = item.statusErrorMessage,
                     tone = MessageTone.Warning
                 )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onMoveUp,
+                    enabled = canMoveUp,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Выше")
+                }
+                OutlinedButton(
+                    onClick = onMoveDown,
+                    enabled = canMoveDown,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Ниже")
+                }
             }
             Row(
                 modifier = Modifier
@@ -253,6 +282,8 @@ private fun WaypointsListPreview() {
             onAddWaypoint = {},
             onDeleteWaypoint = {},
             onSelectWaypoint = {},
+            onMoveWaypointUp = {},
+            onMoveWaypointDown = {},
             onEditWaypoint = {},
             onOpenWeather = {},
             onRetry = {}

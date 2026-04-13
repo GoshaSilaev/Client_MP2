@@ -82,6 +82,26 @@ class FakeWaypointsRepository : WaypointsRepository {
         ))
     }
 
+    override suspend fun moveWaypoint(routeId: String, waypointId: String, newIndex: Int): Waypoint? {
+        delay(320)
+        ensureSeedData(routeId)
+        normalizeOrderIndexes(routeId)
+        val list = waypointsByRouteId[routeId] ?: return null
+        val currentIndex = list.indexOfFirst { waypoint -> waypoint.id == waypointId }
+        if (currentIndex < 0) return null
+
+        val targetIndex = newIndex.coerceIn(0, list.lastIndex)
+        if (targetIndex == currentIndex) {
+            return list[currentIndex]
+        }
+
+        val moved = list.removeAt(currentIndex)
+        list.add(targetIndex, moved)
+        normalizeOrderIndexes(routeId)
+        return waypointsByRouteId[routeId]
+            ?.firstOrNull { waypoint -> waypoint.id == waypointId }
+    }
+
     override suspend fun deleteWaypoint(routeId: String, waypointId: String) {
         delay(300)
         ensureSeedData(routeId)

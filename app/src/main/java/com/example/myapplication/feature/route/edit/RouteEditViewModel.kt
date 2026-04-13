@@ -146,6 +146,14 @@ class RouteEditViewModel(
         )
     }
 
+    fun moveGeometryPointUp(index: Int) {
+        moveGeometryPoint(index = index, offset = -1)
+    }
+
+    fun moveGeometryPointDown(index: Int) {
+        moveGeometryPoint(index = index, offset = 1)
+    }
+
     fun clearGeometryPoints() {
         updateGeometryState(
             points = emptyList(),
@@ -230,6 +238,23 @@ class RouteEditViewModel(
             newPointLongitudeError = null,
             errorMessage = null,
             infoMessage = infoMessage
+        )
+    }
+
+    private fun moveGeometryPoint(index: Int, offset: Int) {
+        val state = _uiState.value
+        if (index !in state.geometryPoints.indices) return
+
+        val targetIndex = index + offset
+        if (targetIndex !in state.geometryPoints.indices) return
+
+        val updatedPoints = state.geometryPoints.toMutableList()
+        val moved = updatedPoints.removeAt(index)
+        updatedPoints.add(targetIndex, moved)
+
+        updateGeometryState(
+            points = updatedPoints,
+            infoMessage = "Порядок геометрии обновлен"
         )
     }
 

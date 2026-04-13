@@ -13,7 +13,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.myapplication.feature.account.AccountStubScreen
+import com.example.myapplication.feature.account.AccountScreen
+import com.example.myapplication.feature.account.AccountViewModel
 import com.example.myapplication.feature.auth.login.LoginScreen
 import com.example.myapplication.feature.auth.login.LoginViewModel
 import com.example.myapplication.feature.auth.register.RegisterScreen
@@ -222,6 +223,8 @@ fun RoutePlannerApp() {
                 onNewLongitudeChange = viewModel::onNewLongitudeChange,
                 onAddGeometryPoint = viewModel::addGeometryPoint,
                 onRemoveGeometryPoint = viewModel::removeGeometryPoint,
+                onMoveGeometryPointUp = viewModel::moveGeometryPointUp,
+                onMoveGeometryPointDown = viewModel::moveGeometryPointDown,
                 onClearGeometry = viewModel::clearGeometryPoints,
                 onOpenWaypoints = { currentRouteId ->
                     navController.navigate(AppDestinations.waypoints(currentRouteId))
@@ -286,6 +289,8 @@ fun RoutePlannerApp() {
                 },
                 onDeleteWaypoint = viewModel::deleteWaypoint,
                 onSelectWaypoint = viewModel::selectWaypoint,
+                onMoveWaypointUp = viewModel::moveWaypointUp,
+                onMoveWaypointDown = viewModel::moveWaypointDown,
                 onEditWaypoint = { waypointId ->
                     navController.navigate(AppDestinations.waypointEdit(routeId, waypointId))
                 },
@@ -386,8 +391,23 @@ fun RoutePlannerApp() {
         }
 
         composable(AppDestinations.ACCOUNT_STUB) {
-            AccountStubScreen(
-                onBack = { navController.popBackStack() }
+            val viewModel: AccountViewModel = viewModel()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            AccountScreen(
+                uiState = uiState,
+                onBack = { navController.popBackStack() },
+                onLogout = viewModel::logout,
+                onOpenSettings = {
+                    navController.navigate(AppDestinations.SETTINGS)
+                },
+                onLogoutSuccess = {
+                    viewModel.onLogoutHandled()
+                    navController.navigate(AppDestinations.LOGIN) {
+                        popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
     }

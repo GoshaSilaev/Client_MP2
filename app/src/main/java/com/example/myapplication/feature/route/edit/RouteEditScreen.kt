@@ -49,6 +49,8 @@ fun RouteEditScreen(
     onNewLongitudeChange: (String) -> Unit,
     onAddGeometryPoint: () -> Unit,
     onRemoveGeometryPoint: (Int) -> Unit,
+    onMoveGeometryPointUp: (Int) -> Unit,
+    onMoveGeometryPointDown: (Int) -> Unit,
     onClearGeometry: () -> Unit,
     onOpenWaypoints: (String) -> Unit,
     onOpenRouteForecast: (String) -> Unit,
@@ -220,6 +222,10 @@ fun RouteEditScreen(
                     GeometryPointCard(
                         index = index,
                         point = point,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < uiState.geometryPoints.lastIndex,
+                        onMoveUp = { onMoveGeometryPointUp(index) },
+                        onMoveDown = { onMoveGeometryPointDown(index) },
                         onRemove = { onRemoveGeometryPoint(index) }
                     )
                 }
@@ -284,6 +290,10 @@ fun RouteEditScreen(
 private fun GeometryPointCard(
     index: Int,
     point: GeoPoint,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     onRemove: () -> Unit
 ) {
     AppSectionCard(
@@ -301,7 +311,29 @@ private fun GeometryPointCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onRemove) {
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onMoveUp,
+                enabled = canMoveUp,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Выше")
+            }
+            OutlinedButton(
+                onClick = onMoveDown,
+                enabled = canMoveDown,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Ниже")
+            }
+            TextButton(
+                onClick = onRemove,
+                modifier = Modifier.weight(1f)
+            ) {
                 Text("Удалить")
             }
         }
@@ -350,6 +382,8 @@ private fun RouteEditPreview() {
             onNewLongitudeChange = {},
             onAddGeometryPoint = {},
             onRemoveGeometryPoint = {},
+            onMoveGeometryPointUp = {},
+            onMoveGeometryPointDown = {},
             onClearGeometry = {},
             onOpenWaypoints = {},
             onOpenRouteForecast = {},

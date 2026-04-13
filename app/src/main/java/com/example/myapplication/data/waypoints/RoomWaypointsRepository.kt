@@ -68,6 +68,31 @@ class RoomWaypointsRepository(
         )
     }
 
+    override suspend fun moveWaypoint(routeId: String, waypointId: String, newIndex: Int): Waypoint? {
+        delay(240)
+        val sorted = waypointDao.getWaypointsByRouteId(routeId)
+            .sortedBy { entity -> entity.orderIndex }
+            .toMutableList()
+        val currentIndex = sorted.indexOfFirst { entity -> entity.id == waypointId }
+        if (currentIndex < 0) return null
+
+        val targetIndex = newIndex.coerceIn(0, sorted.lastIndex)
+        if (targetIndex == currentIndex) {
+            return sorted[currentIndex].toDomain()
+        }
+
+        val moved = sorted.removeAt(currentIndex)
+        sorted.add(targetIndex, moved)
+
+        waypointDao.upsertAll(
+            sorted.mapIndexed { index, entity ->
+                if (entity.orderIndex == index) entity else entity.copy(orderIndex = index)
+            }
+        )
+
+        return waypointDao.getWaypointByRouteIdAndId(routeId, waypointId)?.toDomain()
+    }
+
     override suspend fun deleteWaypoint(routeId: String, waypointId: String) {
         delay(210)
         waypointDao.deleteByRouteIdAndWaypointId(routeId, waypointId)

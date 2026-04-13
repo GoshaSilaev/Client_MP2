@@ -1,0 +1,233 @@
+package com.example.myapplication.feature.account
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.components.AppEmptyState
+import com.example.myapplication.ui.components.AppMessageCard
+import com.example.myapplication.ui.components.AppSectionCard
+import com.example.myapplication.ui.components.MessageTone
+import com.example.myapplication.ui.format.formatTimestampOrDash
+import com.example.myapplication.ui.theme.MyApplicationTheme
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AccountScreen(
+    uiState: AccountUiState,
+    onBack: () -> Unit,
+    onLogout: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onLogoutSuccess: () -> Unit
+) {
+    LaunchedEffect(uiState.logoutCompleted) {
+        if (uiState.logoutCompleted) onLogoutSuccess()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Профиль") },
+                navigationIcon = {
+                    TextButton(onClick = onBack) { Text("Назад") }
+                },
+                actions = {
+                    TextButton(onClick = onOpenSettings) { Text("Настройки") }
+                }
+            )
+        }
+    ) { innerPadding ->
+        when {
+            uiState.isLoading -> {
+                AppEmptyState(
+                    title = "Профиль загружается",
+                    message = "Подтягиваем локальную сессию и статистику маршрутов.",
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+
+            !uiState.isAuthorized -> {
+                AppEmptyState(
+                    title = "Сессия не активна",
+                    message = "Локальный профиль недоступен. Выполни вход заново.",
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        AppSectionCard(
+                            title = "Учетная запись",
+                            subtitle = "Пока работает mock/local режим без реального backend."
+                        ) {
+                            ProfileField("Email", uiState.email)
+                            ProfileField("User ID", uiState.userId)
+                            ProfileField(
+                                "Последняя синхронизация",
+                                uiState.lastSyncTimestamp?.let(::formatTimestampOrDash) ?: "Еще не выполнялась"
+                            )
+                        }
+                    }
+
+                    item {
+                        AppSectionCard(
+                            title = "Локальные данные",
+                            subtitle = "Профиль показывает только то, что уже сохранено на устройстве."
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                StatsCard(
+                                    title = "Маршрутов",
+                                    value = uiState.routeCount.toString(),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatsCard(
+                                    title = "Ключевых точек",
+                                    value = uiState.waypointCount.toString(),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        AppSectionCard(
+                            title = "Последние маршруты",
+                            subtitle = "Список поможет быстро проверить, что local-first данные действительно подхватились."
+                        ) {
+                            if (uiState.routeSummaries.isEmpty()) {
+                                Text(
+                                    text = "Маршрутов пока нет",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                uiState.routeSummaries.forEach { summary ->
+                                    Text(
+                                        text = "• $summary",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        AppMessageCard(
+                            message = "Когда backend будет готов, экран можно расширить серверным профилем, статусом синхронизации и управлением сессией без смены навигации.",
+                            tone = MessageTone.Neutral
+                        )
+                    }
+
+                    if (!uiState.errorMessage.isNullOrBlank()) {
+                        item {
+                            AppMessageCard(
+                                message = uiState.errorMessage,
+                                tone = MessageTone.Error
+                            )
+                        }
+                    }
+
+                    item {
+                        Button(
+                            onClick = onLogout,
+                            enabled = !uiState.isLoggingOut,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (uiState.isLoggingOut) "Выход..." else "Выйти из аккаунта")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileField(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+@Composable
+private fun StatsCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    AppSectionCard(
+        title = value,
+        subtitle = title,
+        modifier = modifier
+    ) {
+        Text(
+            text = "Локальный счетчик",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AccountScreenPreview() {
+    MyApplicationTheme {
+        AccountScreen(
+            uiState = AccountUiState(
+                isLoading = false,
+                isAuthorized = true,
+                userId = "demo-user-1",
+                email = "demo@route.app",
+                routeCount = 3,
+                waypointCount = 8,
+                routeSummaries = listOf(
+                    "Карельский трек · точек 3",
+                    "Ладожский берег · точек 2"
+                )
+            ),
+            onBack = {},
+            onLogout = {},
+            onOpenSettings = {},
+            onLogoutSuccess = {}
+        )
+    }
+}
