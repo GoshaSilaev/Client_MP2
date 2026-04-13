@@ -18,6 +18,8 @@ data class WeatherForecast(
     val precipitationProbabilityPct: Int,
     val precipitationIntensityMmH: Double?,
     val pressureHpa: Double,
+    val waveHeightM: Double? = null,
+    val wavePeriodSeconds: Double? = null,
     val sourceType: String,
     val sourceName: String?,
     val lastUpdated: Long,

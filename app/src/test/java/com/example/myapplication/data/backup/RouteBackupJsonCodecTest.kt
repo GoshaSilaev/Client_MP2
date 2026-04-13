@@ -54,6 +54,8 @@ class RouteBackupJsonCodecTest {
                                     precipitationProbabilityPct = 32,
                                     precipitationIntensityMmH = null,
                                     pressureHpa = 1012.3,
+                                    waveHeightM = 1.1,
+                                    wavePeriodSeconds = 4.2,
                                     sourceType = "AGGREGATED",
                                     sourceName = "Mock Aggregator",
                                     lastUpdated = 250,
@@ -80,5 +82,7 @@ class RouteBackupJsonCodecTest {
             decoded.routes.first().waypoints.first().forecasts.first().conditionStatus
         )
         assertNull(decoded.routes.first().waypoints.first().forecasts.first().precipitationIntensityMmH)
+        assertEquals(1.1, decoded.routes.first().waypoints.first().forecasts.first().waveHeightM!!, 0.0)
+        assertEquals(4.2, decoded.routes.first().waypoints.first().forecasts.first().wavePeriodSeconds!!, 0.0)
     }
 }

@@ -17,6 +17,9 @@ interface WaypointDao {
     @Query("SELECT * FROM waypoints WHERE routeId = :routeId AND id = :waypointId LIMIT 1")
     suspend fun getWaypointByRouteIdAndId(routeId: String, waypointId: String): WaypointEntity?
 
+    @Query("SELECT * FROM waypoints WHERE id = :waypointId LIMIT 1")
+    suspend fun getWaypointById(waypointId: String): WaypointEntity?
+
     @Query("SELECT id FROM waypoints WHERE routeId = :routeId ORDER BY orderIndex ASC")
     suspend fun getWaypointIdsByRouteId(routeId: String): List<String>
 

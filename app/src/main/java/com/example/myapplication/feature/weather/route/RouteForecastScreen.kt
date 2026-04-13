@@ -36,6 +36,8 @@ import com.example.myapplication.ui.format.formatPrecipitationIntensity
 import com.example.myapplication.ui.format.formatTemperature
 import com.example.myapplication.ui.format.formatTimestamp
 import com.example.myapplication.ui.format.formatTimestampOrDash
+import com.example.myapplication.ui.format.formatWaveHeight
+import com.example.myapplication.ui.format.formatWavePeriod
 import com.example.myapplication.ui.format.formatWindSpeed
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
@@ -204,6 +206,10 @@ private fun RouteForecastCard(
             ForecastRow("Вероятность осадков", "${aggregated.precipitationProbabilityPct}%")
             ForecastRow("Интенсивность", formatPrecipitationIntensity(aggregated.precipitationIntensityMmH, useImperialUnits))
             ForecastRow("Давление", formatPressure(aggregated.pressureHpa))
+            if (aggregated.waveHeightM != null || aggregated.wavePeriodSeconds != null) {
+                ForecastRow("Высота волн", formatWaveHeight(aggregated.waveHeightM, useImperialUnits))
+                ForecastRow("Период волнения", formatWavePeriod(aggregated.wavePeriodSeconds))
+            }
             ForecastRow("Тип результата", aggregated.sourceType)
             ForecastRow("Время прогноза", formatTimestamp(aggregated.forecastTime))
             ForecastRow("Обновлено", formatTimestamp(aggregated.lastUpdated))
@@ -270,6 +276,8 @@ private fun RouteForecastPreview() {
                             precipitationProbabilityPct = 41,
                             precipitationIntensityMmH = 1.2,
                             pressureHpa = 1013.0,
+                            waveHeightM = 1.4,
+                            wavePeriodSeconds = 4.8,
                             sourceType = "AGGREGATED",
                             sourceName = "Mock Aggregator",
                             lastUpdated = System.currentTimeMillis(),

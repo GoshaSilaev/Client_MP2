@@ -24,7 +24,7 @@ import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
         WaypointEntity::class,
         WeatherForecastEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(GeoPointListConverter::class)
@@ -57,13 +57,29 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    ALTER TABLE weather_forecasts
+                    ADD COLUMN waveHeightM REAL
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    ALTER TABLE weather_forecasts
+                    ADD COLUMN wavePeriodSeconds REAL
+                    """.trimIndent()
+                )
+            }
+        }
 
         fun create(context: Context): AppDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 DB_NAME
-            ).addMigrations(MIGRATION_1_2)
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }

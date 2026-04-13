@@ -140,6 +140,17 @@ class FakeWeatherRepository(
                 (base + random.nextDouble(-2.2, 2.2)).coerceAtLeast(0.0)
             }
             val sourcePressure = template.pressureHpa + random.nextDouble(-2.2, 2.2)
+            val waterTemplate = if (isWaterWaypoint(waypointId)) {
+                MockScenarioCatalog.waterTemplateForScenario(scenario)
+            } else {
+                null
+            }
+            val sourceWaveHeight = waterTemplate?.let { water ->
+                (water.waveHeightM + random.nextDouble(-0.25, 0.25)).coerceAtLeast(0.0)
+            }
+            val sourceWavePeriod = waterTemplate?.let { water ->
+                (water.wavePeriodSeconds + random.nextDouble(-0.6, 0.6)).coerceAtLeast(0.1)
+            }
 
             val status = WeatherConditionEvaluator.evaluate(
                 windSpeedMs = sourceWind,
@@ -157,6 +168,8 @@ class FakeWeatherRepository(
                 precipitationProbabilityPct = sourcePrecipProb,
                 precipitationIntensityMmH = sourcePrecipIntensity,
                 pressureHpa = sourcePressure,
+                waveHeightM = sourceWaveHeight,
+                wavePeriodSeconds = sourceWavePeriod,
                 sourceType = "SOURCE",
                 sourceName = sourceName,
                 lastUpdated = now,
@@ -191,6 +204,8 @@ class FakeWeatherRepository(
         val precipProbability = sourceForecasts.maxOf { it.precipitationProbabilityPct }
         val precipIntensity = sourceForecasts.mapNotNull { it.precipitationIntensityMmH }.maxOrNull()
         val pressure = sourceForecasts.map { it.pressureHpa }.average()
+        val waveHeight = sourceForecasts.mapNotNull { it.waveHeightM }.maxOrNull()
+        val wavePeriod = sourceForecasts.mapNotNull { it.wavePeriodSeconds }.averageOrNull()
 
         val status = sourceForecasts
             .map { it.conditionStatus }
@@ -208,6 +223,8 @@ class FakeWeatherRepository(
             precipitationProbabilityPct = precipProbability,
             precipitationIntensityMmH = precipIntensity,
             pressureHpa = pressure,
+            waveHeightM = waveHeight,
+            wavePeriodSeconds = wavePeriod,
             sourceType = "AGGREGATED",
             sourceName = "Mock Aggregator",
             lastUpdated = lastUpdated,
@@ -229,5 +246,14 @@ class FakeWeatherRepository(
         mode: MockForecastMode
     ): MockForecastScenario {
         return MockScenarioCatalog.resolveScenario(waypointId, mode)
+    }
+
+    private fun isWaterWaypoint(waypointId: String): Boolean {
+        return waypointId.contains("route-2", ignoreCase = true) ||
+            waypointId.contains("water", ignoreCase = true)
+    }
+
+    private fun List<Double>.averageOrNull(): Double? {
+        return if (isEmpty()) null else average()
     }
 }

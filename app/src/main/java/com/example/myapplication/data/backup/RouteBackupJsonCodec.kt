@@ -101,6 +101,8 @@ object RouteBackupJsonCodec {
                                 .put("precipitationProbabilityPct", forecast.precipitationProbabilityPct)
                                 .putNullable("precipitationIntensityMmH", forecast.precipitationIntensityMmH)
                                 .put("pressureHpa", forecast.pressureHpa)
+                                .putNullable("waveHeightM", forecast.waveHeightM)
+                                .putNullable("wavePeriodSeconds", forecast.wavePeriodSeconds)
                                 .put("sourceType", forecast.sourceType)
                                 .putNullable("sourceName", forecast.sourceName)
                                 .put("lastUpdated", forecast.lastUpdated)
@@ -173,6 +175,8 @@ object RouteBackupJsonCodec {
                 precipitationProbabilityPct = item.getInt("precipitationProbabilityPct"),
                 precipitationIntensityMmH = item.optNullableDouble("precipitationIntensityMmH"),
                 pressureHpa = item.getDouble("pressureHpa"),
+                waveHeightM = item.optNullableDouble("waveHeightM"),
+                wavePeriodSeconds = item.optNullableDouble("wavePeriodSeconds"),
                 sourceType = item.getString("sourceType"),
                 sourceName = item.optNullableString("sourceName"),
                 lastUpdated = item.getLong("lastUpdated"),

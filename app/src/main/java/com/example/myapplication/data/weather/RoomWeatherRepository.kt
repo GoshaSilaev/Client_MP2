@@ -1,5 +1,6 @@
 package com.example.myapplication.data.weather
 
+import com.example.myapplication.data.local.db.dao.RouteDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.dao.WeatherForecastDao
 import com.example.myapplication.data.local.db.mapper.toDomain
@@ -9,6 +10,7 @@ import com.example.myapplication.data.mock.MockForecastScenario
 import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.domain.weather.WeatherConditionEvaluator
+import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherForecast
 import kotlinx.coroutines.delay
@@ -16,6 +18,7 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 class RoomWeatherRepository(
+    private val routeDao: RouteDao,
     private val waypointDao: WaypointDao,
     private val weatherForecastDao: WeatherForecastDao,
     private val settingsRepository: SettingsRepository
@@ -62,7 +65,12 @@ class RoomWeatherRepository(
         }
 
         val iteration = refreshIterationByWaypointId[waypointId] ?: 0
-        val generated = createBundleForWaypoint(waypointId, iteration, scenario)
+        val generated = createBundleForWaypoint(
+            waypointId = waypointId,
+            refreshIteration = iteration,
+            scenario = scenario,
+            isWaterRoute = isWaterRouteForWaypoint(waypointId)
+        )
         persistBundle(generated)
         return generated
     }
@@ -95,6 +103,7 @@ class RoomWeatherRepository(
         val waypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
         if (waypointIds.isEmpty()) return emptyList()
         val mockMode = currentMockMode()
+        val isWaterRoute = isWaterRoute(routeId)
 
         val refreshed = mutableListOf<WaypointForecastBundle>()
         waypointIds.forEach { waypointId ->
@@ -117,7 +126,12 @@ class RoomWeatherRepository(
 
                 else -> {
                     val iteration = nextIteration(waypointId)
-                    val bundle = createBundleForWaypoint(waypointId, iteration, scenario)
+                    val bundle = createBundleForWaypoint(
+                        waypointId = waypointId,
+                        refreshIteration = iteration,
+                        scenario = scenario,
+                        isWaterRoute = isWaterRoute
+                    )
                     persistBundle(bundle)
                     refreshed += bundle
                 }
@@ -184,11 +198,13 @@ class RoomWeatherRepository(
     private suspend fun createBundleForWaypoint(
         waypointId: String,
         refreshIteration: Int,
-        scenario: MockForecastScenario
+        scenario: MockForecastScenario,
+        isWaterRoute: Boolean
     ): WaypointForecastBundle {
         val now = System.currentTimeMillis()
         val forecastTime = now + 10_800_000L
         val template = MockScenarioCatalog.templateForScenario(scenario)
+        val waterTemplate = if (isWaterRoute) MockScenarioCatalog.waterTemplateForScenario(scenario) else null
 
         val sourceForecasts = MockScenarioCatalog.weatherSourceNames.mapIndexed { index, sourceName ->
             val sourceSeed = waypointId.hashCode() + index * 37 + refreshIteration * 101
@@ -202,6 +218,12 @@ class RoomWeatherRepository(
                 (base + random.nextDouble(-2.2, 2.2)).coerceAtLeast(0.0)
             }
             val sourcePressure = template.pressureHpa + random.nextDouble(-2.2, 2.2)
+            val sourceWaveHeight = waterTemplate?.let { water ->
+                (water.waveHeightM + random.nextDouble(-0.25, 0.25)).coerceAtLeast(0.0)
+            }
+            val sourceWavePeriod = waterTemplate?.let { water ->
+                (water.wavePeriodSeconds + random.nextDouble(-0.6, 0.6)).coerceAtLeast(0.1)
+            }
 
             val status = WeatherConditionEvaluator.evaluate(
                 windSpeedMs = sourceWind,
@@ -219,6 +241,8 @@ class RoomWeatherRepository(
                 precipitationProbabilityPct = sourcePrecipProb,
                 precipitationIntensityMmH = sourcePrecipIntensity,
                 pressureHpa = sourcePressure,
+                waveHeightM = sourceWaveHeight,
+                wavePeriodSeconds = sourceWavePeriod,
                 sourceType = "SOURCE",
                 sourceName = sourceName,
                 lastUpdated = now,
@@ -231,7 +255,8 @@ class RoomWeatherRepository(
             sourceForecasts = sourceForecasts,
             forecastTime = forecastTime,
             lastUpdated = now,
-            refreshIteration = refreshIteration
+            refreshIteration = refreshIteration,
+            isWaterRoute = isWaterRoute
         )
 
         return WaypointForecastBundle(
@@ -246,7 +271,8 @@ class RoomWeatherRepository(
         sourceForecasts: List<WeatherForecast>,
         forecastTime: Long,
         lastUpdated: Long,
-        refreshIteration: Int
+        refreshIteration: Int,
+        isWaterRoute: Boolean
     ): WeatherForecast {
         val temperature = sourceForecasts.map { it.temperatureC }.average()
         val windSpeed = sourceForecasts.maxOf { it.windSpeedMs }
@@ -254,6 +280,16 @@ class RoomWeatherRepository(
         val precipProbability = sourceForecasts.maxOf { it.precipitationProbabilityPct }
         val precipIntensity = sourceForecasts.mapNotNull { it.precipitationIntensityMmH }.maxOrNull()
         val pressure = sourceForecasts.map { it.pressureHpa }.average()
+        val waveHeight = if (isWaterRoute) {
+            sourceForecasts.mapNotNull { it.waveHeightM }.maxOrNull()
+        } else {
+            null
+        }
+        val wavePeriod = if (isWaterRoute) {
+            sourceForecasts.mapNotNull { it.wavePeriodSeconds }.averageOrNull()
+        } else {
+            null
+        }
 
         val status = sourceForecasts
             .map { it.conditionStatus }
@@ -269,6 +305,8 @@ class RoomWeatherRepository(
             precipitationProbabilityPct = precipProbability,
             precipitationIntensityMmH = precipIntensity,
             pressureHpa = pressure,
+            waveHeightM = waveHeight,
+            wavePeriodSeconds = wavePeriod,
             sourceType = "AGGREGATED",
             sourceName = "Mock Aggregator",
             lastUpdated = lastUpdated,
@@ -291,5 +329,18 @@ class RoomWeatherRepository(
         mode: MockForecastMode
     ): MockForecastScenario {
         return MockScenarioCatalog.resolveScenario(waypointId, mode)
+    }
+
+    private suspend fun isWaterRouteForWaypoint(waypointId: String): Boolean {
+        val routeId = waypointDao.getWaypointById(waypointId)?.routeId ?: return false
+        return isWaterRoute(routeId)
+    }
+
+    private suspend fun isWaterRoute(routeId: String): Boolean {
+        return routeDao.getRouteTypeById(routeId) == RouteType.WATER.name
+    }
+
+    private fun List<Double>.averageOrNull(): Double? {
+        return if (isEmpty()) null else average()
     }
 }

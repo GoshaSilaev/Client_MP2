@@ -58,6 +58,20 @@ fun formatPressure(valueHpa: Double): String {
     return "%.0f гПа".format(Locale.US, valueHpa)
 }
 
+fun formatWaveHeight(valueM: Double?, useImperialUnits: Boolean): String {
+    return when {
+        valueM == null -> "Нет данных"
+        useImperialUnits -> "%.1f ft".format(Locale.US, valueM * 3.280839895)
+        else -> "%.1f м".format(Locale.US, valueM)
+    }
+}
+
+fun formatWavePeriod(valueSeconds: Double?): String {
+    return valueSeconds?.let { value ->
+        "%.1f с".format(Locale.US, value)
+    } ?: "Нет данных"
+}
+
 fun RouteType.displayLabel(): String {
     return when (this) {
         RouteType.HIKING -> "Пеший / автономный"

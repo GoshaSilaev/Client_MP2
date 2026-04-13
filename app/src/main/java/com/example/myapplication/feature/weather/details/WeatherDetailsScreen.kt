@@ -32,6 +32,8 @@ import com.example.myapplication.ui.format.formatPressure
 import com.example.myapplication.ui.format.formatPrecipitationIntensity
 import com.example.myapplication.ui.format.formatTemperature
 import com.example.myapplication.ui.format.formatTimestamp
+import com.example.myapplication.ui.format.formatWaveHeight
+import com.example.myapplication.ui.format.formatWavePeriod
 import com.example.myapplication.ui.format.formatWindSpeed
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
@@ -202,6 +204,10 @@ private fun ForecastDetailsCard(
             formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)
         )
         WeatherField("Давление", formatPressure(forecast.pressureHpa))
+        if (forecast.waveHeightM != null || forecast.wavePeriodSeconds != null) {
+            WeatherField("Высота волн", formatWaveHeight(forecast.waveHeightM, useImperialUnits))
+            WeatherField("Период волнения", formatWavePeriod(forecast.wavePeriodSeconds))
+        }
         WeatherField("Время прогноза", formatTimestamp(forecast.forecastTime))
         WeatherField("Последнее обновление", formatTimestamp(forecast.lastUpdated))
     }
@@ -235,6 +241,12 @@ private fun SourceForecastCard(
                 text = "Осадки: ${forecast.precipitationProbabilityPct}% · ${formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)}",
                 style = MaterialTheme.typography.bodySmall
             )
+            if (forecast.waveHeightM != null || forecast.wavePeriodSeconds != null) {
+                Text(
+                    text = "Волны: ${formatWaveHeight(forecast.waveHeightM, useImperialUnits)} · период ${formatWavePeriod(forecast.wavePeriodSeconds)}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
     }
 }
@@ -291,6 +303,8 @@ private fun WeatherDetailsPreview() {
                     precipitationProbabilityPct = 74,
                     precipitationIntensityMmH = 1.2,
                     pressureHpa = 1011.3,
+                    waveHeightM = 1.5,
+                    wavePeriodSeconds = 4.9,
                     sourceType = "AGGREGATED",
                     sourceName = "Mock Aggregator",
                     lastUpdated = System.currentTimeMillis(),
@@ -307,6 +321,8 @@ private fun WeatherDetailsPreview() {
                         precipitationProbabilityPct = 73,
                         precipitationIntensityMmH = 1.0,
                         pressureHpa = 1011.1,
+                        waveHeightM = 1.4,
+                        wavePeriodSeconds = 4.6,
                         sourceType = "SOURCE",
                         sourceName = "Open-Meteo",
                         lastUpdated = System.currentTimeMillis(),

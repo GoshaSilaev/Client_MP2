@@ -83,6 +83,7 @@ object AppContainer {
     }
     val weatherRepository: WeatherRepository by lazy {
         RoomWeatherRepository(
+            routeDao = database.routeDao(),
             waypointDao = database.waypointDao(),
             weatherForecastDao = database.weatherForecastDao(),
             settingsRepository = settingsRepository

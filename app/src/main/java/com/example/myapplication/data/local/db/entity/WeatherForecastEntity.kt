@@ -27,6 +27,8 @@ data class WeatherForecastEntity(
     val precipitationProbabilityPct: Int,
     val precipitationIntensityMmH: Double?,
     val pressureHpa: Double,
+    val waveHeightM: Double?,
+    val wavePeriodSeconds: Double?,
     val sourceType: String,
     val sourceName: String?,
     val lastUpdated: Long,

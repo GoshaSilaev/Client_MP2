@@ -23,6 +23,11 @@ data class MockForecastTemplate(
     val pressureHpa: Double
 )
 
+data class MockWaterForecastTemplate(
+    val waveHeightM: Double,
+    val wavePeriodSeconds: Double
+)
+
 object MockScenarioCatalog {
 
     private const val ROUTE_1 = "route-1"
@@ -221,6 +226,36 @@ object MockScenarioCatalog {
                 precipitationProbabilityPct = 0,
                 precipitationIntensityMmH = null,
                 pressureHpa = 1012.0
+            )
+        }
+    }
+
+    fun waterTemplateForScenario(scenario: MockForecastScenario): MockWaterForecastTemplate {
+        return when (scenario) {
+            MockForecastScenario.NORMAL -> MockWaterForecastTemplate(
+                waveHeightM = 0.5,
+                wavePeriodSeconds = 3.4
+            )
+
+            MockForecastScenario.ATTENTION -> MockWaterForecastTemplate(
+                waveHeightM = 1.3,
+                wavePeriodSeconds = 4.7
+            )
+
+            MockForecastScenario.DANGEROUS -> MockWaterForecastTemplate(
+                waveHeightM = 2.6,
+                wavePeriodSeconds = 6.1
+            )
+
+            MockForecastScenario.MISSING_PARAMS -> MockWaterForecastTemplate(
+                waveHeightM = 1.1,
+                wavePeriodSeconds = 4.2
+            )
+
+            MockForecastScenario.EMPTY,
+            MockForecastScenario.ERROR -> MockWaterForecastTemplate(
+                waveHeightM = 0.0,
+                wavePeriodSeconds = 0.0
             )
         }
     }
