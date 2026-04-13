@@ -1,0 +1,84 @@
+package com.example.myapplication.data.backup
+
+import com.example.myapplication.model.GeoPoint
+import com.example.myapplication.model.Route
+import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.Waypoint
+import com.example.myapplication.model.WeatherConditionStatus
+import com.example.myapplication.model.WeatherForecast
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class RouteBackupJsonCodecTest {
+
+    @Test
+    fun `encode and decode keep nested route data`() {
+        val snapshot = RouteBackupSnapshot(
+            exportedAt = 1_710_000_000_000,
+            sourceUserId = "demo-user",
+            routes = listOf(
+                RouteBackupRoute(
+                    route = Route(
+                        id = "route-1",
+                        userId = "demo-user",
+                        routeName = "Карельский трек",
+                        geometry = listOf(
+                            GeoPoint(61.7865, 34.3469),
+                            GeoPoint(61.7921, 34.4022)
+                        ),
+                        totalDistance = 12.7,
+                        routeType = RouteType.WATER,
+                        createdAt = 100,
+                        updatedAt = 200
+                    ),
+                    waypoints = listOf(
+                        RouteBackupWaypoint(
+                            waypoint = Waypoint(
+                                id = "wp-1",
+                                routeId = "route-1",
+                                latitude = 61.7865,
+                                longitude = 34.3469,
+                                pointName = "Старт",
+                                estimatedArrivalTime = null,
+                                orderIndex = 0
+                            ),
+                            forecasts = listOf(
+                                WeatherForecast(
+                                    id = "wf-1",
+                                    waypointId = "wp-1",
+                                    forecastTime = 300,
+                                    temperatureC = 14.5,
+                                    windSpeedMs = 7.2,
+                                    windDirectionDeg = 120,
+                                    precipitationProbabilityPct = 32,
+                                    precipitationIntensityMmH = null,
+                                    pressureHpa = 1012.3,
+                                    sourceType = "AGGREGATED",
+                                    sourceName = "Mock Aggregator",
+                                    lastUpdated = 250,
+                                    conditionStatus = WeatherConditionStatus.FAVORABLE
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val decoded = RouteBackupJsonCodec.decode(RouteBackupJsonCodec.encode(snapshot))
+
+        assertEquals(snapshot.version, decoded.version)
+        assertEquals(snapshot.exportedAt, decoded.exportedAt)
+        assertEquals(snapshot.sourceUserId, decoded.sourceUserId)
+        assertEquals(1, decoded.routes.size)
+        assertEquals(RouteType.WATER, decoded.routes.first().route.routeType)
+        assertEquals(2, decoded.routes.first().route.geometry.size)
+        assertNull(decoded.routes.first().waypoints.first().waypoint.estimatedArrivalTime)
+        assertEquals(
+            WeatherConditionStatus.FAVORABLE,
+            decoded.routes.first().waypoints.first().forecasts.first().conditionStatus
+        )
+        assertNull(decoded.routes.first().waypoints.first().forecasts.first().precipitationIntensityMmH)
+    }
+}

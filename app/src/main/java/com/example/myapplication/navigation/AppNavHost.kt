@@ -400,6 +400,8 @@ fun RoutePlannerApp() {
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
                 onSyncNow = viewModel::syncNow,
+                onExportBackup = viewModel::exportBackup,
+                onImportBackup = viewModel::importBackup,
                 onLogout = viewModel::logout,
                 onOpenSettings = {
                     navController.navigate(AppDestinations.SETTINGS)

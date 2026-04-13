@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 class AccountViewModel : ViewModel() {
 
     private val authRepository = AppContainer.authRepository
+    private val routeBackupRepository = AppContainer.routeBackupRepository
     private val userProfilesRepository = AppContainer.userProfilesRepository
     private val getRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase
 
@@ -81,6 +82,97 @@ class AccountViewModel : ViewModel() {
         }
     }
 
+    fun exportBackup() {
+        val currentUser = authRepository.currentUser.value
+            ?: run {
+                _uiState.update { state -> state.copy(errorMessage = "Активная сессия не найдена") }
+                return
+            }
+        if (_uiState.value.isExportingBackup || _uiState.value.isImportingBackup || _uiState.value.isLoggingOut) {
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    isExportingBackup = true,
+                    infoMessage = null,
+                    errorMessage = null
+                )
+            }
+
+            runCatching {
+                routeBackupRepository.exportBackup(currentUser.id)
+            }.onSuccess { result ->
+                _uiState.update { state ->
+                    state.copy(
+                        isExportingBackup = false,
+                        backupFilePath = result.filePath,
+                        backupExportedAt = result.exportedAt,
+                        backupRouteCount = result.routeCount,
+                        backupWaypointCount = result.waypointCount,
+                        backupForecastCount = result.forecastCount,
+                        infoMessage = "Backup сохранен. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        errorMessage = null
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { state ->
+                    state.copy(
+                        isExportingBackup = false,
+                        errorMessage = error.message ?: "Не удалось сохранить backup"
+                    )
+                }
+            }
+        }
+    }
+
+    fun importBackup() {
+        val currentUser = authRepository.currentUser.value
+            ?: run {
+                _uiState.update { state -> state.copy(errorMessage = "Активная сессия не найдена") }
+                return
+            }
+        if (_uiState.value.isImportingBackup || _uiState.value.isExportingBackup || _uiState.value.isLoggingOut) {
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    isImportingBackup = true,
+                    infoMessage = null,
+                    errorMessage = null
+                )
+            }
+
+            runCatching {
+                routeBackupRepository.importLatestBackup(currentUser.id)
+            }.onSuccess { result ->
+                _uiState.update { state ->
+                    state.copy(
+                        isImportingBackup = false,
+                        backupFilePath = result.filePath,
+                        backupExportedAt = result.exportedAt,
+                        backupRouteCount = result.routeCount,
+                        backupWaypointCount = result.waypointCount,
+                        backupForecastCount = result.forecastCount,
+                        infoMessage = "Backup импортирован. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        errorMessage = null
+                    )
+                }
+                reload()
+            }.onFailure { error ->
+                _uiState.update { state ->
+                    state.copy(
+                        isImportingBackup = false,
+                        errorMessage = error.message ?: "Не удалось импортировать backup"
+                    )
+                }
+            }
+        }
+    }
+
     fun logout() {
         if (_uiState.value.isLoggingOut) return
 
@@ -125,6 +217,8 @@ class AccountViewModel : ViewModel() {
                         isLoading = false,
                         isAuthorized = false,
                         isSyncing = false,
+                        isExportingBackup = false,
+                        isImportingBackup = false,
                         logoutCompleted = _uiState.value.logoutCompleted
                     )
                     return@collectLatest
@@ -151,6 +245,9 @@ class AccountViewModel : ViewModel() {
             runCatching {
                 val persistedProfile = userProfilesRepository.getById(user.id)
                 val routes = getRoutesWithWaypointCountUseCase(user.id)
+                val backupInfo = runCatching {
+                    routeBackupRepository.getLatestBackupInfo(user.id)
+                }.getOrNull()
                 val waypointCount = routes.sumOf { item -> item.waypointCount }
                 val effectiveLastSync = persistedProfile?.lastSyncTimestamp ?: user.lastSyncTimestamp
                 AccountUiState(
@@ -165,6 +262,11 @@ class AccountViewModel : ViewModel() {
                         lastSyncTimestamp = effectiveLastSync,
                         routes = routes
                     ),
+                    backupFilePath = backupInfo?.filePath,
+                    backupExportedAt = backupInfo?.exportedAt,
+                    backupRouteCount = backupInfo?.routeCount ?: 0,
+                    backupWaypointCount = backupInfo?.waypointCount ?: 0,
+                    backupForecastCount = backupInfo?.forecastCount ?: 0,
                     routeSummaries = routes
                         .sortedByDescending { item -> item.route.updatedAt }
                         .take(3)
@@ -175,6 +277,8 @@ class AccountViewModel : ViewModel() {
             }.onSuccess { loadedState ->
                 _uiState.value = loadedState.copy(
                     isSyncing = _uiState.value.isSyncing,
+                    isExportingBackup = _uiState.value.isExportingBackup,
+                    isImportingBackup = _uiState.value.isImportingBackup,
                     isLoggingOut = _uiState.value.isLoggingOut,
                     logoutCompleted = _uiState.value.logoutCompleted,
                     infoMessage = _uiState.value.infoMessage

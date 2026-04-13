@@ -32,6 +32,8 @@ fun AccountScreen(
     uiState: AccountUiState,
     onBack: () -> Unit,
     onSyncNow: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
     onLogout: () -> Unit,
     onOpenSettings: () -> Unit,
     onLogoutSuccess: () -> Unit
@@ -157,6 +159,57 @@ fun AccountScreen(
                     }
 
                     item {
+                        AppSectionCard(
+                            title = "JSON backup",
+                            subtitle = "Local export/import без backend. Полезно для mock restore и ручной проверки данных."
+                        ) {
+                            ProfileField(
+                                "Последний export",
+                                uiState.backupExportedAt?.let(::formatTimestampOrDash) ?: "Еще не выполнялся"
+                            )
+                            ProfileField(
+                                "Маршрутов в backup",
+                                uiState.backupRouteCount.toString()
+                            )
+                            ProfileField(
+                                "Точек в backup",
+                                uiState.backupWaypointCount.toString()
+                            )
+                            ProfileField(
+                                "Прогнозов в backup",
+                                uiState.backupForecastCount.toString()
+                            )
+                            Text(
+                                text = uiState.backupFilePath ?: "Файл backup пока не создан",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onExportBackup,
+                                    enabled = !uiState.isExportingBackup && !uiState.isImportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (uiState.isExportingBackup) "Экспорт..." else "Export JSON")
+                                }
+                                OutlinedButton(
+                                    onClick = onImportBackup,
+                                    enabled = uiState.backupFilePath != null && !uiState.isImportingBackup && !uiState.isExportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (uiState.isImportingBackup) "Импорт..." else "Import JSON")
+                                }
+                            }
+                        }
+                    }
+
+                    item {
                         AppMessageCard(
                             message = "Когда backend будет готов, экран можно расширить серверным профилем, статусом синхронизации и управлением сессией без смены навигации.",
                             tone = MessageTone.Neutral
@@ -266,6 +319,8 @@ private fun AccountScreenPreview() {
             ),
             onBack = {},
             onSyncNow = {},
+            onExportBackup = {},
+            onImportBackup = {},
             onLogout = {},
             onOpenSettings = {},
             onLogoutSuccess = {}

@@ -4,6 +4,8 @@ import android.content.Context
 import com.example.myapplication.data.auth.AuthSessionStore
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.FakeAuthRepository
+import com.example.myapplication.data.backup.LocalRouteBackupRepository
+import com.example.myapplication.data.backup.RouteBackupRepository
 import com.example.myapplication.data.local.db.AppDatabase
 import com.example.myapplication.data.local.seed.DemoSeedInitializer
 import com.example.myapplication.data.routes.RoomRoutesRepository
@@ -84,6 +86,15 @@ object AppContainer {
             waypointDao = database.waypointDao(),
             weatherForecastDao = database.weatherForecastDao(),
             settingsRepository = settingsRepository
+        )
+    }
+
+    val routeBackupRepository: RouteBackupRepository by lazy {
+        LocalRouteBackupRepository(
+            context = requireContext(),
+            routeDao = database.routeDao(),
+            waypointDao = database.waypointDao(),
+            weatherForecastDao = database.weatherForecastDao()
         )
     }
 
