@@ -1,11 +1,13 @@
 package com.example.myapplication.data.settings
 
 import android.content.Context
+import com.example.myapplication.data.mock.MockForecastMode
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -31,7 +33,10 @@ class DataStoreSettingsRepository(
             AppSettings(
                 isFirstLaunch = preferences[IS_FIRST_LAUNCH] ?: true,
                 demoDataEnabled = preferences[IS_DEMO_DATA_ENABLED] ?: true,
-                useImperialUnits = preferences[USE_IMPERIAL_UNITS] ?: false
+                useImperialUnits = preferences[USE_IMPERIAL_UNITS] ?: false,
+                mockForecastMode = MockForecastMode.fromStorage(
+                    preferences[MOCK_FORECAST_MODE]
+                )
             )
         }
 
@@ -55,9 +60,16 @@ class DataStoreSettingsRepository(
         }
     }
 
+    override suspend fun setMockForecastMode(mode: MockForecastMode) {
+        dataStore.edit { preferences ->
+            preferences[MOCK_FORECAST_MODE] = mode.storageValue
+        }
+    }
+
     private companion object {
         val IS_FIRST_LAUNCH = booleanPreferencesKey("is_first_launch")
         val IS_DEMO_DATA_ENABLED = booleanPreferencesKey("is_demo_data_enabled")
         val USE_IMPERIAL_UNITS = booleanPreferencesKey("use_imperial_units")
+        val MOCK_FORECAST_MODE = stringPreferencesKey("mock_forecast_mode")
     }
 }

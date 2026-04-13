@@ -380,6 +380,7 @@ fun RoutePlannerApp() {
                 onLogout = viewModel::logout,
                 onDemoDataEnabledChange = viewModel::onDemoDataEnabledChange,
                 onUseImperialUnitsChange = viewModel::onUseImperialUnitsChange,
+                onMockForecastModeChange = viewModel::onMockForecastModeChange,
                 onLogoutSuccess = {
                     viewModel.onLogoutHandled()
                     navController.navigate(AppDestinations.LOGIN) {

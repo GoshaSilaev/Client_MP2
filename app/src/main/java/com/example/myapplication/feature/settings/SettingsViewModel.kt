@@ -3,6 +3,7 @@ package com.example.myapplication.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.mock.MockForecastMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +61,10 @@ class SettingsViewModel : ViewModel() {
         updateSettings { settingsRepository.setUseImperialUnits(enabled) }
     }
 
+    fun onMockForecastModeChange(mode: MockForecastMode) {
+        updateSettings { settingsRepository.setMockForecastMode(mode) }
+    }
+
     fun onLogoutHandled() {
         _uiState.value = _uiState.value.copy(logoutCompleted = false)
     }
@@ -81,7 +86,8 @@ class SettingsViewModel : ViewModel() {
                     state.copy(
                         isFirstLaunch = settings.isFirstLaunch,
                         demoDataEnabled = settings.demoDataEnabled,
-                        useImperialUnits = settings.useImperialUnits
+                        useImperialUnits = settings.useImperialUnits,
+                        mockForecastMode = settings.mockForecastMode
                     )
                 }
             }

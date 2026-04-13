@@ -4,8 +4,10 @@ import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.dao.WeatherForecastDao
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
+import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.mock.MockForecastScenario
 import com.example.myapplication.data.mock.MockScenarioCatalog
+import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.domain.weather.WeatherConditionEvaluator
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherForecast
@@ -15,7 +17,8 @@ import kotlin.random.Random
 
 class RoomWeatherRepository(
     private val waypointDao: WaypointDao,
-    private val weatherForecastDao: WeatherForecastDao
+    private val weatherForecastDao: WeatherForecastDao,
+    private val settingsRepository: SettingsRepository
 ) : WeatherRepository {
 
     private val refreshIterationByWaypointId = mutableMapOf<String, Int>()
@@ -27,8 +30,9 @@ class RoomWeatherRepository(
 
     override suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle? {
         delay(380)
+        val mockMode = currentMockMode()
         val stored = loadStoredForecasts(waypointId)
-        val scenario = MockScenarioCatalog.scenarioForWaypointId(waypointId)
+        val scenario = resolveScenario(waypointId, mockMode)
         when (scenario) {
             MockForecastScenario.ERROR -> {
                 if (stored.isNotEmpty()) {
@@ -53,10 +57,12 @@ class RoomWeatherRepository(
             else -> Unit
         }
 
-        if (stored.isNotEmpty()) return toBundle(waypointId, stored)
+        if (stored.isNotEmpty() && mockMode == MockForecastMode.AUTO) {
+            return toBundle(waypointId, stored)
+        }
 
         val iteration = refreshIterationByWaypointId[waypointId] ?: 0
-        val generated = createBundleForWaypoint(waypointId, iteration)
+        val generated = createBundleForWaypoint(waypointId, iteration, scenario)
         persistBundle(generated)
         return generated
     }
@@ -88,10 +94,11 @@ class RoomWeatherRepository(
         delay(760)
         val waypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
         if (waypointIds.isEmpty()) return emptyList()
+        val mockMode = currentMockMode()
 
         val refreshed = mutableListOf<WaypointForecastBundle>()
         waypointIds.forEach { waypointId ->
-            val scenario = MockScenarioCatalog.scenarioForWaypointId(waypointId)
+            val scenario = resolveScenario(waypointId, mockMode)
             when (scenario) {
                 MockForecastScenario.ERROR -> {
                     refreshed += loadStoredBundleOrFallback(
@@ -110,7 +117,7 @@ class RoomWeatherRepository(
 
                 else -> {
                     val iteration = nextIteration(waypointId)
-                    val bundle = createBundleForWaypoint(waypointId, iteration)
+                    val bundle = createBundleForWaypoint(waypointId, iteration, scenario)
                     persistBundle(bundle)
                     refreshed += bundle
                 }
@@ -174,13 +181,13 @@ class RoomWeatherRepository(
         )
     }
 
-    private fun createBundleForWaypoint(
+    private suspend fun createBundleForWaypoint(
         waypointId: String,
-        refreshIteration: Int
+        refreshIteration: Int,
+        scenario: MockForecastScenario
     ): WaypointForecastBundle {
         val now = System.currentTimeMillis()
         val forecastTime = now + 10_800_000L
-        val scenario = MockScenarioCatalog.scenarioForWaypointId(waypointId)
         val template = MockScenarioCatalog.templateForScenario(scenario)
 
         val sourceForecasts = MockScenarioCatalog.weatherSourceNames.mapIndexed { index, sourceName ->
@@ -273,5 +280,16 @@ class RoomWeatherRepository(
         val next = (refreshIterationByWaypointId[waypointId] ?: 0) + 1
         refreshIterationByWaypointId[waypointId] = next
         return next
+    }
+
+    private suspend fun currentMockMode(): MockForecastMode {
+        return settingsRepository.getSettings().mockForecastMode
+    }
+
+    private fun resolveScenario(
+        waypointId: String,
+        mode: MockForecastMode
+    ): MockForecastScenario {
+        return MockScenarioCatalog.resolveScenario(waypointId, mode)
     }
 }

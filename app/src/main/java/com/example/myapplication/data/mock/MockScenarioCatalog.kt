@@ -160,6 +160,13 @@ object MockScenarioCatalog {
         }
     }
 
+    fun resolveScenario(
+        waypointId: String,
+        mode: MockForecastMode
+    ): MockForecastScenario {
+        return mode.toScenarioOverride() ?: scenarioForWaypointId(waypointId)
+    }
+
     fun templateForScenario(scenario: MockForecastScenario): MockForecastTemplate {
         return when (scenario) {
             MockForecastScenario.NORMAL -> MockForecastTemplate(
