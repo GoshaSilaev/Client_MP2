@@ -1,0 +1,185 @@
+package com.example.myapplication.data.local.db
+
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class AppDatabaseMigrationTest {
+
+    @Test
+    fun migrate2To3_addsWaterColumns_andKeepsExistingRow() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbFile = context.getDatabasePath(TEST_DB_NAME)
+        if (dbFile.exists()) {
+            dbFile.delete()
+        }
+        dbFile.parentFile?.mkdirs()
+
+        createVersion2Database(dbFile)
+
+        val migratedDb = androidx.room.Room.databaseBuilder(
+            context,
+            AppDatabase::class.java,
+            TEST_DB_NAME
+        ).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .build()
+
+        migratedDb.openHelper.writableDatabase.close()
+
+        val checkDb = SQLiteDatabase.openDatabase(
+            dbFile.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READONLY
+        )
+        val columns = mutableSetOf<String>()
+        checkDb.rawQuery("PRAGMA table_info(weather_forecasts)", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                columns += cursor.getString(cursor.getColumnIndexOrThrow("name"))
+            }
+        }
+        assertTrue(columns.contains("waveHeightM"))
+        assertTrue(columns.contains("wavePeriodSeconds"))
+
+        checkDb.rawQuery(
+            "SELECT id, pressureHpa, waveHeightM, wavePeriodSeconds FROM weather_forecasts WHERE id = ?",
+            arrayOf("wf-1")
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("wf-1", cursor.getString(0))
+            assertEquals(1012.0, cursor.getDouble(1), 0.0)
+            assertTrue(cursor.isNull(2))
+            assertTrue(cursor.isNull(3))
+        }
+
+        checkDb.close()
+        migratedDb.close()
+        dbFile.delete()
+    }
+
+    private fun createVersion2Database(dbFile: File) {
+        val db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS user_profiles (
+                id TEXT NOT NULL,
+                email TEXT NOT NULL,
+                lastSyncTimestamp INTEGER,
+                PRIMARY KEY(id)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS index_user_profiles_email
+            ON user_profiles(email)
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS routes (
+                id TEXT NOT NULL,
+                userId TEXT,
+                routeName TEXT NOT NULL,
+                geometry TEXT NOT NULL,
+                totalDistance REAL NOT NULL,
+                routeType TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL,
+                PRIMARY KEY(id)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE INDEX IF NOT EXISTS index_routes_userId
+            ON routes(userId)
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS waypoints (
+                id TEXT NOT NULL,
+                routeId TEXT NOT NULL,
+                latitude REAL NOT NULL,
+                longitude REAL NOT NULL,
+                pointName TEXT NOT NULL,
+                estimatedArrivalTime INTEGER,
+                orderIndex INTEGER NOT NULL,
+                PRIMARY KEY(id),
+                FOREIGN KEY(routeId) REFERENCES routes(id) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE INDEX IF NOT EXISTS index_waypoints_routeId
+            ON waypoints(routeId)
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS weather_forecasts (
+                id TEXT NOT NULL,
+                waypointId TEXT NOT NULL,
+                forecastTime INTEGER NOT NULL,
+                temperatureC REAL NOT NULL,
+                windSpeedMs REAL NOT NULL,
+                windDirectionDeg INTEGER NOT NULL,
+                precipitationProbabilityPct INTEGER NOT NULL,
+                precipitationIntensityMmH REAL,
+                pressureHpa REAL NOT NULL,
+                sourceType TEXT NOT NULL,
+                sourceName TEXT,
+                lastUpdated INTEGER NOT NULL,
+                conditionStatus TEXT NOT NULL,
+                PRIMARY KEY(id),
+                FOREIGN KEY(waypointId) REFERENCES waypoints(id) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE INDEX IF NOT EXISTS index_weather_forecasts_waypointId
+            ON weather_forecasts(waypointId)
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO routes(id, userId, routeName, geometry, totalDistance, routeType, createdAt, updatedAt)
+            VALUES('route-1', 'user-1', 'Test route', '[]', 0.0, 'WATER', 1, 2)
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO waypoints(id, routeId, latitude, longitude, pointName, estimatedArrivalTime, orderIndex)
+            VALUES('wp-1', 'route-1', 61.0, 30.0, 'Pier', NULL, 0)
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO weather_forecasts(
+                id, waypointId, forecastTime, temperatureC, windSpeedMs, windDirectionDeg,
+                precipitationProbabilityPct, precipitationIntensityMmH, pressureHpa, sourceType,
+                sourceName, lastUpdated, conditionStatus
+            ) VALUES(
+                'wf-1', 'wp-1', 100, 8.0, 6.0, 120,
+                25, NULL, 1012.0, 'AGGREGATED',
+                'Mock Aggregator', 90, 'FAVORABLE'
+            )
+            """.trimIndent()
+        )
+        db.version = 2
+        db.close()
+    }
+
+    private companion object {
+        const val TEST_DB_NAME = "migration-test.db"
+    }
+}

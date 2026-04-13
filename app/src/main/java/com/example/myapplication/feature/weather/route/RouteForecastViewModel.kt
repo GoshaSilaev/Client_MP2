@@ -4,6 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.settings.SettingsRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.model.WaypointForecastBundle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,14 +16,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class RouteForecastViewModel(
-    private val routeId: String
+    private val routeId: String,
+    private val authRepository: AuthRepository = AppContainer.authRepository,
+    private val routesRepository: RoutesRepository = AppContainer.routesRepository,
+    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository,
+    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository,
+    private val settingsRepository: SettingsRepository = AppContainer.settingsRepository
 ) : ViewModel() {
-
-    private val authRepository = AppContainer.authRepository
-    private val routesRepository = AppContainer.routesRepository
-    private val waypointsRepository = AppContainer.waypointsRepository
-    private val weatherRepository = AppContainer.weatherRepository
-    private val settingsRepository = AppContainer.settingsRepository
 
     private val _uiState = MutableStateFlow<RouteForecastUiState>(RouteForecastUiState.Loading)
     val uiState: StateFlow<RouteForecastUiState> = _uiState.asStateFlow()
