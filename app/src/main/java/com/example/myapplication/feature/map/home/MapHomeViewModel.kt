@@ -3,7 +3,11 @@ package com.example.myapplication.feature.map.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.domain.weather.RouteWeatherSummary
+import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import com.example.myapplication.feature.routes.RouteListItem
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +18,7 @@ class MapHomeViewModel : ViewModel() {
     private val authRepository = AppContainer.authRepository
     private val routesRepository = AppContainer.routesRepository
     private val getRoutesWithWaypointCount = AppContainer.getRoutesWithWaypointCountUseCase
+    private val weatherRepository = AppContainer.weatherRepository
 
     private val _uiState = MutableStateFlow<MapHomeUiState>(MapHomeUiState.Loading)
     val uiState: StateFlow<MapHomeUiState> = _uiState.asStateFlow()
@@ -39,14 +44,26 @@ class MapHomeViewModel : ViewModel() {
 
             runCatching { getRoutesWithWaypointCount(userId) }
                 .onSuccess { routesWithCounts ->
-                    val routeItems = routesWithCounts.map { item ->
-                        RouteListItem(
-                            route = item.route,
-                            waypointCount = item.waypointCount,
-                            isPendingSync = lastSyncTimestamp == null ||
-                                item.route.updatedAt > lastSyncTimestamp
-                        )
+                    val routeItems = coroutineScope {
+                        routesWithCounts.map { item ->
+                            async {
+                                val weatherSummary = loadWeatherSummary(
+                                    routeId = item.route.id,
+                                    waypointCount = item.waypointCount
+                                )
+                                RouteListItem(
+                                    route = item.route,
+                                    waypointCount = item.waypointCount,
+                                    isPendingSync = lastSyncTimestamp == null ||
+                                        item.route.updatedAt > lastSyncTimestamp,
+                                    weatherStatus = weatherSummary.status,
+                                    weatherSummary = weatherSummary.summaryText,
+                                    isWeatherStale = weatherSummary.isStale
+                                )
+                            }
+                        }.map { deferred -> deferred.await() }
                     }
+
                     if (routeItems.isEmpty()) {
                         _uiState.value = MapHomeUiState.Empty(
                             userEmail = currentUser.email,
@@ -139,6 +156,31 @@ class MapHomeViewModel : ViewModel() {
             is MapHomeUiState.Content -> state.copy(isCreatingRoute = isCreating)
             is MapHomeUiState.Empty -> state.copy(isCreatingRoute = isCreating)
             else -> state
+        }
+    }
+
+    private suspend fun loadWeatherSummary(
+        routeId: String,
+        waypointCount: Int
+    ): RouteWeatherSummary {
+        if (waypointCount == 0) {
+            return RouteWeatherSummary(
+                status = null,
+                isStale = false,
+                summaryText = "Нет ключевых точек"
+            )
+        }
+
+        return runCatching {
+            RouteWeatherSummaryBuilder.fromBundles(
+                weatherRepository.getForecastBundlesByRouteId(routeId)
+            )
+        }.getOrElse { error ->
+            RouteWeatherSummary(
+                status = null,
+                isStale = true,
+                summaryText = error.message ?: "Не удалось загрузить сводку прогноза"
+            )
         }
     }
 }

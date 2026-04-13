@@ -21,12 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.Route
+import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.MetricBadge
 import com.example.myapplication.ui.components.RetryState
+import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
 import com.example.myapplication.ui.format.formatTimestamp
@@ -127,6 +129,9 @@ fun RoutesListScreen(
                                 route = routeItem.route,
                                 waypointCount = routeItem.waypointCount,
                                 isPendingSync = routeItem.isPendingSync,
+                                weatherStatus = routeItem.weatherStatus,
+                                weatherSummary = routeItem.weatherSummary,
+                                isWeatherStale = routeItem.isWeatherStale,
                                 onOpen = { onOpenRoute(routeItem.route.id) },
                                 onDelete = { onDeleteRoute(routeItem.route.id) }
                             )
@@ -143,6 +148,9 @@ private fun RouteCard(
     route: Route,
     waypointCount: Int,
     isPendingSync: Boolean,
+    weatherStatus: WeatherConditionStatus?,
+    weatherSummary: String?,
+    isWeatherStale: Boolean,
     onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -157,7 +165,15 @@ private fun RouteCard(
         ) {
             MetricBadge(route.routeType.displayLabel())
             MetricBadge("$waypointCount точек")
-            MetricBadge(if (isPendingSync) "Needs sync" else "Synced")
+            MetricBadge(if (isPendingSync) "Ждет sync" else "Синхронизирован")
+            if (isWeatherStale) {
+                MetricBadge("Прогноз устарел")
+            }
+        }
+        if (weatherStatus != null) {
+            WeatherStatusBadge(status = weatherStatus, includePrefix = true)
+        } else {
+            MetricBadge("Нет прогноза")
         }
         Text(
             text = "Дистанция: ${formatDistanceKm(route.totalDistance)}",
@@ -169,6 +185,13 @@ private fun RouteCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (!weatherSummary.isNullOrBlank()) {
+            Text(
+                text = "Сводка: $weatherSummary",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Text(
             text = "Маршрут уже готов для офлайн-открытия, редактирования и следующего шага backend-интеграции.",
             style = MaterialTheme.typography.bodySmall,
@@ -202,7 +225,10 @@ private fun RoutesListScreenContentPreview() {
                             updatedAt = System.currentTimeMillis()
                         ),
                         waypointCount = 3,
-                        isPendingSync = true
+                        isPendingSync = true,
+                        weatherStatus = WeatherConditionStatus.ATTENTION,
+                        weatherSummary = "Часть точек с устаревшим прогнозом",
+                        isWeatherStale = true
                     )
                 )
             ),

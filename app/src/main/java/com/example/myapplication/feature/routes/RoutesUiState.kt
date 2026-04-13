@@ -1,11 +1,15 @@
 package com.example.myapplication.feature.routes
 
 import com.example.myapplication.model.Route
+import com.example.myapplication.model.WeatherConditionStatus
 
 data class RouteListItem(
     val route: Route,
     val waypointCount: Int,
-    val isPendingSync: Boolean = false
+    val isPendingSync: Boolean = false,
+    val weatherStatus: WeatherConditionStatus? = null,
+    val weatherSummary: String? = null,
+    val isWeatherStale: Boolean = false
 )
 
 sealed interface RoutesUiState {

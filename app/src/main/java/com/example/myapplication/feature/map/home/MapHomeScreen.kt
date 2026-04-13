@@ -33,6 +33,7 @@ import com.example.myapplication.ui.components.MetricBadge
 import com.example.myapplication.ui.components.RouteMapPlaceholderCard
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.SecondaryActionButton
+import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
 import com.example.myapplication.ui.format.formatGeoPoint
@@ -283,8 +284,23 @@ private fun RouteCompactCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetricBadge(if (isSelected) "Выбран на карте" else "Доступен")
-            MetricBadge(if (item.isPendingSync) "Needs sync" else "Synced")
-            MetricBadge("${item.route.geometry.size} geo")
+            MetricBadge(if (item.isPendingSync) "Ждет sync" else "Синхронизирован")
+            MetricBadge("${item.route.geometry.size} гео")
+            if (item.isWeatherStale) {
+                MetricBadge("Прогноз устарел")
+            }
+        }
+        if (item.weatherStatus != null) {
+            WeatherStatusBadge(status = item.weatherStatus, includePrefix = true)
+        } else {
+            MetricBadge("Нет прогноза")
+        }
+        if (!item.weatherSummary.isNullOrBlank()) {
+            Text(
+                text = "Сводка: ${item.weatherSummary}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Text(
             text = "Маршрут готов к открытию карточки, редактированию и прогнозу.",
@@ -328,7 +344,10 @@ private fun MapHomePreview() {
                             updatedAt = 0L
                         ),
                         waypointCount = 3,
-                        isPendingSync = true
+                        isPendingSync = true,
+                        weatherStatus = com.example.myapplication.model.WeatherConditionStatus.ATTENTION,
+                        weatherSummary = "Часть точек с устаревшим прогнозом",
+                        isWeatherStale = true
                     )
                 ),
                 selectedRouteId = "route-1"
