@@ -79,7 +79,7 @@ fun AccountScreen(
                     item {
                         AppSectionCard(
                             title = "Учетная запись",
-                            subtitle = "Пока работает mock/local режим без реального backend."
+                            subtitle = "Пока работает mock/local режим без реального backend. Сессия хранится в защищенном локальном контуре."
                         ) {
                             ProfileField("Email", uiState.email)
                             ProfileField("User ID", uiState.userId)

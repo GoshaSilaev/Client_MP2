@@ -10,6 +10,8 @@ import com.example.myapplication.data.routes.RoomRoutesRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.DataStoreSettingsRepository
 import com.example.myapplication.data.settings.SettingsRepository
+import com.example.myapplication.data.userprofile.RoomUserProfilesRepository
+import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.data.waypoints.RoomWaypointsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.RoomWeatherRepository
@@ -55,8 +57,15 @@ object AppContainer {
         )
     }
 
+    val userProfilesRepository: UserProfilesRepository by lazy {
+        RoomUserProfilesRepository(userProfileDao = database.userProfileDao())
+    }
+
     val authRepository: AuthRepository by lazy {
-        FakeAuthRepository(sessionStore = authSessionStore)
+        FakeAuthRepository(
+            sessionStore = authSessionStore,
+            userProfilesRepository = userProfilesRepository
+        )
     }
     val routesRepository: RoutesRepository by lazy {
         RoomRoutesRepository(

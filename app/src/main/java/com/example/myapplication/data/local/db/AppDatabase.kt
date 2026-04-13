@@ -5,39 +5,66 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.myapplication.data.local.db.converter.GeoPointListConverter
 import com.example.myapplication.data.local.db.dao.RouteDao
+import com.example.myapplication.data.local.db.dao.UserProfileDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.dao.WeatherForecastDao
 import com.example.myapplication.data.local.db.entity.RouteEntity
+import com.example.myapplication.data.local.db.entity.UserProfileEntity
 import com.example.myapplication.data.local.db.entity.WaypointEntity
 import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
 
 @Database(
     entities = [
+        UserProfileEntity::class,
         RouteEntity::class,
         WaypointEntity::class,
         WeatherForecastEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(GeoPointListConverter::class)
 abstract class AppDatabase : RoomDatabase() {
 
+    abstract fun userProfileDao(): UserProfileDao
     abstract fun routeDao(): RouteDao
     abstract fun waypointDao(): WaypointDao
     abstract fun weatherForecastDao(): WeatherForecastDao
 
     companion object {
         private const val DB_NAME = "route_planner.db"
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_profiles (
+                        id TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        lastSyncTimestamp INTEGER,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS index_user_profiles_email
+                    ON user_profiles(email)
+                    """.trimIndent()
+                )
+            }
+        }
 
         fun create(context: Context): AppDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 DB_NAME
-            ).fallbackToDestructiveMigration(dropAllTables = true)
+            ).addMigrations(MIGRATION_1_2)
+                .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
     }

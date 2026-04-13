@@ -1,5 +1,6 @@
 package com.example.myapplication.data.auth
 
+import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.UserProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -7,7 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 
 class FakeAuthRepository(
-    private val sessionStore: AuthSessionStore
+    private val sessionStore: AuthSessionStore,
+    private val userProfilesRepository: UserProfilesRepository
 ) : AuthRepository {
 
     private val userPasswords = mutableMapOf<String, String>()
@@ -24,6 +26,9 @@ class FakeAuthRepository(
         )
         userPasswords[demoUser.email] = "123456"
         userProfiles[demoUser.email] = demoUser
+        runBlocking {
+            runCatching { userProfilesRepository.upsertProfile(demoUser) }
+        }
 
         val restoredUser = runBlocking {
             runCatching { sessionStore.loadActiveSession() }.getOrNull()
@@ -32,6 +37,9 @@ class FakeAuthRepository(
             userProfiles[restoredUser.email] = restoredUser
             if (!userPasswords.containsKey(restoredUser.email)) {
                 userPasswords[restoredUser.email] = "123456"
+            }
+            runBlocking {
+                runCatching { userProfilesRepository.upsertProfile(restoredUser) }
             }
             _currentUser.value = restoredUser
         }
@@ -45,6 +53,7 @@ class FakeAuthRepository(
         val restoredUser = sessionStore.loadActiveSession()
         if (restoredUser != null) {
             userProfiles[restoredUser.email] = restoredUser
+            userProfilesRepository.upsertProfile(restoredUser)
             _currentUser.value = restoredUser
             return true
         }
@@ -72,9 +81,10 @@ class FakeAuthRepository(
                     ?: UserProfile(
                         id = "user-${System.currentTimeMillis()}",
                         email = normalizedEmail
-                    )
+                )
                 _currentUser.value = user
                 sessionStore.saveActiveSession(user)
+                userProfilesRepository.upsertProfile(user)
                 Result.success(user)
             }
         }
@@ -101,6 +111,7 @@ class FakeAuthRepository(
                 userProfiles[normalizedEmail] = user
                 _currentUser.value = user
                 sessionStore.saveActiveSession(user)
+                userProfilesRepository.upsertProfile(user)
                 Result.success(user)
             }
         }

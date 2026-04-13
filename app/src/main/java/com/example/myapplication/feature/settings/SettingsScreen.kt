@@ -58,7 +58,7 @@ fun SettingsScreen(
             item {
                 AppSectionCard(
                     title = "Профиль",
-                    subtitle = "Сессия хранится локально и восстанавливается на старте приложения."
+                    subtitle = "Сессия хранится локально в защищенном контуре и восстанавливается на старте приложения."
                 ) {
                     Text(
                         text = if (uiState.currentEmail.isBlank()) {

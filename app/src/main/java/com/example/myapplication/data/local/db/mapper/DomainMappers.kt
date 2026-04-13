@@ -1,13 +1,31 @@
 package com.example.myapplication.data.local.db.mapper
 
 import com.example.myapplication.data.local.db.entity.RouteEntity
+import com.example.myapplication.data.local.db.entity.UserProfileEntity
 import com.example.myapplication.data.local.db.entity.WaypointEntity
 import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.UserProfile
 import com.example.myapplication.model.Waypoint
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
+
+fun UserProfileEntity.toDomain(): UserProfile {
+    return UserProfile(
+        id = id,
+        email = email,
+        lastSyncTimestamp = lastSyncTimestamp
+    )
+}
+
+fun UserProfile.toEntity(): UserProfileEntity {
+    return UserProfileEntity(
+        id = id,
+        email = email,
+        lastSyncTimestamp = lastSyncTimestamp
+    )
+}
 
 fun RouteEntity.toDomain(): Route {
     return Route(

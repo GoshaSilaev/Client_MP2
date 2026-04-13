@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 class AccountViewModel : ViewModel() {
 
     private val authRepository = AppContainer.authRepository
+    private val userProfilesRepository = AppContainer.userProfilesRepository
     private val getRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase
 
     private val _uiState = MutableStateFlow(AccountUiState())
@@ -81,6 +82,7 @@ class AccountViewModel : ViewModel() {
                 }
 
                 runCatching {
+                    val persistedProfile = userProfilesRepository.getById(user.id)
                     val routes = getRoutesWithWaypointCountUseCase(user.id)
                     val waypointCount = routes.sumOf { item -> item.waypointCount }
                     AccountUiState(
@@ -88,7 +90,7 @@ class AccountViewModel : ViewModel() {
                         isAuthorized = true,
                         userId = user.id,
                         email = user.email,
-                        lastSyncTimestamp = user.lastSyncTimestamp,
+                        lastSyncTimestamp = persistedProfile?.lastSyncTimestamp ?: user.lastSyncTimestamp,
                         routeCount = routes.size,
                         waypointCount = waypointCount,
                         routeSummaries = routes
