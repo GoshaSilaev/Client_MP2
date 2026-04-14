@@ -6,6 +6,7 @@ import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.domain.weather.RouteWeatherSummary
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import com.example.myapplication.feature.routes.RouteListItem
+import com.example.myapplication.feature.routes.WaypointMapMarker
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ class MapHomeViewModel : ViewModel() {
     private val routesRepository = AppContainer.routesRepository
     private val getRoutesWithWaypointCount = AppContainer.getRoutesWithWaypointCountUseCase
     private val weatherRepository = AppContainer.weatherRepository
+    private val waypointsRepository = AppContainer.waypointsRepository
 
     private val _uiState = MutableStateFlow<MapHomeUiState>(MapHomeUiState.Loading)
     val uiState: StateFlow<MapHomeUiState> = _uiState.asStateFlow()
@@ -47,7 +49,7 @@ class MapHomeViewModel : ViewModel() {
                     val routeItems = coroutineScope {
                         routesWithCounts.map { item ->
                             async {
-                                val weatherSummary = loadWeatherSummary(
+                                val (weatherSummary, waypoints) = loadWeatherSummary(
                                     routeId = item.route.id,
                                     waypointCount = item.waypointCount
                                 )
@@ -55,10 +57,11 @@ class MapHomeViewModel : ViewModel() {
                                     route = item.route,
                                     waypointCount = item.waypointCount,
                                     isPendingSync = lastSyncTimestamp == null ||
-                                        item.route.updatedAt > lastSyncTimestamp,
+                                            item.route.updatedAt > lastSyncTimestamp,
                                     weatherStatus = weatherSummary.status,
                                     weatherSummary = weatherSummary.summaryText,
-                                    isWeatherStale = weatherSummary.isStale
+                                    isWeatherStale = weatherSummary.isStale,
+                                    waypoints = waypoints
                                 )
                             }
                         }.map { deferred -> deferred.await() }
@@ -162,24 +165,38 @@ class MapHomeViewModel : ViewModel() {
     private suspend fun loadWeatherSummary(
         routeId: String,
         waypointCount: Int
-    ): RouteWeatherSummary {
+    ): Pair<RouteWeatherSummary, List<WaypointMapMarker>> {
         if (waypointCount == 0) {
-            return RouteWeatherSummary(
-                status = null,
-                isStale = false,
-                summaryText = "Нет ключевых точек"
+            return Pair(
+                RouteWeatherSummary(
+                    status = null,
+                    isStale = false,
+                    summaryText = "Нет ключевых точек"
+                ), emptyList()
             )
         }
 
         return runCatching {
-            RouteWeatherSummaryBuilder.fromBundles(
-                weatherRepository.getForecastBundlesByRouteId(routeId)
-            )
+            val bundles = weatherRepository.getForecastBundlesByRouteId(routeId)
+            val waypoints = waypointsRepository.getWaypoints(routeId)
+
+            val markers = waypoints.map { wp ->
+                val bundle = bundles.find { it.waypointId == wp.id }
+                WaypointMapMarker(
+                    latitude = wp.latitude,
+                    longitude = wp.longitude,
+                    title = wp.pointName,
+                    status = bundle?.aggregatedForecast?.conditionStatus
+                )
+            }
+            Pair(RouteWeatherSummaryBuilder.fromBundles(bundles), markers)
         }.getOrElse { error ->
-            RouteWeatherSummary(
-                status = null,
-                isStale = true,
-                summaryText = error.message ?: "Не удалось загрузить сводку прогноза"
+            Pair(
+                RouteWeatherSummary(
+                    status = null,
+                    isStale = true,
+                    summaryText = error.message ?: "Не удалось загрузить сводку прогноза"
+                ), emptyList()
             )
         }
     }

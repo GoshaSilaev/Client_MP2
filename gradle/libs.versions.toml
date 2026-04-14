@@ -18,7 +18,10 @@ datastore = "1.1.2"
 orgJson = "20250517"
 ksp = "2.2.10-2.0.2"
 
+osmdroid = "6.1.20"
+
 [libraries]
+osmdroid = { group = "org.osmdroid", name = "osmdroid-android", version.ref = "osmdroid" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

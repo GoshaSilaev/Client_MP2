@@ -1,14 +1,21 @@
 package com.example.myapplication.feature.map.home
 
+import android.Manifest
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -17,20 +24,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.example.myapplication.feature.routes.RouteListItem
+import com.example.myapplication.feature.routes.WaypointMapMarker
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.MetricBadge
-import com.example.myapplication.ui.components.RouteMapPlaceholderCard
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
@@ -38,6 +54,14 @@ import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
 import com.example.myapplication.ui.format.formatGeoPoint
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,11 +130,9 @@ fun MapHomeScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    RouteMapPlaceholderCard(
-                        subtitle = "Маршрутов пока нет",
-                        details = "Создай первый маршрут, затем добавь геометрию, точки и локальный прогноз.",
-                        geometryPreview = emptyList(),
-                        geoPoints = emptyList(),
+                    OsmMapView(
+                        route = null,
+                        waypoints = emptyList(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!uiState.infoMessage.isNullOrBlank()) {
@@ -147,11 +169,9 @@ fun MapHomeScreen(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    RouteMapPlaceholderCard(
-                        subtitle = "Текущий маршрут: ${selected.route.routeName}",
-                        details = "${selected.route.routeType.displayLabel()} · ${formatDistanceKm(selected.route.totalDistance, digits = 2)} · точек геометрии: ${selected.route.geometry.size}",
-                        geometryPreview = selected.route.geometry.take(4).map(::formatGeoPoint),
-                        geoPoints = selected.route.geometry,
+                    OsmMapView(
+                        route = selected.route,
+                        waypoints = selected.waypoints,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -325,6 +345,139 @@ private fun RouteCompactCard(
     }
 }
 
+@Composable
+fun OsmMapView(
+    route: Route?,
+    waypoints: List<WaypointMapMarker>,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Initialize osmdroid configuration
+    LaunchedEffect(Unit) {
+        Configuration.getInstance().userAgentValue = context.packageName
+    }
+
+    // Location permissions
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        // Could handle granted/denied here
+    }
+
+    LaunchedEffect(Unit) {
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        )
+    }
+
+    val mapView = remember {
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(12.0)
+
+            // Setup my location overlay
+            val myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(context), this)
+            myLocationOverlay.enableMyLocation()
+            overlays.add(myLocationOverlay)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onDetach()
+        }
+    }
+
+    AndroidView(
+        factory = { mapView },
+        modifier = modifier
+            .fillMaxWidth()
+            .height(300.dp)
+            .clip(RoundedCornerShape(12.dp)),
+        update = { view ->
+            // Clear existing custom overlays (except my location which is at index 0)
+            val locationOverlay = view.overlays.filterIsInstance<MyLocationNewOverlay>().firstOrNull()
+            view.overlays.clear()
+            if (locationOverlay != null) {
+                view.overlays.add(locationOverlay)
+            }
+
+            var minLat = 90.0
+            var maxLat = -90.0
+            var minLon = 180.0
+            var maxLon = -180.0
+            var hasPoints = false
+
+            if (route != null && route.geometry.isNotEmpty()) {
+                val polyline = Polyline().apply {
+                    setPoints(route.geometry.map { org.osmdroid.util.GeoPoint(it.latitude, it.longitude) })
+                    outlinePaint.color = android.graphics.Color.BLUE
+                    outlinePaint.strokeWidth = 8f
+                }
+                view.overlays.add(polyline)
+
+                route.geometry.forEach {
+                    if (it.latitude < minLat) minLat = it.latitude
+                    if (it.latitude > maxLat) maxLat = it.latitude
+                    if (it.longitude < minLon) minLon = it.longitude
+                    if (it.longitude > maxLon) maxLon = it.longitude
+                }
+                hasPoints = true
+            }
+
+            waypoints.forEach { wp ->
+                val marker = Marker(view).apply {
+                    position = org.osmdroid.util.GeoPoint(wp.latitude, wp.longitude)
+                    title = wp.title
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    // Customize icon based on status
+                    val color = when (wp.status) {
+                        WeatherConditionStatus.FAVORABLE -> android.graphics.Color.GREEN
+                        WeatherConditionStatus.ATTENTION -> android.graphics.Color.rgb(255, 165, 0) // Orange
+                        WeatherConditionStatus.DANGEROUS -> android.graphics.Color.RED
+                        else -> android.graphics.Color.GRAY
+                    }
+                    // A simple way to tint the default marker:
+                    icon.setTint(color)
+                }
+                view.overlays.add(marker)
+
+                if (wp.latitude < minLat) minLat = wp.latitude
+                if (wp.latitude > maxLat) maxLat = wp.latitude
+                if (wp.longitude < minLon) minLon = wp.longitude
+                if (wp.longitude > maxLon) maxLon = wp.longitude
+                hasPoints = true
+            }
+
+            if (hasPoints) {
+                val boundingBox = BoundingBox(maxLat, maxLon, minLat, minLon)
+                // Add some padding to the bounding box
+                view.post {
+                    view.zoomToBoundingBox(boundingBox, true, 100)
+                }
+            } else {
+                // If no route/points, fallback to a default location (e.g., St. Petersburg)
+                view.controller.setCenter(org.osmdroid.util.GeoPoint(59.9386, 30.3141))
+            }
+        }
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun MapHomePreview() {
@@ -345,7 +498,7 @@ private fun MapHomePreview() {
                         ),
                         waypointCount = 3,
                         isPendingSync = true,
-                        weatherStatus = com.example.myapplication.model.WeatherConditionStatus.ATTENTION,
+                        weatherStatus = WeatherConditionStatus.ATTENTION,
                         weatherSummary = "Часть точек с устаревшим прогнозом",
                         isWeatherStale = true
                     )
