@@ -120,10 +120,17 @@ object AppContainer {
         )
     }
 
+    private val syncApi: com.example.myapplication.data.remote.sync.SyncApi by lazy {
+        retrofit.create(com.example.myapplication.data.remote.sync.SyncApi::class.java)
+    }
+
     val syncRepository: SyncRepository by lazy {
-        FakeSyncRepository(
+        com.example.myapplication.data.sync.NetworkSyncRepository(
             authRepository = authRepository,
-            userProfilesRepository = userProfilesRepository
+            userProfilesRepository = userProfilesRepository,
+            syncApi = syncApi,
+            routeDao = database.routeDao(),
+            waypointDao = database.waypointDao()
         )
     }
 

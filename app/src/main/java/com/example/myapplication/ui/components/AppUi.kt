@@ -194,19 +194,21 @@ fun WeatherStatusBadge(
     includePrefix: Boolean = false
 ) {
     val label = status?.displayLabel() ?: "Нет данных"
-    val (backgroundColor, textColor) = when (status) {
-        WeatherConditionStatus.FAVORABLE -> Color(0xFFDDF4E4) to Color(0xFF164B2B)
-        WeatherConditionStatus.ATTENTION -> Color(0xFFFFF1CF) to Color(0xFF6A4C00)
-        WeatherConditionStatus.DANGEROUS -> Color(0xFFFFE2E0) to Color(0xFF8A1C18)
-        null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    val (backgroundColor, textColor, icon) = when (status) {
+        WeatherConditionStatus.FAVORABLE -> Triple(Color(0xFFDDF4E4), Color(0xFF164B2B), "✅")
+        WeatherConditionStatus.ATTENTION -> Triple(Color(0xFFFFF1CF), Color(0xFF6A4C00), "⚠️")
+        WeatherConditionStatus.DANGEROUS -> Triple(Color(0xFFFFE2E0), Color(0xFF8A1C18), "🚨")
+        null -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, "❓")
     }
 
     Row(
         modifier = modifier
             .background(backgroundColor, RoundedCornerShape(999.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        Text(text = icon)
         Text(
             text = if (includePrefix) "Статус: $label" else label,
             style = MaterialTheme.typography.bodySmall,
