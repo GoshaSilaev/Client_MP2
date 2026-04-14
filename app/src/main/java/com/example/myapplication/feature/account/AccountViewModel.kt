@@ -17,6 +17,7 @@ class AccountViewModel : ViewModel() {
     private val routeBackupRepository = AppContainer.routeBackupRepository
     private val userProfilesRepository = AppContainer.userProfilesRepository
     private val getRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase
+    private val syncRepository = AppContainer.syncRepository
 
     private val _uiState = MutableStateFlow(AccountUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
@@ -49,19 +50,15 @@ class AccountViewModel : ViewModel() {
                 )
             }
 
-            runCatching {
-                val routes = getRoutesWithWaypointCountUseCase(currentUser.id)
-                val pendingSyncCount = calculatePendingSyncCount(
-                    lastSyncTimestamp = currentUser.lastSyncTimestamp,
-                    routes = routes
-                )
-                val now = System.currentTimeMillis()
-                val waypointCount = routes.sumOf { item -> item.waypointCount }
-                val updatedUser = currentUser.copy(lastSyncTimestamp = now)
-                userProfilesRepository.upsertProfile(updatedUser)
-                authRepository.updateCurrentUserProfile(updatedUser)
-                Triple(routes.size, waypointCount, pendingSyncCount)
-            }.onSuccess { (routeCount, waypointCount, pendingSyncCount) ->
+            val routes = getRoutesWithWaypointCountUseCase(currentUser.id)
+            val pendingSyncCount = calculatePendingSyncCount(
+                lastSyncTimestamp = currentUser.lastSyncTimestamp,
+                routes = routes
+            )
+            val routeCount = routes.size
+            val waypointCount = routes.sumOf { item -> item.waypointCount }
+
+            syncRepository.syncAll().onSuccess {
                 _uiState.update { state ->
                     state.copy(
                         isSyncing = false,

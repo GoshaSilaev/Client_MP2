@@ -12,6 +12,8 @@ import com.example.myapplication.data.routes.RoomRoutesRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.DataStoreSettingsRepository
 import com.example.myapplication.data.settings.SettingsRepository
+import com.example.myapplication.data.sync.FakeSyncRepository
+import com.example.myapplication.data.sync.SyncRepository
 import com.example.myapplication.data.userprofile.RoomUserProfilesRepository
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.data.waypoints.RoomWaypointsRepository
@@ -115,6 +117,13 @@ object AppContainer {
         GetRoutesWithWaypointCountUseCase(
             routesRepository = routesRepository,
             waypointsRepository = waypointsRepository
+        )
+    }
+
+    val syncRepository: SyncRepository by lazy {
+        FakeSyncRepository(
+            authRepository = authRepository,
+            userProfilesRepository = userProfilesRepository
         )
     }
 
