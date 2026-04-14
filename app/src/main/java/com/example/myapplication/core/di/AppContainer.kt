@@ -81,12 +81,24 @@ object AppContainer {
             routeDao = database.routeDao()
         )
     }
+
+    private val retrofit: retrofit2.Retrofit by lazy {
+        retrofit2.Retrofit.Builder()
+            .baseUrl("https://api.open-meteo.com/")
+            .addConverterFactory(retrofit2.converter.gson.GsonConverterFactory.create())
+            .build()
+    }
+
+    private val openMeteoApi: com.example.myapplication.data.remote.OpenMeteoApi by lazy {
+        retrofit.create(com.example.myapplication.data.remote.OpenMeteoApi::class.java)
+    }
+
     val weatherRepository: WeatherRepository by lazy {
-        RoomWeatherRepository(
+        com.example.myapplication.data.weather.OfflineFirstWeatherRepository(
+            openMeteoApi = openMeteoApi,
             routeDao = database.routeDao(),
             waypointDao = database.waypointDao(),
-            weatherForecastDao = database.weatherForecastDao(),
-            settingsRepository = settingsRepository
+            weatherForecastDao = database.weatherForecastDao()
         )
     }
 
