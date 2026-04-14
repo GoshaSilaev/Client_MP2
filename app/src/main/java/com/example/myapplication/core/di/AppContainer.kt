@@ -48,7 +48,7 @@ object AppContainer {
     }
 
     private val authSessionStore: AuthSessionStore by lazy {
-        AuthSessionStore(requireContext())
+        com.example.myapplication.data.auth.SecureSessionStore(requireContext())
     }
 
     private val demoSeedInitializer: DemoSeedInitializer by lazy {

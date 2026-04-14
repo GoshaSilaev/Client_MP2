@@ -81,9 +81,9 @@ class FakeAuthRepository(
                     ?: UserProfile(
                         id = "user-${System.currentTimeMillis()}",
                         email = normalizedEmail
-                )
+                    )
                 _currentUser.value = user
-                sessionStore.saveActiveSession(user)
+                sessionStore.saveActiveSession(user, "fake_jwt_token_123")
                 userProfilesRepository.upsertProfile(user)
                 Result.success(user)
             }
@@ -110,7 +110,7 @@ class FakeAuthRepository(
                 userPasswords[normalizedEmail] = password
                 userProfiles[normalizedEmail] = user
                 _currentUser.value = user
-                sessionStore.saveActiveSession(user)
+                sessionStore.saveActiveSession(user, "fake_jwt_token_123")
                 userProfilesRepository.upsertProfile(user)
                 Result.success(user)
             }
@@ -133,7 +133,8 @@ class FakeAuthRepository(
 
         userProfiles[normalizedEmail] = updatedUser
         _currentUser.value = updatedUser
-        sessionStore.saveActiveSession(updatedUser)
+        val currentToken = sessionStore.getToken() ?: "fake_jwt_token_123"
+        sessionStore.saveActiveSession(updatedUser, currentToken)
         userProfilesRepository.upsertProfile(updatedUser)
     }
 
