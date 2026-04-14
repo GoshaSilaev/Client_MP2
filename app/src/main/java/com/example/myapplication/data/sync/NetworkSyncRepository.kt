@@ -1,6 +1,6 @@
 package com.example.myapplication.data.sync
 
-import android.util.Log
+import com.example.myapplication.core.util.Logger
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.local.db.dao.RouteDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
@@ -71,7 +71,11 @@ class NetworkSyncRepository(
             } catch (e: Exception) {
                 // If there's no real backend, we gracefully fail or mock success
                 // In this case, we'll just log and assume success locally to allow offline-first demo
-                Log.e("NetworkSyncRepository", "Sync failed, maybe no backend? Proceeding with local update only.", e)
+                Logger.e(
+                    "NetworkSyncRepository",
+                    "Sync failed, maybe no backend? Proceeding with local update only.",
+                    e
+                )
                 updateLocalSyncTime(currentUser)
                 return@runCatching
             }
@@ -88,7 +92,11 @@ class NetworkSyncRepository(
                     id = remoteRouteDto.id,
                     userId = userId,
                     routeName = remoteRouteDto.routeName,
-                    routeType = try { RouteType.valueOf(remoteRouteDto.routeType) } catch (e: Exception) { RouteType.HIKING },
+                    routeType = try {
+                        RouteType.valueOf(remoteRouteDto.routeType)
+                    } catch (e: Exception) {
+                        RouteType.HIKING
+                    },
                     totalDistance = remoteRouteDto.totalDistance.toDouble(),
                     createdAt = remoteRouteDto.createdAt,
                     updatedAt = remoteRouteDto.updatedAt

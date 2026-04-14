@@ -1,8 +1,13 @@
 package com.example.myapplication.feature.routes
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.weather.RouteWeatherSummary
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import kotlinx.coroutines.async
@@ -12,12 +17,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class RoutesListViewModel : ViewModel() {
-
-    private val authRepository = AppContainer.authRepository
-    private val routesRepository = AppContainer.routesRepository
-    private val getRoutesWithWaypointCount = AppContainer.getRoutesWithWaypointCountUseCase
-    private val weatherRepository = AppContainer.weatherRepository
+class RoutesListViewModel(
+    private val authRepository: AuthRepository = AppContainer.authRepository,
+    private val routesRepository: RoutesRepository = AppContainer.routesRepository,
+    private val getRoutesWithWaypointCount: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
+    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RoutesUiState>(RoutesUiState.Loading)
     val uiState: StateFlow<RoutesUiState> = _uiState.asStateFlow()
@@ -46,7 +51,7 @@ class RoutesListViewModel : ViewModel() {
                                     route = item.route,
                                     waypointCount = item.waypointCount,
                                     isPendingSync = lastSyncTimestamp == null ||
-                                        item.route.updatedAt > lastSyncTimestamp,
+                                            item.route.updatedAt > lastSyncTimestamp,
                                     weatherStatus = weatherSummary.status,
                                     weatherSummary = weatherSummary.summaryText,
                                     isWeatherStale = weatherSummary.isStale
