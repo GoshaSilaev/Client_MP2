@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.item
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -168,98 +169,102 @@ fun MapHomeScreen(
                     waypoint.id == uiState.focusedWaypointId
                 }
 
-                Column(
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
+                        .padding(innerPadding),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OsmMapView(
-                        route = selected.route,
-                        waypoints = selected.waypoints,
-                        focusedWaypointId = uiState.focusedWaypointId,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                    )
+                    item {
+                        OsmMapView(
+                            route = selected.route,
+                            waypoints = selected.waypoints,
+                            focusedWaypointId = uiState.focusedWaypointId,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     if (focusedWaypoint != null) {
-                        AppMessageCard(
-                            message = "Фокус на точке: ${focusedWaypoint.title}. Можно вернуться к обзору всего маршрута.",
-                            tone = MessageTone.Info,
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = 8.dp)
-                        )
-                        SecondaryActionButton(
-                            text = "Показать весь маршрут",
-                            onClick = onClearWaypointFocus,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = 8.dp)
-                        )
-                    }
-                    AppMessageCard(
-                        message = "Пользователь: ${uiState.userEmail}. Экран уже разделяет выбор маршрута, детали и прогноз, так что backend можно подключить без редизайна.",
-                        tone = MessageTone.Neutral,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 8.dp)
-                    )
-                    if (!uiState.infoMessage.isNullOrBlank()) {
-                        AppMessageCard(
-                            message = uiState.infoMessage,
-                            tone = MessageTone.Success,
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = 8.dp)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = onCreateRoute,
-                            enabled = !uiState.isCreatingRoute,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (uiState.isCreatingRoute) "Создание..." else "Создать")
-                        }
-                        SecondaryActionButton(
-                            text = "Сохраненные",
-                            onClick = onOpenSavedRoutes,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    QuickActions(
-                        routeId = selected.route.id,
-                        onOpenRouteDetails = onOpenRouteDetails,
-                        onOpenRouteEdit = onOpenRouteEdit,
-                        onOpenWaypoints = onOpenWaypoints,
-                        onOpenRouteForecast = onOpenRouteForecast
-                    )
-
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(
-                            items = uiState.routes,
-                            key = { item -> item.route.id }
-                        ) { item ->
-                            RouteCompactCard(
-                                item = item,
-                                isSelected = item.route.id == selected.route.id,
-                                onSelect = { onSelectRoute(item.route.id) },
-                                onOpen = { onOpenRouteDetails(item.route.id) }
+                        item {
+                            AppMessageCard(
+                                message = "Фокус на точке: ${focusedWaypoint.title}. Можно вернуться к обзору всего маршрута.",
+                                tone = MessageTone.Info
                             )
                         }
+                        item {
+                            SecondaryActionButton(
+                                text = "Показать весь маршрут",
+                                onClick = onClearWaypointFocus,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    if (!uiState.infoMessage.isNullOrBlank()) {
+                        item {
+                            AppMessageCard(
+                                message = uiState.infoMessage,
+                                tone = MessageTone.Success
+                            )
+                        }
+                    }
+
+                    item {
+                        AppMessageCard(
+                            message = "Пользователь: ${uiState.userEmail}",
+                            tone = MessageTone.Neutral
+                        )
+                    }
+
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onCreateRoute,
+                                enabled = !uiState.isCreatingRoute,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (uiState.isCreatingRoute) "Создание..." else "Создать")
+                            }
+                            SecondaryActionButton(
+                                text = "Сохраненные",
+                                onClick = onOpenSavedRoutes,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    item {
+                        QuickActions(
+                            routeId = selected.route.id,
+                            routeName = selected.route.routeName,
+                            onOpenRouteDetails = onOpenRouteDetails,
+                            onOpenRouteEdit = onOpenRouteEdit,
+                            onOpenWaypoints = onOpenWaypoints,
+                            onOpenRouteForecast = onOpenRouteForecast
+                        )
+                    }
+
+                    item {
+                        Text(
+                            text = "Маршруты",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
+                    items(
+                        items = uiState.routes,
+                        key = { item -> item.route.id }
+                    ) { item ->
+                        RouteCompactCard(
+                            item = item,
+                            isSelected = item.route.id == selected.route.id,
+                            onSelect = { onSelectRoute(item.route.id) },
+                            onOpen = { onOpenRouteDetails(item.route.id) }
+                        )
                     }
                 }
             }
@@ -270,6 +275,7 @@ fun MapHomeScreen(
 @Composable
 private fun QuickActions(
     routeId: String,
+    routeName: String,
     onOpenRouteDetails: (String) -> Unit,
     onOpenRouteEdit: (String) -> Unit,
     onOpenWaypoints: (String) -> Unit,
@@ -277,7 +283,7 @@ private fun QuickActions(
 ) {
     AppSectionCard(
         title = "Быстрые действия",
-        subtitle = "Редактирование, список точек и прогноз уже разнесены по отдельным сценариям."
+        subtitle = routeName
     ) {
         Button(
             onClick = { onOpenRouteEdit(routeId) },
@@ -344,11 +350,6 @@ private fun RouteCompactCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Text(
-            text = "Маршрут готов к открытию карточки, редактированию и прогнозу.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
