@@ -99,10 +99,16 @@ fun WaypointEditScreen(
                                     GeoPoint(latitude, longitude)
                                 }
                             },
+                            routeGeometry = uiState.routeGeometry,
+                            referencePoints = uiState.referencePoints,
                             onPickPoint = onPickPointFromMap
                         )
                         Text(
-                            text = "Тап по карте ставит точку. Маркер можно перетаскивать для точной коррекции координат.",
+                            text = if (uiState.routeGeometry.isNotEmpty() || uiState.referencePoints.isNotEmpty()) {
+                                "Линия маршрута и серые маркеры помогают поставить waypoint в контекст пути. Тап ставит точку, маркер можно перетаскивать."
+                            } else {
+                                "Тап по карте ставит точку. Маркер можно перетаскивать для точной коррекции координат."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -223,7 +229,16 @@ private fun WaypointEditPreview() {
                 pointName = "Смотровая площадка",
                 estimatedArrivalText = "10.04.2026 18:30",
                 latitudeText = "61.7921",
-                longitudeText = "34.4022"
+                longitudeText = "34.4022",
+                routeGeometry = listOf(
+                    GeoPoint(61.7865, 34.3469),
+                    GeoPoint(61.7921, 34.4022),
+                    GeoPoint(61.8110, 34.4558)
+                ),
+                referencePoints = listOf(
+                    GeoPoint(61.7865, 34.3469),
+                    GeoPoint(61.8110, 34.4558)
+                )
             ),
             onBack = {},
             onPointNameChange = {},

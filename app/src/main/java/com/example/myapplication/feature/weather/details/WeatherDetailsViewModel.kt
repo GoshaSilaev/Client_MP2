@@ -7,6 +7,8 @@ import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
+import com.example.myapplication.domain.weather.hasPartialData
+import com.example.myapplication.domain.weather.partialDataExplanation
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherConditionStatus
@@ -59,6 +61,7 @@ class WeatherDetailsViewModel(
                             ?: statusSource?.let { WeatherStatusExplainer.explain(it) }
                             ?: "Недостаточно данных для объяснения статуса",
                         hasPartialData = bundle?.hasPartialData() == true,
+                        partialDataMessage = bundle?.partialDataExplanation(),
                         isMockData = true,
                         useImperialUnits = useImperialUnits,
                         isStale = bundle?.isStale == true,
@@ -84,15 +87,6 @@ class WeatherDetailsViewModel(
                     WeatherConditionStatus.ATTENTION -> 1
                     WeatherConditionStatus.DANGEROUS -> 2
                 }
-            }
-    }
-
-    private fun WaypointForecastBundle.hasPartialData(): Boolean {
-        return listOfNotNull(aggregatedForecast)
-            .plus(sourceForecasts)
-            .any { forecast ->
-                forecast.precipitationIntensityMmH == null ||
-                    (forecast.waveHeightM == null) != (forecast.wavePeriodSeconds == null)
             }
     }
 

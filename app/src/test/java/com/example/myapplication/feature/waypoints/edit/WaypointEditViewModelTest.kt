@@ -56,7 +56,63 @@ class WaypointEditViewModelTest {
         assertTrue(state.isCreateMode)
         assertEquals("61.33", state.latitudeText)
         assertEquals("30.44", state.longitudeText)
+        assertEquals(2, state.routeGeometry.size)
+        assertTrue(state.referencePoints.isEmpty())
         assertTrue(state.infoMessage!!.contains("маршрута"))
+    }
+
+    @Test
+    fun `edit mode loads route context without current point in references`() = runTest {
+        val currentWaypoint = Waypoint(
+            id = "wp-1",
+            routeId = "route-1",
+            latitude = 61.10,
+            longitude = 30.10,
+            pointName = "Пирс",
+            estimatedArrivalTime = null,
+            orderIndex = 0
+        )
+        val otherWaypoint = Waypoint(
+            id = "wp-2",
+            routeId = "route-1",
+            latitude = 61.20,
+            longitude = 30.20,
+            pointName = "Лагерь",
+            estimatedArrivalTime = null,
+            orderIndex = 1
+        )
+        val viewModel = WaypointEditViewModel(
+            routeId = "route-1",
+            waypointId = currentWaypoint.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = "route-1",
+                    userId = "user-1",
+                    routeName = "Маршрут",
+                    geometry = listOf(
+                        GeoPoint(61.00, 30.00),
+                        GeoPoint(61.50, 30.50)
+                    ),
+                    totalDistance = 0.0,
+                    routeType = RouteType.HIKING,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
+            ),
+            waypointsRepository = FakeWaypointsRepository(
+                existing = listOf(currentWaypoint, otherWaypoint)
+            )
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(!state.isCreateMode)
+        assertEquals(2, state.routeGeometry.size)
+        assertEquals(1, state.referencePoints.size)
+        assertEquals(61.20, state.referencePoints.first().latitude, 0.0)
+        assertEquals(30.20, state.referencePoints.first().longitude, 0.0)
     }
 
     @Test

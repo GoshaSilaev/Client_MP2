@@ -27,6 +27,11 @@ class WaypointEditViewModel(
     private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
 ) : ViewModel() {
 
+    private data class RouteMapContext(
+        val routeGeometry: List<GeoPoint>,
+        val waypoints: List<Waypoint>
+    )
+
     private val etaFormatter = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).apply {
         isLenient = false
         timeZone = TimeZone.getDefault()
@@ -50,25 +55,33 @@ class WaypointEditViewModel(
             }
 
             runCatching {
+                val routeMapContext = loadRouteMapContext()
                 waypointsRepository.getWaypointById(routeId, waypointId)
+                    ?.let { waypoint -> waypoint to routeMapContext }
             }.onSuccess { waypoint ->
-                if (waypoint == null) {
+                val loaded = waypoint?.first
+                val routeMapContext = waypoint?.second
+                if (loaded == null || routeMapContext == null) {
                     _uiState.value = WaypointEditUiState(
                         isLoading = false,
                         errorMessage = "Точка не найдена"
                     )
                     return@onSuccess
                 }
-                loadedWaypoint = waypoint
+                loadedWaypoint = loaded
                 _uiState.value = WaypointEditUiState(
                     isCreateMode = false,
                     isLoading = false,
                     screenTitle = "Редактирование точки",
-                    orderIndex = waypoint.orderIndex,
-                    pointName = waypoint.pointName,
-                    estimatedArrivalText = formatEta(waypoint.estimatedArrivalTime),
-                    latitudeText = waypoint.latitude.toString(),
-                    longitudeText = waypoint.longitude.toString()
+                    orderIndex = loaded.orderIndex,
+                    pointName = loaded.pointName,
+                    estimatedArrivalText = formatEta(loaded.estimatedArrivalTime),
+                    latitudeText = loaded.latitude.toString(),
+                    longitudeText = loaded.longitude.toString(),
+                    routeGeometry = routeMapContext.routeGeometry,
+                    referencePoints = routeMapContext.waypoints
+                        .filterNot { existing -> existing.id == loaded.id }
+                        .map { existing -> GeoPoint(existing.latitude, existing.longitude) }
                 )
             }.onFailure { error ->
                 _uiState.value = WaypointEditUiState(
@@ -221,8 +234,13 @@ class WaypointEditViewModel(
 
     private suspend fun loadCreateMode() {
         runCatching {
-            val count = waypointsRepository.getWaypointCount(routeId)
-            val defaultPoint = resolveDefaultPoint(count)
+            val routeMapContext = loadRouteMapContext()
+            val count = routeMapContext.waypoints.size
+            val defaultPoint = resolveDefaultPoint(
+                orderIndex = count,
+                routeGeometry = routeMapContext.routeGeometry,
+                existingWaypoints = routeMapContext.waypoints
+            )
             val eta = System.currentTimeMillis() + (count + 1) * 3_600_000L
             WaypointEditUiState(
                 isCreateMode = true,
@@ -233,6 +251,10 @@ class WaypointEditViewModel(
                 estimatedArrivalText = formatEta(eta),
                 latitudeText = defaultPoint.latitude.toString(),
                 longitudeText = defaultPoint.longitude.toString(),
+                routeGeometry = routeMapContext.routeGeometry,
+                referencePoints = routeMapContext.waypoints.map { waypoint ->
+                    GeoPoint(waypoint.latitude, waypoint.longitude)
+                },
                 infoMessage = "Используй координаты маршрута или введи вручную"
             )
         }.onSuccess { state ->
@@ -247,19 +269,30 @@ class WaypointEditViewModel(
         }
     }
 
-    private suspend fun resolveDefaultPoint(orderIndex: Int): GeoPoint {
-        val userId = authRepository.currentUser.value?.id
-        if (userId != null) {
-            val route = routesRepository.getRouteById(userId, routeId)
-            val geometry = route?.geometry.orEmpty()
-            if (geometry.isNotEmpty()) {
-                val geometryIndex = orderIndex.coerceAtMost(geometry.lastIndex)
-                return geometry[geometryIndex]
+    private suspend fun loadRouteMapContext(): RouteMapContext {
+        val routeGeometry = authRepository.currentUser.value?.id
+            ?.let { userId ->
+                routesRepository.getRouteById(userId, routeId)?.geometry.orEmpty()
             }
+            .orEmpty()
+        val existingWaypoints = waypointsRepository.getWaypoints(routeId)
+        return RouteMapContext(
+            routeGeometry = routeGeometry,
+            waypoints = existingWaypoints
+        )
+    }
+
+    private fun resolveDefaultPoint(
+        orderIndex: Int,
+        routeGeometry: List<GeoPoint>,
+        existingWaypoints: List<Waypoint>
+    ): GeoPoint {
+        if (routeGeometry.isNotEmpty()) {
+            val geometryIndex = orderIndex.coerceAtMost(routeGeometry.lastIndex)
+            return routeGeometry[geometryIndex]
         }
-        val existing = waypointsRepository.getWaypoints(routeId)
-        if (existing.isNotEmpty()) {
-            val last = existing.last()
+        if (existingWaypoints.isNotEmpty()) {
+            val last = existingWaypoints.last()
             return GeoPoint(last.latitude, last.longitude)
         }
         return GeoPoint(59.9386, 30.3141)

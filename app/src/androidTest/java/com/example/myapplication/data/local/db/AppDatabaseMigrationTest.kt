@@ -13,7 +13,7 @@ import java.io.File
 class AppDatabaseMigrationTest {
 
     @Test
-    fun migrate2To3_addsWaterColumns_andKeepsExistingRow() {
+    fun migrate2To5_addsWeatherMetadataColumns_andKeepsExistingRow() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbFile = context.getDatabasePath(TEST_DB_NAME)
         if (dbFile.exists()) {
@@ -27,7 +27,12 @@ class AppDatabaseMigrationTest {
             context,
             AppDatabase::class.java,
             TEST_DB_NAME
-        ).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+        ).addMigrations(
+            AppDatabase.MIGRATION_1_2,
+            AppDatabase.MIGRATION_2_3,
+            AppDatabase.MIGRATION_3_4,
+            AppDatabase.MIGRATION_4_5
+        )
             .build()
 
         migratedDb.openHelper.writableDatabase.close()
@@ -45,9 +50,17 @@ class AppDatabaseMigrationTest {
         }
         assertTrue(columns.contains("waveHeightM"))
         assertTrue(columns.contains("wavePeriodSeconds"))
+        assertTrue(columns.contains("statusExplanation"))
+        assertTrue(columns.contains("isPartialData"))
+        assertTrue(columns.contains("partialDataExplanation"))
 
         checkDb.rawQuery(
-            "SELECT id, pressureHpa, waveHeightM, wavePeriodSeconds FROM weather_forecasts WHERE id = ?",
+            """
+            SELECT id, pressureHpa, waveHeightM, wavePeriodSeconds,
+                   statusExplanation, isPartialData, partialDataExplanation
+            FROM weather_forecasts
+            WHERE id = ?
+            """.trimIndent(),
             arrayOf("wf-1")
         ).use { cursor ->
             assertTrue(cursor.moveToFirst())
@@ -55,6 +68,9 @@ class AppDatabaseMigrationTest {
             assertEquals(1012.0, cursor.getDouble(1), 0.0)
             assertTrue(cursor.isNull(2))
             assertTrue(cursor.isNull(3))
+            assertTrue(cursor.isNull(4))
+            assertEquals(0, cursor.getInt(5))
+            assertTrue(cursor.isNull(6))
         }
 
         checkDb.close()

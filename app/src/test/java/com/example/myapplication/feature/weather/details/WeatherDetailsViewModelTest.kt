@@ -53,7 +53,9 @@ class WeatherDetailsViewModelTest {
             sourceName = "Mock Aggregator",
             lastUpdated = 150L,
             conditionStatus = WeatherConditionStatus.DANGEROUS,
-            statusExplanation = "Mock API: Опасно из-за волн и периода."
+            statusExplanation = "Mock API: Опасно из-за волн и периода.",
+            isPartialData = true,
+            partialDataExplanation = "Часть источников не вернула: интенсивность осадков."
         )
 
         val viewModel = WeatherDetailsViewModel(
@@ -82,6 +84,7 @@ class WeatherDetailsViewModelTest {
         assertTrue(state.message!!.contains("последний сохраненный прогноз"))
         assertEquals("Mock API: Опасно из-за волн и периода.", state.statusExplanation)
         assertTrue(state.hasPartialData)
+        assertTrue(state.partialDataMessage!!.contains("интенсивность осадков"))
     }
 
     @Test
@@ -116,6 +119,58 @@ class WeatherDetailsViewModelTest {
 
         val state = viewModel.uiState.value as WeatherDetailsUiState.Empty
         assertEquals("Лагерь", state.waypointName)
+    }
+
+    @Test
+    fun `optional nullable fields do not mark partial data by themselves`() = runTest {
+        val waypoint = Waypoint(
+            id = "wp-3",
+            routeId = "route-1",
+            latitude = 60.0,
+            longitude = 31.0,
+            pointName = "Лес",
+            estimatedArrivalTime = null,
+            orderIndex = 0
+        )
+        val aggregated = WeatherForecast(
+            id = "wf-3",
+            waypointId = waypoint.id,
+            forecastTime = 200L,
+            temperatureC = 10.0,
+            windSpeedMs = 4.0,
+            windDirectionDeg = 90,
+            precipitationProbabilityPct = 15,
+            precipitationIntensityMmH = null,
+            pressureHpa = 1012.0,
+            waveHeightM = null,
+            wavePeriodSeconds = null,
+            sourceType = "AGGREGATED",
+            sourceName = "Mock Aggregator",
+            lastUpdated = 150L,
+            conditionStatus = WeatherConditionStatus.FAVORABLE
+        )
+
+        val viewModel = WeatherDetailsViewModel(
+            routeId = waypoint.routeId,
+            waypointId = waypoint.id,
+            waypointsRepository = FakeWaypointsRepository(waypoint),
+            getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
+                weatherRepository = FakeWeatherRepository(
+                    WaypointForecastBundle(
+                        waypointId = waypoint.id,
+                        sourceForecasts = emptyList(),
+                        aggregatedForecast = aggregated
+                    )
+                )
+            ),
+            settingsRepository = FakeSettingsRepository(AppSettings())
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as WeatherDetailsUiState.Content
+        assertTrue(!state.hasPartialData)
+        assertEquals(null, state.partialDataMessage)
     }
 
     private class FakeWaypointsRepository(

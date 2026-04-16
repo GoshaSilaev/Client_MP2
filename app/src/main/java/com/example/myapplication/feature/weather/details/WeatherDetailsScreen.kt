@@ -120,7 +120,8 @@ fun WeatherDetailsScreen(
                     if (uiState.hasPartialData) {
                         item {
                             AppMessageCard(
-                                message = "Часть погодных параметров недоступна. Экран показывает только сохраненные значения и не скрывает прогноз целиком.",
+                                message = uiState.partialDataMessage
+                                    ?: "Часть погодных параметров недоступна. Экран показывает только сохраненные значения и не скрывает прогноз целиком.",
                                 tone = MessageTone.Warning
                             )
                         }
@@ -261,6 +262,14 @@ private fun SourceForecastCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (forecast.isPartialData) {
+                Text(
+                    text = forecast.partialDataExplanation
+                        ?: "Часть параметров этого источника недоступна.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

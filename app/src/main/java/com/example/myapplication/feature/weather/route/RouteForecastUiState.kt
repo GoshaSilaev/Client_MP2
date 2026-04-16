@@ -9,6 +9,8 @@ data class RouteForecastItem(
     val sourceCount: Int,
     val aggregatedForecast: WeatherForecast?,
     val statusExplanation: String? = null,
+    val hasPartialData: Boolean = false,
+    val partialDataMessage: String? = null,
     val isStale: Boolean = false,
     val message: String? = null
 )

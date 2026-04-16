@@ -216,6 +216,8 @@ fun RouteGeometryEditorMap(
 @Composable
 fun WaypointPickerMap(
     point: GeoPoint?,
+    routeGeometry: List<GeoPoint>,
+    referencePoints: List<GeoPoint>,
     onPickPoint: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -251,6 +253,27 @@ fun WaypointPickerMap(
             )
             view.overlays.add(0, eventsOverlay)
 
+            if (routeGeometry.size > 1) {
+                val polyline = Polyline().apply {
+                    setPoints(routeGeometry.map { routePoint ->
+                        OsmGeoPoint(routePoint.latitude, routePoint.longitude)
+                    })
+                    outlinePaint.color = android.graphics.Color.BLUE
+                    outlinePaint.strokeWidth = 8f
+                }
+                view.overlays.add(polyline)
+            }
+
+            referencePoints.forEachIndexed { index, referencePoint ->
+                val referenceMarker = Marker(view).apply {
+                    position = OsmGeoPoint(referencePoint.latitude, referencePoint.longitude)
+                    title = "Точка маршрута ${index + 1}"
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    icon?.setTint(android.graphics.Color.DKGRAY)
+                }
+                view.overlays.add(referenceMarker)
+            }
+
             if (point != null) {
                 val marker = Marker(view).apply {
                     position = OsmGeoPoint(point.latitude, point.longitude)
@@ -281,7 +304,8 @@ fun WaypointPickerMap(
 
             fitMapToPoints(
                 view = view,
-                geoPoints = listOfNotNull(point)
+                geoPoints = routeGeometry + referencePoints + listOfNotNull(point),
+                focusedPoint = point
             )
         }
     )

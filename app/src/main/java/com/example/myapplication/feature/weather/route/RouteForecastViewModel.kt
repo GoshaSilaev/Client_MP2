@@ -9,6 +9,8 @@ import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.domain.weather.hasPartialData
+import com.example.myapplication.domain.weather.partialDataExplanation
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.WaypointForecastBundle
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,6 +116,8 @@ class RouteForecastViewModel(
                 aggregatedForecast = bundle?.aggregatedForecast,
                 statusExplanation = bundle?.aggregatedForecast?.statusExplanation
                     ?: bundle?.aggregatedForecast?.let(WeatherStatusExplainer::explain),
+                hasPartialData = bundle?.hasPartialData() == true,
+                partialDataMessage = bundle?.partialDataExplanation(),
                 isStale = bundle?.isStale == true,
                 message = bundle?.message
             )
@@ -123,8 +127,12 @@ class RouteForecastViewModel(
     private fun buildInfoMessage(items: List<RouteForecastItem>): String? {
         val staleCount = items.count { it.isStale }
         val emptyCount = items.count { it.aggregatedForecast == null }
+        val partialCount = items.count { it.hasPartialData }
         return when {
+            staleCount > 0 && partialCount > 0 ->
+                "Часть точек показана из последнего сохраненного прогноза, часть параметров недоступна"
             staleCount > 0 -> "Часть точек показана из последнего сохраненного прогноза"
+            partialCount > 0 -> "Часть точек содержит неполный набор погодных параметров"
             emptyCount > 0 -> "Часть точек без агрегированного прогноза"
             else -> null
         }
@@ -133,8 +141,12 @@ class RouteForecastViewModel(
     private fun buildRefreshMessage(items: List<RouteForecastItem>): String {
         val staleCount = items.count { it.isStale }
         val emptyCount = items.count { it.aggregatedForecast == null }
+        val partialCount = items.count { it.hasPartialData }
         return when {
+            staleCount > 0 && partialCount > 0 ->
+                "Прогноз обновлен частично. Для части точек сохранена предыдущая версия, часть параметров недоступна."
             staleCount > 0 -> "Прогноз обновлен частично. Для части точек сохранена предыдущая версия."
+            partialCount > 0 -> "Прогноз обновлен, но часть погодных параметров недоступна"
             emptyCount > 0 -> "Прогноз обновлен, но часть точек без результата"
             else -> "Прогноз обновлен"
         }

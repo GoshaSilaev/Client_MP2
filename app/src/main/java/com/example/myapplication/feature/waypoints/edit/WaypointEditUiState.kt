@@ -1,5 +1,7 @@
 package com.example.myapplication.feature.waypoints.edit
 
+import com.example.myapplication.model.GeoPoint
+
 data class WaypointEditUiState(
     val isCreateMode: Boolean = false,
     val isLoading: Boolean = true,
@@ -13,6 +15,8 @@ data class WaypointEditUiState(
     val latitudeError: String? = null,
     val longitudeText: String = "",
     val longitudeError: String? = null,
+    val routeGeometry: List<GeoPoint> = emptyList(),
+    val referencePoints: List<GeoPoint> = emptyList(),
     val etaFormatHint: String = "Формат: дд.мм.гггг чч:мм",
     val isSaving: Boolean = false,
     val errorMessage: String? = null,

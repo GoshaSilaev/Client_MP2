@@ -188,6 +188,13 @@ private fun RouteForecastCard(
                 tone = MessageTone.Info
             )
         }
+        if (item.hasPartialData) {
+            AppMessageCard(
+                message = item.partialDataMessage
+                    ?: "Часть параметров прогноза недоступна. Карточка показывает только полученные значения.",
+                tone = MessageTone.Warning
+            )
+        }
 
         val aggregated = item.aggregatedForecast
         if (aggregated == null) {
@@ -209,6 +216,7 @@ private fun RouteForecastCard(
                 ForecastRow("Высота волн", formatWaveHeight(aggregated.waveHeightM, useImperialUnits))
                 ForecastRow("Период волнения", formatWavePeriod(aggregated.wavePeriodSeconds))
             }
+            ForecastRow("Источник", aggregated.sourceName ?: "—")
             ForecastRow("Тип результата", aggregated.sourceType)
             ForecastRow("Время прогноза", formatTimestamp(aggregated.forecastTime))
             ForecastRow("Обновлено", formatTimestamp(aggregated.lastUpdated))

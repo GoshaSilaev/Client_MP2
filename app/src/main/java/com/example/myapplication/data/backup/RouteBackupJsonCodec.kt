@@ -108,6 +108,8 @@ object RouteBackupJsonCodec {
                                 .put("lastUpdated", forecast.lastUpdated)
                                 .put("conditionStatus", forecast.conditionStatus.name)
                                 .putNullable("statusExplanation", forecast.statusExplanation)
+                                .put("isPartialData", forecast.isPartialData)
+                                .putNullable("partialDataExplanation", forecast.partialDataExplanation)
                         )
                     }
                 }
@@ -184,7 +186,9 @@ object RouteBackupJsonCodec {
                 conditionStatus = runCatching {
                     WeatherConditionStatus.valueOf(item.getString("conditionStatus"))
                 }.getOrDefault(WeatherConditionStatus.FAVORABLE),
-                statusExplanation = item.optNullableString("statusExplanation")
+                statusExplanation = item.optNullableString("statusExplanation"),
+                isPartialData = item.optBoolean("isPartialData", false),
+                partialDataExplanation = item.optNullableString("partialDataExplanation")
             )
         }
     }

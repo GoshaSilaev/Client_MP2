@@ -95,7 +95,9 @@ fun WeatherForecastEntity.toDomain(): WeatherForecast {
         lastUpdated = lastUpdated,
         conditionStatus = runCatching { WeatherConditionStatus.valueOf(conditionStatus) }
             .getOrDefault(WeatherConditionStatus.FAVORABLE),
-        statusExplanation = statusExplanation
+        statusExplanation = statusExplanation,
+        isPartialData = isPartialData,
+        partialDataExplanation = partialDataExplanation
     )
 }
 
@@ -116,6 +118,8 @@ fun WeatherForecast.toEntity(): WeatherForecastEntity {
         sourceName = sourceName,
         lastUpdated = lastUpdated,
         conditionStatus = conditionStatus.name,
-        statusExplanation = statusExplanation
+        statusExplanation = statusExplanation,
+        isPartialData = isPartialData,
+        partialDataExplanation = partialDataExplanation
     )
 }

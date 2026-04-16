@@ -106,6 +106,140 @@ class RouteForecastViewModelTest {
         assertTrue(state.infoMessage!!.contains("последнего сохраненного прогноза"))
         assertEquals(1.7, state.items.first().aggregatedForecast!!.waveHeightM!!, 0.0)
         assertEquals("Итоговый статус пришел из mock API.", state.items.first().statusExplanation)
+        assertTrue(!state.items.first().hasPartialData)
+    }
+
+    @Test
+    fun `load forecast marks partial data when parameters missing`() = runTest {
+        val route = Route(
+            id = "route-1",
+            userId = "user-1",
+            routeName = "Карельский трек",
+            geometry = emptyList(),
+            totalDistance = 1.0,
+            routeType = RouteType.HIKING,
+            createdAt = 1L,
+            updatedAt = 2L
+        )
+        val waypoint = Waypoint(
+            id = "wp-1",
+            routeId = route.id,
+            latitude = 61.0,
+            longitude = 30.0,
+            pointName = "Лагерь",
+            estimatedArrivalTime = 20L,
+            orderIndex = 0
+        )
+        val aggregated = WeatherForecast(
+            id = "wf-1",
+            waypointId = waypoint.id,
+            forecastTime = 100L,
+            temperatureC = 9.0,
+            windSpeedMs = 8.0,
+            windDirectionDeg = 180,
+            precipitationProbabilityPct = 55,
+            precipitationIntensityMmH = null,
+            pressureHpa = 1007.0,
+            waveHeightM = null,
+            wavePeriodSeconds = null,
+            sourceType = "AGGREGATED",
+            sourceName = "Mock Aggregator",
+            lastUpdated = 90L,
+            conditionStatus = WeatherConditionStatus.ATTENTION,
+            isPartialData = true,
+            partialDataExplanation = "Часть источников не вернула: интенсивность осадков."
+        )
+
+        val viewModel = RouteForecastViewModel(
+            routeId = route.id,
+            authRepository = FakeAuthRepository(currentUser = UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = FakeWaypointsRepository(listOf(waypoint)),
+            weatherRepository = FakeWeatherRepository(
+                bundlesByRouteId = mapOf(
+                    route.id to listOf(
+                        WaypointForecastBundle(
+                            waypointId = waypoint.id,
+                            sourceForecasts = emptyList(),
+                            aggregatedForecast = aggregated
+                        )
+                    )
+                )
+            ),
+            settingsRepository = FakeSettingsRepository(AppSettings())
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RouteForecastUiState.Content
+        assertTrue(state.items.first().hasPartialData)
+        assertTrue(state.items.first().partialDataMessage!!.contains("интенсивность осадков"))
+        assertTrue(state.infoMessage!!.contains("неполный набор"))
+    }
+
+    @Test
+    fun `load forecast does not mark partial data from nullable optional fields alone`() = runTest {
+        val route = Route(
+            id = "route-1",
+            userId = "user-1",
+            routeName = "Карельский трек",
+            geometry = emptyList(),
+            totalDistance = 1.0,
+            routeType = RouteType.HIKING,
+            createdAt = 1L,
+            updatedAt = 2L
+        )
+        val waypoint = Waypoint(
+            id = "wp-1",
+            routeId = route.id,
+            latitude = 61.0,
+            longitude = 30.0,
+            pointName = "Лагерь",
+            estimatedArrivalTime = 20L,
+            orderIndex = 0
+        )
+        val aggregated = WeatherForecast(
+            id = "wf-1",
+            waypointId = waypoint.id,
+            forecastTime = 100L,
+            temperatureC = 9.0,
+            windSpeedMs = 8.0,
+            windDirectionDeg = 180,
+            precipitationProbabilityPct = 55,
+            precipitationIntensityMmH = null,
+            pressureHpa = 1007.0,
+            waveHeightM = null,
+            wavePeriodSeconds = null,
+            sourceType = "AGGREGATED",
+            sourceName = "Mock Aggregator",
+            lastUpdated = 90L,
+            conditionStatus = WeatherConditionStatus.ATTENTION
+        )
+
+        val viewModel = RouteForecastViewModel(
+            routeId = route.id,
+            authRepository = FakeAuthRepository(currentUser = UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = FakeWaypointsRepository(listOf(waypoint)),
+            weatherRepository = FakeWeatherRepository(
+                bundlesByRouteId = mapOf(
+                    route.id to listOf(
+                        WaypointForecastBundle(
+                            waypointId = waypoint.id,
+                            sourceForecasts = emptyList(),
+                            aggregatedForecast = aggregated
+                        )
+                    )
+                )
+            ),
+            settingsRepository = FakeSettingsRepository(AppSettings())
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RouteForecastUiState.Content
+        assertTrue(!state.items.first().hasPartialData)
+        assertEquals(null, state.items.first().partialDataMessage)
     }
 
     @Test

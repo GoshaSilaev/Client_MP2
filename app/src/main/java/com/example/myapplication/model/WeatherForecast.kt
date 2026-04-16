@@ -24,7 +24,9 @@ data class WeatherForecast(
     val sourceName: String?,
     val lastUpdated: Long,
     val conditionStatus: WeatherConditionStatus,
-    val statusExplanation: String? = null
+    val statusExplanation: String? = null,
+    val isPartialData: Boolean = false,
+    val partialDataExplanation: String? = null
 ) {
     @Deprecated(
         message = "Use conditionStatus",

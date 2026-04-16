@@ -26,6 +26,23 @@ class RoomWeatherRepository(
     private val settingsRepository: SettingsRepository
 ) : WeatherRepository {
 
+    private data class PartialDataSpec(
+        val missingFields: Set<String> = emptySet()
+    ) {
+        val isPartialData: Boolean = missingFields.isNotEmpty()
+
+        fun explainForSource(sourceName: String?): String? {
+            if (!isPartialData) return null
+            val prefix = sourceName?.let { "Источник $it" } ?: "Источник прогноза"
+            return "$prefix не вернул: ${missingFields.toSortedSet().joinToString()}."
+        }
+
+        fun explainForAggregated(): String? {
+            if (!isPartialData) return null
+            return "Часть источников не вернула: ${missingFields.toSortedSet().joinToString()}."
+        }
+    }
+
     private val refreshIterationByWaypointId = mutableMapOf<String, Int>()
 
     override suspend fun getForecastByWaypointId(waypointId: String): WeatherForecast? {
@@ -237,6 +254,11 @@ class RoomWeatherRepository(
         val waterTemplate = if (isWaterRoute) MockScenarioCatalog.waterTemplateForScenario(scenario) else null
 
         val sourceForecasts = MockScenarioCatalog.weatherSourceNames.mapIndexed { index, sourceName ->
+            val partialDataSpec = resolveSourcePartialDataSpec(
+                scenario = scenario,
+                isWaterRoute = isWaterRoute,
+                sourceIndex = index
+            )
             val sourceSeed = waypointId.hashCode() + index * 37 + refreshIteration * 101
             val random = Random(sourceSeed)
             val sourceTemperature = template.temperatureC + random.nextDouble(-1.1, 1.1)
@@ -244,15 +266,27 @@ class RoomWeatherRepository(
             val sourceDirection = ((template.windDirectionDeg + random.nextInt(-25, 26)) + 360) % 360
             val sourcePrecipProb = (template.precipitationProbabilityPct + random.nextInt(-8, 9))
                 .coerceIn(0, 100)
-            val sourcePrecipIntensity = template.precipitationIntensityMmH?.let { base ->
-                (base + random.nextDouble(-2.2, 2.2)).coerceAtLeast(0.0)
+            val sourcePrecipIntensity = if ("интенсивность осадков" in partialDataSpec.missingFields) {
+                null
+            } else {
+                template.precipitationIntensityMmH?.let { base ->
+                    (base + random.nextDouble(-2.2, 2.2)).coerceAtLeast(0.0)
+                }
             }
             val sourcePressure = template.pressureHpa + random.nextDouble(-2.2, 2.2)
-            val sourceWaveHeight = waterTemplate?.let { water ->
-                (water.waveHeightM + random.nextDouble(-0.25, 0.25)).coerceAtLeast(0.0)
+            val sourceWaveHeight = if ("высота волн" in partialDataSpec.missingFields) {
+                null
+            } else {
+                waterTemplate?.let { water ->
+                    (water.waveHeightM + random.nextDouble(-0.25, 0.25)).coerceAtLeast(0.0)
+                }
             }
-            val sourceWavePeriod = waterTemplate?.let { water ->
-                (water.wavePeriodSeconds + random.nextDouble(-0.6, 0.6)).coerceAtLeast(0.1)
+            val sourceWavePeriod = if ("период волнения" in partialDataSpec.missingFields) {
+                null
+            } else {
+                waterTemplate?.let { water ->
+                    (water.wavePeriodSeconds + random.nextDouble(-0.6, 0.6)).coerceAtLeast(0.1)
+                }
             }
 
             val status = WeatherConditionEvaluator.evaluate(
@@ -280,7 +314,9 @@ class RoomWeatherRepository(
                 sourceType = "SOURCE",
                 sourceName = sourceName,
                 lastUpdated = now,
-                conditionStatus = status
+                conditionStatus = status,
+                isPartialData = partialDataSpec.isPartialData,
+                partialDataExplanation = partialDataSpec.explainForSource(sourceName)
                 )
             )
         }
@@ -330,6 +366,11 @@ class RoomWeatherRepository(
         val status = sourceForecasts
             .map { it.conditionStatus }
             .reduce { current, next -> WeatherConditionEvaluator.maxSeverity(current, next) }
+        val aggregatedMissingFields = sourceForecasts
+            .flatMap { forecast ->
+                extractMissingFieldsFromForecast(forecast)
+            }
+            .toSet()
 
         return WeatherStatusExplainer.attach(
             WeatherForecast(
@@ -347,9 +388,43 @@ class RoomWeatherRepository(
             sourceType = "AGGREGATED",
             sourceName = "Mock Aggregator",
             lastUpdated = lastUpdated,
-            conditionStatus = status
+            conditionStatus = status,
+            isPartialData = aggregatedMissingFields.isNotEmpty(),
+            partialDataExplanation = PartialDataSpec(aggregatedMissingFields).explainForAggregated()
             )
         )
+    }
+
+    private fun resolveSourcePartialDataSpec(
+        scenario: MockForecastScenario,
+        isWaterRoute: Boolean,
+        sourceIndex: Int
+    ): PartialDataSpec {
+        if (scenario != MockForecastScenario.MISSING_PARAMS) {
+            return PartialDataSpec()
+        }
+
+        val missingFields = buildSet {
+            add("интенсивность осадков")
+            if (isWaterRoute && sourceIndex % 2 == 0) {
+                add("период волнения")
+            }
+            if (isWaterRoute && sourceIndex == MockScenarioCatalog.weatherSourceNames.lastIndex) {
+                add("высота волн")
+            }
+        }
+        return PartialDataSpec(missingFields)
+    }
+
+    private fun extractMissingFieldsFromForecast(forecast: WeatherForecast): Set<String> {
+        val explanation = forecast.partialDataExplanation ?: return emptySet()
+        val parts = explanation.substringAfter(": ", missingDelimiterValue = "")
+        if (parts.isBlank()) return emptySet()
+        return parts
+            .removeSuffix(".")
+            .split(", ")
+            .filter { item -> item.isNotBlank() }
+            .toSet()
     }
 
     private fun nextIteration(waypointId: String): Int {

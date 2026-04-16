@@ -10,6 +10,7 @@ sealed interface WeatherDetailsUiState {
         val sourceForecasts: List<WeatherForecast>,
         val statusExplanation: String,
         val hasPartialData: Boolean = false,
+        val partialDataMessage: String? = null,
         val isMockData: Boolean = true,
         val useImperialUnits: Boolean = false,
         val isStale: Boolean = false,
