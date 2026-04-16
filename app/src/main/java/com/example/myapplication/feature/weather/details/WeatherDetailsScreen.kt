@@ -117,6 +117,14 @@ fun WeatherDetailsScreen(
                             )
                         }
                     }
+                    if (uiState.hasPartialData) {
+                        item {
+                            AppMessageCard(
+                                message = "Часть погодных параметров недоступна. Экран показывает только сохраненные значения и не скрывает прогноз целиком.",
+                                tone = MessageTone.Warning
+                            )
+                        }
+                    }
                     item {
                         AppMessageCard(
                             message = if (uiState.useImperialUnits) {
@@ -336,6 +344,7 @@ private fun WeatherDetailsPreview() {
                     )
                 ),
                 statusExplanation = "Итоговый статус: Внимание. Причины: ветер > 12 м/с",
+                hasPartialData = false,
                 isStale = true,
                 message = "Показан последний сохраненный прогноз."
             ),

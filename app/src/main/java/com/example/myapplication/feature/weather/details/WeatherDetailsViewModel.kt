@@ -58,6 +58,7 @@ class WeatherDetailsViewModel(
                         statusExplanation = statusSource?.statusExplanation
                             ?: statusSource?.let { WeatherStatusExplainer.explain(it) }
                             ?: "Недостаточно данных для объяснения статуса",
+                        hasPartialData = bundle?.hasPartialData() == true,
                         isMockData = true,
                         useImperialUnits = useImperialUnits,
                         isStale = bundle?.isStale == true,
@@ -83,6 +84,15 @@ class WeatherDetailsViewModel(
                     WeatherConditionStatus.ATTENTION -> 1
                     WeatherConditionStatus.DANGEROUS -> 2
                 }
+            }
+    }
+
+    private fun WaypointForecastBundle.hasPartialData(): Boolean {
+        return listOfNotNull(aggregatedForecast)
+            .plus(sourceForecasts)
+            .any { forecast ->
+                forecast.precipitationIntensityMmH == null ||
+                    (forecast.waveHeightM == null) != (forecast.wavePeriodSeconds == null)
             }
     }
 

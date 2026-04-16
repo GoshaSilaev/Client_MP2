@@ -81,6 +81,7 @@ class WeatherDetailsViewModelTest {
         assertTrue(state.isStale)
         assertTrue(state.message!!.contains("последний сохраненный прогноз"))
         assertEquals("Mock API: Опасно из-за волн и периода.", state.statusExplanation)
+        assertTrue(state.hasPartialData)
     }
 
     @Test
