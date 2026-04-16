@@ -60,7 +60,7 @@ class WaypointEditViewModelTest {
         assertEquals(2, state.routeGeometry.size)
         assertTrue(state.referencePoints.isEmpty())
         assertTrue(state.infoMessage!!.contains("маршрута"))
-        assertTrue(state.etaForecastHint!!.contains("доступное mock-окно"))
+        assertTrue(state.etaForecastHint!!.contains("доступное окно"))
     }
 
     @Test
@@ -116,7 +116,7 @@ class WaypointEditViewModelTest {
         assertEquals(1, state.referencePoints.size)
         assertEquals(61.20, state.referencePoints.first().latitude, 0.0)
         assertEquals(30.20, state.referencePoints.first().longitude, 0.0)
-        assertTrue(state.etaForecastHint!!.contains("ближайшее доступное mock-окно"))
+        assertTrue(state.etaForecastHint!!.contains("ближайшее доступное окно"))
     }
 
     @Test

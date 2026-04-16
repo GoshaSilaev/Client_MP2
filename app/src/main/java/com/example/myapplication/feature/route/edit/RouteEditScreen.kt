@@ -79,7 +79,7 @@ fun RouteEditScreen(
         if (uiState.isLoading) {
             AppEmptyState(
                 title = "Маршрут загружается",
-                message = "Готовим форму редактирования и локальную геометрию.",
+                message = "Готовим форму редактирования и карту маршрута.",
                 modifier = Modifier.padding(innerPadding)
             )
             return@Scaffold
@@ -105,7 +105,7 @@ fun RouteEditScreen(
             item {
                 AppSectionCard(
                     title = "Основные параметры",
-                    subtitle = "Название и тип маршрута сохраняются локально и готовы к передаче в backend-контракт."
+                    subtitle = "Название маршрута и тип прохождения."
                 ) {
                     OutlinedTextField(
                         value = uiState.routeName,
@@ -306,13 +306,6 @@ fun RouteEditScreen(
                 ) {
                     Text(if (uiState.isSaving) "Сохранение..." else "Сохранить маршрут")
                 }
-            }
-            item {
-                Text(
-                    text = "После backend-интеграции экран сохранит текущий contract: routeId приходит из навигации, форма уже нормализует геометрию и метаданные отдельно.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }

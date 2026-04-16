@@ -315,14 +315,14 @@ class WaypointEditViewModel(
     private fun buildEtaForecastHint(text: String): String? {
         val trimmed = text.trim()
         if (trimmed.isBlank()) {
-            return "Если ETA не задано, прогноз возьмет ближайшее доступное mock-окно."
+            return "Если время прохождения не задано, прогноз возьмет ближайшее доступное окно."
         }
 
         val eta = parseEta(trimmed) ?: return null
         return MockForecastTimeResolver.resolve(
             now = nowProvider(),
             estimatedArrivalTime = eta
-        ).message ?: "ETA попадает в доступное mock-окно прогноза."
+        ).message ?: "Время прохождения попадает в доступное окно прогноза."
     }
 
     private fun validateLatitude(raw: String): ValidationResult {

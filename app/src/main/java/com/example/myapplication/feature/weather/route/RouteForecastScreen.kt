@@ -64,7 +64,7 @@ fun RouteForecastScreen(
             RouteForecastUiState.Loading -> {
                 AppEmptyState(
                     title = "Прогноз загружается",
-                    message = "Собираем локальные forecast bundle по всем ключевым точкам.",
+                    message = "Собираем прогноз по всем ключевым точкам.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -82,7 +82,7 @@ fun RouteForecastScreen(
             is RouteForecastUiState.Empty -> {
                 AppEmptyState(
                     title = "Прогноз пока пуст",
-                    message = "Для маршрута \"${uiState.routeName}\" еще нет ключевых точек с ETA.",
+                    message = "Для маршрута \"${uiState.routeName}\" еще нет ключевых точек с указанным временем прохождения.",
                     actionText = "Обновить",
                     onAction = onRetry,
                     modifier = Modifier.padding(innerPadding)
@@ -133,7 +133,7 @@ fun RouteForecastScreen(
                     AppMessageCard(
                         message = when (uiState.routeType) {
                             RouteType.WATER ->
-                                "Тип маршрута: водный. Карточки показывают и параметры волн. Если mock API не вернул их, увидишь 'Нет данных'."
+                                "Тип маршрута: водный. Карточки показывают и параметры волн. Если данных нет, увидишь \"Нет данных\"."
                             RouteType.HIKING ->
                                 "Тип маршрута: пеший / автономный. Волновые параметры для такого маршрута не показываются."
                         },

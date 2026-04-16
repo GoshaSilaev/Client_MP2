@@ -92,7 +92,7 @@ class RouteDetailsViewModel(
                         } else if (staleCount > 0) {
                             "Прогноз обновлен частично. Для $staleCount точек оставлена последняя сохраненная версия."
                         } else {
-                            "Mock-прогноз обновлен для ${bundles.size} точек"
+                            "Прогноз обновлен для ${bundles.size} точек"
                         }
                     )
                 }

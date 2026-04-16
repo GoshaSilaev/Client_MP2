@@ -27,10 +27,10 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.MetricBadge
-import com.example.myapplication.ui.components.RouteMapPlaceholderCard
-import com.example.myapplication.ui.components.RouteSketchMarker
-import com.example.myapplication.ui.components.SecondaryActionButton
+import com.example.myapplication.ui.components.OsmRouteMap
+import com.example.myapplication.ui.components.OsmRouteMarker
 import com.example.myapplication.ui.components.RetryState
+import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
@@ -64,7 +64,7 @@ fun RouteDetailsScreen(
             RouteDetailsUiState.Loading -> {
                 AppEmptyState(
                     title = "Маршрут загружается",
-                    message = "Собираем геометрию, ключевые точки и последнее состояние прогноза.",
+                    message = "Загружаем карту, ключевые точки и последнее состояние прогноза.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -122,21 +122,37 @@ fun RouteDetailsScreen(
                         }
                     }
                     item {
-                        RouteMapPlaceholderCard(
-                            subtitle = "Маршрут обновлен ${formatTimestamp(uiState.route.updatedAt)}",
-                            details = "Геометрия: ${uiState.route.geometry.size} точек · ETA по точкам сохраняется локально",
-                            geometryPreview = uiState.route.geometry.take(4).map { formatGeoPoint(it) },
-                            geoPoints = uiState.route.geometry,
-                            markers = uiState.waypoints.map { waypoint ->
-                                RouteSketchMarker(
-                                    point = com.example.myapplication.model.GeoPoint(
-                                        waypoint.latitude,
-                                        waypoint.longitude
-                                    ),
-                                    status = uiState.waypointStatuses[waypoint.id]
-                                )
-                            }
-                        )
+                        AppSectionCard(
+                            title = "Карта маршрута",
+                            subtitle = "Обновлено ${formatTimestamp(uiState.route.updatedAt)} · ключевых точек: ${uiState.waypoints.size}"
+                        ) {
+                            OsmRouteMap(
+                                route = uiState.route,
+                                markers = uiState.waypoints.map { waypoint ->
+                                    OsmRouteMarker(
+                                        id = waypoint.id,
+                                        latitude = waypoint.latitude,
+                                        longitude = waypoint.longitude,
+                                        title = waypoint.pointName,
+                                        status = uiState.waypointStatuses[waypoint.id]
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                text = when {
+                                    uiState.route.geometry.isNotEmpty() && uiState.waypoints.isNotEmpty() ->
+                                        "На карте показаны линия маршрута и ключевые точки."
+                                    uiState.route.geometry.isNotEmpty() ->
+                                        "На карте показана линия маршрута."
+                                    uiState.waypoints.isNotEmpty() ->
+                                        "На карте показаны ключевые точки."
+                                    else -> "Маршрут пока без геометрии и ключевых точек."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     if (uiState.infoMessage != null) {
                         item {
@@ -149,7 +165,7 @@ fun RouteDetailsScreen(
                     item {
                         AppSectionCard(
                             title = "Быстрые действия",
-                            subtitle = "Редактирование маршрута, точек и прогноза уже разнесено по отдельным экранам. Это упростит подмену mock-источников на backend."
+                            subtitle = "Переход к точкам, редактированию и прогнозу."
                         ) {
                             Button(
                                 onClick = { onOpenWaypoints(uiState.route.id) },
@@ -174,7 +190,7 @@ fun RouteDetailsScreen(
                                     if (uiState.isMockRequestInProgress) {
                                         "Обновление прогноза..."
                                     } else {
-                                        "Обновить локальный прогноз"
+                                        "Обновить прогноз"
                                     }
                                 )
                             }
@@ -197,7 +213,7 @@ fun RouteDetailsScreen(
                     items(uiState.waypoints.take(3), key = { it.id }) { waypoint ->
                         AppSectionCard(
                             title = "${waypoint.orderIndex + 1}. ${waypoint.pointName}",
-                            subtitle = "ETA ${formatTimestampOrDash(waypoint.estimatedArrivalTime)}"
+                            subtitle = "Время прохождения: ${formatTimestampOrDash(waypoint.estimatedArrivalTime)}"
                         ) {
                             Text(
                                 text = "Координаты: ${formatGeoPoint(com.example.myapplication.model.GeoPoint(waypoint.latitude, waypoint.longitude))}",

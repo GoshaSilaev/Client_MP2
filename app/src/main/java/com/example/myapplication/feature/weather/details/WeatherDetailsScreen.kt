@@ -59,7 +59,7 @@ fun WeatherDetailsScreen(
             WeatherDetailsUiState.Loading -> {
                 AppEmptyState(
                     title = "Прогноз загружается",
-                    message = "Подтягиваем агрегированный результат и forecast по отдельным источникам.",
+                    message = "Подтягиваем сводный прогноз и данные по отдельным источникам.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -101,14 +101,6 @@ fun WeatherDetailsScreen(
                         )
                     }
 
-                    if (uiState.isMockData) {
-                        item {
-                            AppMessageCard(
-                                message = "Источник данных: локальный mock/fake слой. Экран уже готов к замене на реальные API без смены структуры UI.",
-                                tone = MessageTone.Neutral
-                            )
-                        }
-                    }
                     if (!uiState.message.isNullOrBlank()) {
                         item {
                             AppMessageCard(
@@ -122,7 +114,7 @@ fun WeatherDetailsScreen(
                             AppMessageCard(
                                 message = when (uiState.routeType) {
                                     RouteType.WATER ->
-                                        "Тип маршрута: водный. Карточка показывает параметры волн даже если по части источников данных нет."
+                                        "Тип маршрута: водный. Карточка показывает параметры волн, а при отсутствии данных выводит \"Нет данных\"."
                                     RouteType.HIKING ->
                                         "Тип маршрута: пеший / автономный. Волновые параметры для такого маршрута не отображаются."
                                 },

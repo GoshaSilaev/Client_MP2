@@ -23,9 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.ui.components.AppEmptyState
-import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
-import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.MetricBadge
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.WeatherStatusBadge
@@ -67,7 +65,7 @@ fun RoutesListScreen(
             RoutesUiState.Loading -> {
                 AppEmptyState(
                     title = "Маршруты загружаются",
-                    message = "Восстанавливаем локальные данные маршрутов и список ключевых точек.",
+                    message = "Восстанавливаем сохраненные маршруты и ключевые точки.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -98,12 +96,6 @@ fun RoutesListScreen(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    AppMessageCard(
-                        message = "Локальная база уже готова к следующему шагу: вместо fake/mock источника можно будет подключить backend без смены навигации и экранов.",
-                        tone = MessageTone.Neutral,
-                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
-                    )
-
                     Button(
                         onClick = onCreateRoute,
                         modifier = Modifier
@@ -193,7 +185,7 @@ private fun RouteCard(
             )
         }
         Text(
-            text = "Маршрут уже готов для офлайн-открытия, редактирования и следующего шага backend-интеграции.",
+            text = "Маршрут можно открыть, редактировать и использовать без сети.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

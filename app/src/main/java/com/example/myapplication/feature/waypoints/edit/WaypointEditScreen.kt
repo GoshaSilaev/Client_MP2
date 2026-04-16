@@ -68,7 +68,7 @@ fun WaypointEditScreen(
         if (uiState.isLoading) {
             AppEmptyState(
                 title = "Форма точки загружается",
-                message = "Подтягиваем локальные координаты, ETA и порядок в маршруте.",
+                message = "Подтягиваем координаты, время прохождения и порядок в маршруте.",
                 modifier = Modifier
                     .padding(innerPadding)
             )
@@ -208,13 +208,6 @@ fun WaypointEditScreen(
                             }
                         )
                     }
-                }
-                item {
-                    Text(
-                        text = "Форма уже готова к backend-интеграции: `routeId` и `waypointId` приходят из навигации, а поля ETA/координат нормализуются до сохранения.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }

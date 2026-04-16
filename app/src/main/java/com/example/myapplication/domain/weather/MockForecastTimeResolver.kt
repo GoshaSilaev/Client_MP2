@@ -17,21 +17,21 @@ object MockForecastTimeResolver {
         if (estimatedArrivalTime == null) {
             return MockForecastTimeResolution(
                 forecastTime = alignToNextHour(now + DEFAULT_LEAD_MS),
-                message = "ETA не задано. Показано ближайшее доступное mock-окно прогноза."
+                message = "ETA не задано. Показано ближайшее доступное окно прогноза."
             )
         }
 
         if (estimatedArrivalTime <= now) {
             return MockForecastTimeResolution(
                 forecastTime = alignToNextHour(now + DEFAULT_LEAD_MS),
-                message = "ETA уже в прошлом. Показано ближайшее доступное mock-окно прогноза."
+                message = "ETA уже в прошлом. Показано ближайшее доступное окно прогноза."
             )
         }
 
         if (estimatedArrivalTime > now + MAX_HORIZON_MS) {
             return MockForecastTimeResolution(
                 forecastTime = alignToNextHour(now + MAX_HORIZON_MS),
-                message = "ETA дальше 72 часов. Показана граница доступного mock-окна прогноза."
+                message = "ETA дальше 72 часов. Показана граница доступного окна прогноза."
             )
         }
 
