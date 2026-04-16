@@ -7,8 +7,10 @@ import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.AppSettings
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.sync.SyncAction
+import com.example.myapplication.data.sync.SyncPreview
 import com.example.myapplication.data.sync.SyncRepository
 import com.example.myapplication.data.sync.SyncResult
+import com.example.myapplication.data.sync.SyncSnapshotSummary
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.model.Route
@@ -191,6 +193,22 @@ class SplashViewModelTest {
                     forecastCount = 0,
                     completedAt = 1L,
                     remoteFilePath = "mock://sync"
+                )
+            )
+        }
+
+        override suspend fun getSyncPreview(): Result<SyncPreview> {
+            return Result.success(
+                SyncPreview(
+                    localSummary = SyncSnapshotSummary(
+                        routeCount = 0,
+                        waypointCount = 0,
+                        forecastCount = 0,
+                        latestContentTimestamp = null
+                    ),
+                    remoteSummary = null,
+                    suggestedAction = SyncAction.NO_CHANGES,
+                    remoteFilePath = ""
                 )
             )
         }

@@ -25,6 +25,14 @@ data class SyncResult(
     val remoteFilePath: String
 )
 
+data class SyncPreview(
+    val localSummary: SyncSnapshotSummary,
+    val remoteSummary: SyncSnapshotSummary?,
+    val suggestedAction: SyncAction,
+    val remoteFilePath: String
+)
+
 interface SyncRepository {
     suspend fun syncAll(): Result<SyncResult>
+    suspend fun getSyncPreview(): Result<SyncPreview>
 }

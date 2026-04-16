@@ -1,5 +1,7 @@
 package com.example.myapplication.feature.account
 
+import com.example.myapplication.data.sync.SyncAction
+
 data class AccountUiState(
     val isLoading: Boolean = true,
     val isAuthorized: Boolean = false,
@@ -9,7 +11,15 @@ data class AccountUiState(
     val lastSyncTimestamp: Long? = null,
     val routeCount: Int = 0,
     val waypointCount: Int = 0,
+    val forecastCount: Int = 0,
     val pendingSyncCount: Int = 0,
+    val mockCloudRouteCount: Int = 0,
+    val mockCloudWaypointCount: Int = 0,
+    val mockCloudForecastCount: Int = 0,
+    val mockCloudLatestContentTimestamp: Long? = null,
+    val mockCloudFilePath: String? = null,
+    val nextSyncAction: SyncAction? = null,
+    val syncPreviewErrorMessage: String? = null,
     val routeSummaries: List<String> = emptyList(),
     val isSyncing: Boolean = false,
     val isExportingBackup: Boolean = false,

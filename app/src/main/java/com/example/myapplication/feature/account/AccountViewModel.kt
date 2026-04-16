@@ -4,9 +4,14 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.GuestSession
+import com.example.myapplication.data.backup.RouteBackupRepository
 import com.example.myapplication.data.sync.SyncAction
+import com.example.myapplication.data.sync.SyncRepository
 import com.example.myapplication.data.sync.SyncResult
+import com.example.myapplication.data.userprofile.UserProfilesRepository
+import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,13 +19,21 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class AccountViewModel : ViewModel() {
+class AccountViewModel(
+    private val authRepository: AuthRepository,
+    private val routeBackupRepository: RouteBackupRepository,
+    private val userProfilesRepository: UserProfilesRepository,
+    private val getRoutesWithWaypointCountUseCase: GetRoutesWithWaypointCountUseCase,
+    private val syncRepository: SyncRepository
+) : ViewModel() {
 
-    private val authRepository = AppContainer.authRepository
-    private val routeBackupRepository = AppContainer.routeBackupRepository
-    private val userProfilesRepository = AppContainer.userProfilesRepository
-    private val getRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase
-    private val syncRepository = AppContainer.syncRepository
+    constructor() : this(
+        authRepository = AppContainer.authRepository,
+        routeBackupRepository = AppContainer.routeBackupRepository,
+        userProfilesRepository = AppContainer.userProfilesRepository,
+        getRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
+        syncRepository = AppContainer.syncRepository
+    )
 
     private val _uiState = MutableStateFlow(AccountUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
@@ -340,6 +353,8 @@ class AccountViewModel : ViewModel() {
                 val backupInfo = runCatching {
                     routeBackupRepository.getLatestBackupInfo(user.id)
                 }.getOrNull()
+                val syncPreviewResult = syncRepository.getSyncPreview()
+                val syncPreview = syncPreviewResult.getOrNull()
                 val waypointCount = routes.sumOf { item -> item.waypointCount }
                 val effectiveLastSync = persistedProfile?.lastSyncTimestamp ?: user.lastSyncTimestamp
                 AccountUiState(
@@ -351,6 +366,7 @@ class AccountViewModel : ViewModel() {
                     lastSyncTimestamp = if (GuestSession.isGuest(user)) null else effectiveLastSync,
                     routeCount = routes.size,
                     waypointCount = waypointCount,
+                    forecastCount = syncPreview?.localSummary?.forecastCount ?: 0,
                     pendingSyncCount = if (GuestSession.isGuest(user)) {
                         0
                     } else {
@@ -358,6 +374,17 @@ class AccountViewModel : ViewModel() {
                             lastSyncTimestamp = effectiveLastSync,
                             routes = routes
                         )
+                    },
+                    mockCloudRouteCount = syncPreview?.remoteSummary?.routeCount ?: 0,
+                    mockCloudWaypointCount = syncPreview?.remoteSummary?.waypointCount ?: 0,
+                    mockCloudForecastCount = syncPreview?.remoteSummary?.forecastCount ?: 0,
+                    mockCloudLatestContentTimestamp = syncPreview?.remoteSummary?.latestContentTimestamp,
+                    mockCloudFilePath = syncPreview?.remoteFilePath,
+                    nextSyncAction = syncPreview?.suggestedAction?.takeIf { !GuestSession.isGuest(user) },
+                    syncPreviewErrorMessage = if (GuestSession.isGuest(user)) {
+                        null
+                    } else {
+                        syncPreviewResult.exceptionOrNull()?.message
                     },
                     backupFilePath = backupInfo?.filePath,
                     backupExportedAt = backupInfo?.exportedAt,

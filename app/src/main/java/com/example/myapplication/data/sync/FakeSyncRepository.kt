@@ -20,17 +20,50 @@ class FakeSyncRepository(
 ) : SyncRepository {
     private val filesDir = context.applicationContext.filesDir
 
+    override suspend fun getSyncPreview(): Result<SyncPreview> = withContext(Dispatchers.IO) {
+        runCatching {
+            val currentUser = authRepository.currentUser.value
+                ?: throw IllegalStateException("Активная сессия не найдена")
+            val localSnapshot = routeSnapshotStore.buildSnapshot(currentUser.id)
+            val localSummary = routeSnapshotStore.summarize(localSnapshot)
+
+            if (GuestSession.isGuest(currentUser)) {
+                return@runCatching SyncPreview(
+                    localSummary = localSummary,
+                    remoteSummary = null,
+                    suggestedAction = SyncAction.NO_CHANGES,
+                    remoteFilePath = ""
+                )
+            }
+
+            val remoteFile = remoteSnapshotFile(currentUser.id)
+            val remoteSnapshot = if (remoteFile.exists()) {
+                readRemoteSnapshot(remoteFile)
+            } else {
+                null
+            }
+
+            val remoteSummary = remoteSnapshot?.let(routeSnapshotStore::summarize)
+            val action = MockSyncPlanResolver.resolve(
+                local = localSummary,
+                remote = remoteSummary
+            )
+
+            SyncPreview(
+                localSummary = localSummary,
+                remoteSummary = remoteSummary,
+                suggestedAction = action,
+                remoteFilePath = remoteFile.absolutePath
+            )
+        }
+    }
+
     override suspend fun syncAll(): Result<SyncResult> = withContext(Dispatchers.IO) {
         runCatching {
             // Simulate network delay
             delay(1500)
 
-            val currentUser = authRepository.currentUser.value
-                ?: throw IllegalStateException("Активная сессия не найдена")
-            check(!GuestSession.isGuest(currentUser)) {
-                "Гостевой режим не поддерживает sync"
-            }
-
+            val currentUser = requireAccountUser()
             val remoteFile = remoteSnapshotFile(currentUser.id)
             val localSnapshot = routeSnapshotStore.buildSnapshot(currentUser.id)
             val remoteSnapshot = if (remoteFile.exists()) {
@@ -81,6 +114,15 @@ class FakeSyncRepository(
                 remoteFilePath = remoteFile.absolutePath
             )
         }
+    }
+
+    private fun requireAccountUser(): com.example.myapplication.model.UserProfile {
+        val currentUser = authRepository.currentUser.value
+            ?: throw IllegalStateException("Активная сессия не найдена")
+        check(!GuestSession.isGuest(currentUser)) {
+            "Гостевой режим не поддерживает sync"
+        }
+        return currentUser
     }
 
     private fun remoteSnapshotFile(userId: String): File {

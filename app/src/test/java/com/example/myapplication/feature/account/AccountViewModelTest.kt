@@ -1,0 +1,235 @@
+package com.example.myapplication.feature.account
+
+import android.net.Uri
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.auth.GuestSession
+import com.example.myapplication.data.backup.RouteBackupExportResult
+import com.example.myapplication.data.backup.RouteBackupFileInfo
+import com.example.myapplication.data.backup.RouteBackupImportResult
+import com.example.myapplication.data.backup.RouteBackupRepository
+import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.sync.SyncAction
+import com.example.myapplication.data.sync.SyncPreview
+import com.example.myapplication.data.sync.SyncRepository
+import com.example.myapplication.data.sync.SyncResult
+import com.example.myapplication.data.sync.SyncSnapshotSummary
+import com.example.myapplication.data.userprofile.UserProfilesRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
+import com.example.myapplication.model.Route
+import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.UserProfile
+import com.example.myapplication.model.Waypoint
+import com.example.myapplication.testutil.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AccountViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun `account mode loads mock cloud preview and next sync action`() = runTest {
+        val currentUser = UserProfile(
+            id = "user-1",
+            email = "demo@route.app",
+            lastSyncTimestamp = 120L
+        )
+        val route = Route(
+            id = "route-1",
+            userId = currentUser.id,
+            routeName = "Карельский трек",
+            geometry = emptyList(),
+            totalDistance = 12.0,
+            routeType = RouteType.HIKING,
+            createdAt = 1L,
+            updatedAt = 200L
+        )
+
+        val viewModel = AccountViewModel(
+            authRepository = FakeAuthRepository(currentUser),
+            routeBackupRepository = FakeRouteBackupRepository(),
+            userProfilesRepository = FakeUserProfilesRepository(currentUser),
+            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(route),
+                waypointsRepository = FakeWaypointsRepository(
+                    mapOf(route.id to 3)
+                )
+            ),
+            syncRepository = FakeSyncRepository(
+                preview = SyncPreview(
+                    localSummary = SyncSnapshotSummary(
+                        routeCount = 1,
+                        waypointCount = 3,
+                        forecastCount = 5,
+                        latestContentTimestamp = 200L
+                    ),
+                    remoteSummary = SyncSnapshotSummary(
+                        routeCount = 1,
+                        waypointCount = 1,
+                        forecastCount = 2,
+                        latestContentTimestamp = 90L
+                    ),
+                    suggestedAction = SyncAction.UPLOAD,
+                    remoteFilePath = "/tmp/mock-cloud/user-1-sync.json"
+                )
+            )
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isAuthorized)
+        assertTrue(!state.isGuestMode)
+        assertEquals(1, state.routeCount)
+        assertEquals(3, state.waypointCount)
+        assertEquals(5, state.forecastCount)
+        assertEquals(1, state.pendingSyncCount)
+        assertEquals(SyncAction.UPLOAD, state.nextSyncAction)
+        assertEquals(1, state.mockCloudRouteCount)
+        assertEquals(1, state.mockCloudWaypointCount)
+        assertEquals(2, state.mockCloudForecastCount)
+        assertEquals("/tmp/mock-cloud/user-1-sync.json", state.mockCloudFilePath)
+    }
+
+    @Test
+    fun `guest mode keeps mock cloud preview hidden but shows local forecast count`() = runTest {
+        val guest = GuestSession.profile()
+        val route = Route(
+            id = "route-1",
+            userId = guest.id,
+            routeName = "Гостевой маршрут",
+            geometry = emptyList(),
+            totalDistance = 4.0,
+            routeType = RouteType.HIKING,
+            createdAt = 1L,
+            updatedAt = 2L
+        )
+
+        val viewModel = AccountViewModel(
+            authRepository = FakeAuthRepository(guest),
+            routeBackupRepository = FakeRouteBackupRepository(),
+            userProfilesRepository = FakeUserProfilesRepository(guest),
+            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(route),
+                waypointsRepository = FakeWaypointsRepository(
+                    mapOf(route.id to 2)
+                )
+            ),
+            syncRepository = FakeSyncRepository(
+                preview = SyncPreview(
+                    localSummary = SyncSnapshotSummary(
+                        routeCount = 1,
+                        waypointCount = 2,
+                        forecastCount = 4,
+                        latestContentTimestamp = 10L
+                    ),
+                    remoteSummary = null,
+                    suggestedAction = SyncAction.NO_CHANGES,
+                    remoteFilePath = ""
+                )
+            )
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isGuestMode)
+        assertEquals(4, state.forecastCount)
+        assertEquals(0, state.pendingSyncCount)
+        assertEquals(null, state.nextSyncAction)
+        assertEquals(0, state.mockCloudRouteCount)
+        assertEquals(null, state.syncPreviewErrorMessage)
+    }
+
+    private class FakeAuthRepository(
+        currentUser: UserProfile?
+    ) : AuthRepository {
+        private val current = MutableStateFlow(currentUser)
+        override val currentUser: StateFlow<UserProfile?> = current
+
+        override suspend fun hasActiveSession(): Boolean = current.value != null
+        override suspend fun continueAsGuest(): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun login(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun register(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun updateCurrentUserProfile(user: UserProfile) {
+            current.value = user
+        }
+        override suspend fun logout() {
+            current.value = null
+        }
+    }
+
+    private class FakeRouteBackupRepository : RouteBackupRepository {
+        override suspend fun getLatestBackupInfo(userId: String): RouteBackupFileInfo? = null
+        override suspend fun exportBackup(userId: String): RouteBackupExportResult = throw UnsupportedOperationException()
+        override suspend fun exportBackupToUri(userId: String, destinationUri: Uri): RouteBackupExportResult = throw UnsupportedOperationException()
+        override suspend fun importLatestBackup(userId: String): RouteBackupImportResult = throw UnsupportedOperationException()
+        override suspend fun importBackupFromUri(userId: String, sourceUri: Uri): RouteBackupImportResult = throw UnsupportedOperationException()
+    }
+
+    private class FakeUserProfilesRepository(
+        private val profile: UserProfile?
+    ) : UserProfilesRepository {
+        override suspend fun getById(userId: String): UserProfile? = profile
+        override suspend fun getByEmail(email: String): UserProfile? = profile?.takeIf { it.email == email }
+        override suspend fun upsertProfile(profile: UserProfile) = Unit
+    }
+
+    private class FakeSyncRepository(
+        private val preview: SyncPreview
+    ) : SyncRepository {
+        override suspend fun syncAll(): Result<SyncResult> {
+            return Result.success(
+                SyncResult(
+                    action = preview.suggestedAction,
+                    routeCount = preview.localSummary.routeCount,
+                    waypointCount = preview.localSummary.waypointCount,
+                    forecastCount = preview.localSummary.forecastCount,
+                    completedAt = 1L,
+                    remoteFilePath = preview.remoteFilePath
+                )
+            )
+        }
+
+        override suspend fun getSyncPreview(): Result<SyncPreview> = Result.success(preview)
+    }
+
+    private class FakeRoutesRepository(
+        private val routes: List<Route>
+    ) : RoutesRepository {
+        constructor(vararg routes: Route) : this(routes.toList())
+
+        override suspend fun getRoutes(userId: String): List<Route> = routes
+        override suspend fun getRouteById(userId: String, routeId: String): Route? {
+            return routes.firstOrNull { route -> route.id == routeId }
+        }
+        override suspend fun createRoute(userId: String, routeName: String, routeType: RouteType): Route {
+            throw UnsupportedOperationException()
+        }
+        override suspend fun updateRoute(route: Route): Route = route
+        override suspend fun deleteRoute(userId: String, routeId: String) = Unit
+    }
+
+    private class FakeWaypointsRepository(
+        private val countsByRouteId: Map<String, Int>
+    ) : WaypointsRepository {
+        override suspend fun getWaypoints(routeId: String): List<Waypoint> = emptyList()
+        override suspend fun getWaypointCount(routeId: String): Int = countsByRouteId[routeId] ?: 0
+        override suspend fun getWaypointById(routeId: String, waypointId: String): Waypoint? = null
+        override suspend fun createWaypoint(routeId: String, pointName: String?): Waypoint = throw UnsupportedOperationException()
+        override suspend fun upsertWaypoint(waypoint: Waypoint): Waypoint = waypoint
+        override suspend fun updateWaypoint(waypoint: Waypoint): Waypoint = waypoint
+        override suspend fun moveWaypoint(routeId: String, waypointId: String, newIndex: Int): Waypoint? = null
+        override suspend fun deleteWaypoint(routeId: String, waypointId: String) = Unit
+    }
+}

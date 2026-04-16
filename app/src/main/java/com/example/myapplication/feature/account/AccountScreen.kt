@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.data.sync.SyncAction
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
@@ -141,15 +142,64 @@ fun AccountScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 StatsCard(
+                                    title = "Прогнозов",
+                                    value = uiState.forecastCount.toString(),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatsCard(
                                     title = "Ждут sync",
                                     value = if (uiState.isGuestMode) "—" else uiState.pendingSyncCount.toString(),
                                     modifier = Modifier.weight(1f)
                                 )
-                                StatsCard(
-                                    title = "Состояние",
-                                    value = if (uiState.isGuestMode) "Guest" else if (uiState.pendingSyncCount > 0) "Dirty" else "Clean",
-                                    modifier = Modifier.weight(1f)
+                            }
+                            ProfileField(
+                                "Состояние",
+                                if (uiState.isGuestMode) "Guest" else if (uiState.pendingSyncCount > 0) "Dirty" else "Clean"
+                            )
+                        }
+                    }
+
+                    if (!uiState.isGuestMode) {
+                        item {
+                            AppSectionCard(
+                                title = "Mock cloud snapshot",
+                                subtitle = "Перед sync экран показывает, что лежит локально и что уже есть в mock cloud."
+                            ) {
+                                ProfileField(
+                                    "Следующее действие",
+                                    describeNextSyncAction(uiState.nextSyncAction)
                                 )
+                                ProfileField(
+                                    "Маршрутов в cloud",
+                                    uiState.mockCloudRouteCount.toString()
+                                )
+                                ProfileField(
+                                    "Точек в cloud",
+                                    uiState.mockCloudWaypointCount.toString()
+                                )
+                                ProfileField(
+                                    "Прогнозов в cloud",
+                                    uiState.mockCloudForecastCount.toString()
+                                )
+                                ProfileField(
+                                    "Последний контент",
+                                    uiState.mockCloudLatestContentTimestamp?.let(::formatTimestampOrDash)
+                                        ?: "Снимок пока отсутствует"
+                                )
+                                Text(
+                                    text = uiState.mockCloudFilePath
+                                        ?: "Файл mock cloud будет создан после первой sync",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                                if (!uiState.syncPreviewErrorMessage.isNullOrBlank()) {
+                                    AppMessageCard(
+                                        message = uiState.syncPreviewErrorMessage,
+                                        tone = MessageTone.Warning,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -299,7 +349,7 @@ fun AccountScreen(
                                     } else if (uiState.isSyncing) {
                                         "Синхронизация..."
                                     } else {
-                                        "Mock cloud sync"
+                                        syncButtonLabel(uiState.nextSyncAction)
                                     }
                                 )
                             }
@@ -390,4 +440,22 @@ private fun AccountScreenPreview() {
 private fun defaultBackupDocumentName(userId: String): String {
     val safeUserId = userId.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "user" }
     return "$safeUserId-routes-backup.json"
+}
+
+private fun describeNextSyncAction(action: SyncAction?): String {
+    return when (action) {
+        SyncAction.UPLOAD -> "Выгрузка в mock cloud"
+        SyncAction.DOWNLOAD -> "Восстановление из mock cloud"
+        SyncAction.NO_CHANGES -> "Изменений нет"
+        null -> "Состояние еще не рассчитано"
+    }
+}
+
+private fun syncButtonLabel(action: SyncAction?): String {
+    return when (action) {
+        SyncAction.UPLOAD -> "Выгрузить в cloud"
+        SyncAction.DOWNLOAD -> "Скачать из cloud"
+        SyncAction.NO_CHANGES -> "Проверить sync"
+        null -> "Mock cloud sync"
+    }
 }
