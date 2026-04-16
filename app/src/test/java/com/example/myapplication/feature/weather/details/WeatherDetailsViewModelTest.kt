@@ -52,7 +52,8 @@ class WeatherDetailsViewModelTest {
             sourceType = "AGGREGATED",
             sourceName = "Mock Aggregator",
             lastUpdated = 150L,
-            conditionStatus = WeatherConditionStatus.DANGEROUS
+            conditionStatus = WeatherConditionStatus.DANGEROUS,
+            statusExplanation = "Mock API: Опасно из-за волн и периода."
         )
 
         val viewModel = WeatherDetailsViewModel(
@@ -79,8 +80,7 @@ class WeatherDetailsViewModelTest {
         assertEquals("Пирс", state.waypointName)
         assertTrue(state.isStale)
         assertTrue(state.message!!.contains("последний сохраненный прогноз"))
-        assertTrue(state.statusExplanation.contains("высота волн"))
-        assertTrue(state.statusExplanation.contains("период волнения"))
+        assertEquals("Mock API: Опасно из-за волн и периода.", state.statusExplanation)
     }
 
     @Test

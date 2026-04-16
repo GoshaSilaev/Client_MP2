@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.ui.components.AppEmptyState
@@ -214,7 +213,7 @@ private fun RouteForecastCard(
             ForecastRow("Время прогноза", formatTimestamp(aggregated.forecastTime))
             ForecastRow("Обновлено", formatTimestamp(aggregated.lastUpdated))
             Text(
-                text = WeatherStatusExplainer.explain(aggregated),
+                text = item.statusExplanation ?: "Пояснение статуса пока не получено",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

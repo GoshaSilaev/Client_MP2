@@ -107,6 +107,7 @@ object RouteBackupJsonCodec {
                                 .putNullable("sourceName", forecast.sourceName)
                                 .put("lastUpdated", forecast.lastUpdated)
                                 .put("conditionStatus", forecast.conditionStatus.name)
+                                .putNullable("statusExplanation", forecast.statusExplanation)
                         )
                     }
                 }
@@ -182,7 +183,8 @@ object RouteBackupJsonCodec {
                 lastUpdated = item.getLong("lastUpdated"),
                 conditionStatus = runCatching {
                     WeatherConditionStatus.valueOf(item.getString("conditionStatus"))
-                }.getOrDefault(WeatherConditionStatus.FAVORABLE)
+                }.getOrDefault(WeatherConditionStatus.FAVORABLE),
+                statusExplanation = item.optNullableString("statusExplanation")
             )
         }
     }

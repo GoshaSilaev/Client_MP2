@@ -5,6 +5,15 @@ import com.example.myapplication.model.WeatherForecast
 
 object WeatherStatusExplainer {
 
+    fun attach(forecast: WeatherForecast): WeatherForecast {
+        if (!forecast.statusExplanation.isNullOrBlank()) return forecast
+        return forecast.copy(statusExplanation = explain(forecast))
+    }
+
+    fun explainOrFallback(forecast: WeatherForecast): String {
+        return forecast.statusExplanation ?: explain(forecast)
+    }
+
     fun explain(
         forecast: WeatherForecast
     ): String {

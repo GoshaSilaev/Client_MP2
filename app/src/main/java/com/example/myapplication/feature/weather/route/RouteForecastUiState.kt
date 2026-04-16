@@ -8,6 +8,7 @@ data class RouteForecastItem(
     val estimatedArrivalTime: Long?,
     val sourceCount: Int,
     val aggregatedForecast: WeatherForecast?,
+    val statusExplanation: String? = null,
     val isStale: Boolean = false,
     val message: String? = null
 )

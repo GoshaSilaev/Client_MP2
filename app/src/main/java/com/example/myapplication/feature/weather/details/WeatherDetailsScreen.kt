@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.ui.components.AppEmptyState
@@ -247,6 +248,11 @@ private fun SourceForecastCard(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+            Text(
+                text = WeatherStatusExplainer.explainOrFallback(forecast),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

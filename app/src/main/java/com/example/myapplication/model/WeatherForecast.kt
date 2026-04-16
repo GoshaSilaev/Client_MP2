@@ -23,7 +23,8 @@ data class WeatherForecast(
     val sourceType: String,
     val sourceName: String?,
     val lastUpdated: Long,
-    val conditionStatus: WeatherConditionStatus
+    val conditionStatus: WeatherConditionStatus,
+    val statusExplanation: String? = null
 ) {
     @Deprecated(
         message = "Use conditionStatus",

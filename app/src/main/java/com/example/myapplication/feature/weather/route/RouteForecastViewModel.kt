@@ -9,6 +9,7 @@ import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.WaypointForecastBundle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -111,6 +112,8 @@ class RouteForecastViewModel(
                 estimatedArrivalTime = waypoint.estimatedArrivalTime,
                 sourceCount = bundle?.sourceForecasts?.size ?: 0,
                 aggregatedForecast = bundle?.aggregatedForecast,
+                statusExplanation = bundle?.aggregatedForecast?.statusExplanation
+                    ?: bundle?.aggregatedForecast?.let(WeatherStatusExplainer::explain),
                 isStale = bundle?.isStale == true,
                 message = bundle?.message
             )

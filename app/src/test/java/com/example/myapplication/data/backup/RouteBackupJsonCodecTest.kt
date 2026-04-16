@@ -59,7 +59,8 @@ class RouteBackupJsonCodecTest {
                                     sourceType = "AGGREGATED",
                                     sourceName = "Mock Aggregator",
                                     lastUpdated = 250,
-                                    conditionStatus = WeatherConditionStatus.FAVORABLE
+                                    conditionStatus = WeatherConditionStatus.FAVORABLE,
+                                    statusExplanation = "Mock API: Благоприятно."
                                 )
                             )
                         )
@@ -84,5 +85,9 @@ class RouteBackupJsonCodecTest {
         assertNull(decoded.routes.first().waypoints.first().forecasts.first().precipitationIntensityMmH)
         assertEquals(1.1, decoded.routes.first().waypoints.first().forecasts.first().waveHeightM!!, 0.0)
         assertEquals(4.2, decoded.routes.first().waypoints.first().forecasts.first().wavePeriodSeconds!!, 0.0)
+        assertEquals(
+            "Mock API: Благоприятно.",
+            decoded.routes.first().waypoints.first().forecasts.first().statusExplanation
+        )
     }
 }

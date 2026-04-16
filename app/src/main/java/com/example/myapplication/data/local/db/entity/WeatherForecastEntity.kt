@@ -32,5 +32,6 @@ data class WeatherForecastEntity(
     val sourceType: String,
     val sourceName: String?,
     val lastUpdated: Long,
-    val conditionStatus: String
+    val conditionStatus: String,
+    val statusExplanation: String?
 )

@@ -71,7 +71,8 @@ class RouteForecastViewModelTest {
             sourceType = "AGGREGATED",
             sourceName = "Mock Aggregator",
             lastUpdated = 90L,
-            conditionStatus = WeatherConditionStatus.ATTENTION
+            conditionStatus = WeatherConditionStatus.ATTENTION,
+            statusExplanation = "Итоговый статус пришел из mock API."
         )
 
         val viewModel = RouteForecastViewModel(
@@ -104,6 +105,7 @@ class RouteForecastViewModelTest {
         assertEquals(1, state.items.size)
         assertTrue(state.infoMessage!!.contains("последнего сохраненного прогноза"))
         assertEquals(1.7, state.items.first().aggregatedForecast!!.waveHeightM!!, 0.0)
+        assertEquals("Итоговый статус пришел из mock API.", state.items.first().statusExplanation)
     }
 
     @Test

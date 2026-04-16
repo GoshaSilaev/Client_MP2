@@ -6,6 +6,7 @@ import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.domain.weather.WeatherConditionEvaluator
+import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherForecast
 import kotlinx.coroutines.delay
@@ -161,7 +162,8 @@ class FakeWeatherRepository(
                 isWaterRoute = waterTemplate != null
             )
 
-            WeatherForecast(
+            WeatherStatusExplainer.attach(
+                WeatherForecast(
                 id = "wf-$waypointId-$index-$refreshIteration",
                 waypointId = waypointId,
                 forecastTime = forecastTime,
@@ -177,6 +179,7 @@ class FakeWeatherRepository(
                 sourceName = sourceName,
                 lastUpdated = now,
                 conditionStatus = status
+                )
             )
         }
 
@@ -216,7 +219,8 @@ class FakeWeatherRepository(
                 WeatherConditionEvaluator.maxSeverity(current, next)
             }
 
-        return WeatherForecast(
+        return WeatherStatusExplainer.attach(
+            WeatherForecast(
             id = "wf-$waypointId-aggregated-$refreshIteration",
             waypointId = waypointId,
             forecastTime = forecastTime,
@@ -232,6 +236,7 @@ class FakeWeatherRepository(
             sourceName = "Mock Aggregator",
             lastUpdated = lastUpdated,
             conditionStatus = status
+            )
         )
     }
 

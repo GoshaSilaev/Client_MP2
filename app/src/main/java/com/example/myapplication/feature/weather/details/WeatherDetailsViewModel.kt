@@ -55,7 +55,8 @@ class WeatherDetailsViewModel(
                         waypointName = waypointName,
                         aggregatedForecast = bundle?.aggregatedForecast,
                         sourceForecasts = bundle?.sourceForecasts.orEmpty(),
-                        statusExplanation = statusSource?.let { WeatherStatusExplainer.explain(it) }
+                        statusExplanation = statusSource?.statusExplanation
+                            ?: statusSource?.let { WeatherStatusExplainer.explain(it) }
                             ?: "Недостаточно данных для объяснения статуса",
                         isMockData = true,
                         useImperialUnits = useImperialUnits,

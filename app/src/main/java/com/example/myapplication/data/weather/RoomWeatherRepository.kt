@@ -11,6 +11,7 @@ import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.domain.weather.MockForecastTimeResolver
 import com.example.myapplication.domain.weather.WeatherConditionEvaluator
+import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherForecast
@@ -263,7 +264,8 @@ class RoomWeatherRepository(
                 isWaterRoute = isWaterRoute
             )
 
-            WeatherForecast(
+            WeatherStatusExplainer.attach(
+                WeatherForecast(
                 id = "wf-$waypointId-$index-$refreshIteration",
                 waypointId = waypointId,
                 forecastTime = forecastTime,
@@ -279,6 +281,7 @@ class RoomWeatherRepository(
                 sourceName = sourceName,
                 lastUpdated = now,
                 conditionStatus = status
+                )
             )
         }
 
@@ -328,7 +331,8 @@ class RoomWeatherRepository(
             .map { it.conditionStatus }
             .reduce { current, next -> WeatherConditionEvaluator.maxSeverity(current, next) }
 
-        return WeatherForecast(
+        return WeatherStatusExplainer.attach(
+            WeatherForecast(
             id = "wf-$waypointId-aggregated-$refreshIteration",
             waypointId = waypointId,
             forecastTime = forecastTime,
@@ -344,6 +348,7 @@ class RoomWeatherRepository(
             sourceName = "Mock Aggregator",
             lastUpdated = lastUpdated,
             conditionStatus = status
+            )
         )
     }
 
