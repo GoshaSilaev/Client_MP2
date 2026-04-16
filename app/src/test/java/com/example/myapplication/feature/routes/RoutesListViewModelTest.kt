@@ -33,7 +33,7 @@ class RoutesListViewModelTest {
             Result.success(currentUser.value!!)
 
         override suspend fun logout() = Unit
-        override suspend fun updateCurrentUserProfile(user: UserProfile) = Unit
+        override suspend fun updateCurrentUserProfile(profile: UserProfile) = Unit
         override suspend fun hasActiveSession(): Boolean = currentUser.value != null
     }
 
