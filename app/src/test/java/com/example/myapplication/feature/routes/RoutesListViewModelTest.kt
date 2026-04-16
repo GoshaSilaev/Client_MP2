@@ -8,6 +8,9 @@ import com.example.myapplication.domain.usecase.RouteWithWaypointCount
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.UserProfile
+import com.example.myapplication.model.WaypointForecastBundle
+import com.example.myapplication.model.WeatherConditionStatus
+import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,12 +53,14 @@ class RoutesListViewModelTest {
         override suspend fun deleteRoute(userId: String, routeId: String) {}
     }
 
-    class FakeWeatherRepository : WeatherRepository {
+    class FakeWeatherRepository(
+        private val bundlesByRouteId: Map<String, List<WaypointForecastBundle>> = emptyMap()
+    ) : WeatherRepository {
         override suspend fun getForecastBundlesByRouteId(routeId: String) =
-            emptyList<com.example.myapplication.model.WaypointForecastBundle>()
+            bundlesByRouteId[routeId].orEmpty()
 
         override suspend fun refreshForecastByRouteId(routeId: String) =
-            emptyList<com.example.myapplication.model.WaypointForecastBundle>()
+            bundlesByRouteId[routeId].orEmpty()
 
         override suspend fun getForecastBundleByWaypointId(waypointId: String) = null
         override suspend fun getForecastByWaypointId(waypointId: String) = null
@@ -124,6 +129,54 @@ class RoutesListViewModelTest {
         val contentState = state as RoutesUiState.Content
         assertEquals(1, contentState.routes.size)
         assertEquals("Test Route", contentState.routes[0].route.routeName)
+    }
+
+    @Test
+    fun `loadRoutes marks route pending when forecast newer than last sync`() = runTest {
+        val user = UserProfile("u1", "test@test.com", lastSyncTimestamp = 100L)
+        val authRepo = FakeAuthRepository(user)
+        val route = Route("r1", "u1", "Test Route", emptyList(), 0.0, RouteType.HIKING, 0L, 50L)
+        val routesRepo = FakeRoutesRepository(listOf(route))
+        val waypointsRepo = FakeWaypointsRepository()
+        val weatherRepo = FakeWeatherRepository(
+            bundlesByRouteId = mapOf(
+                route.id to listOf(
+                    WaypointForecastBundle(
+                        waypointId = "wp-1",
+                        sourceForecasts = emptyList(),
+                        aggregatedForecast = WeatherForecast(
+                            id = "wf-1",
+                            waypointId = "wp-1",
+                            forecastTime = 200L,
+                            temperatureC = 10.0,
+                            windSpeedMs = 5.0,
+                            windDirectionDeg = 90,
+                            precipitationProbabilityPct = 20,
+                            precipitationIntensityMmH = null,
+                            pressureHpa = 1012.0,
+                            sourceType = "AGGREGATED",
+                            sourceName = "Mock Aggregator",
+                            lastUpdated = 150L,
+                            conditionStatus = WeatherConditionStatus.FAVORABLE
+                        )
+                    )
+                )
+            )
+        )
+        val useCase = GetRoutesWithWaypointCountUseCase(routesRepo, waypointsRepo)
+
+        val viewModel = RoutesListViewModel(
+            authRepository = authRepo,
+            routesRepository = routesRepo,
+            getRoutesWithWaypointCount = useCase,
+            weatherRepository = weatherRepo
+        )
+
+        viewModel.loadRoutes()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RoutesUiState.Content
+        assertTrue(state.routes.first().isPendingSync)
     }
 
     companion object {

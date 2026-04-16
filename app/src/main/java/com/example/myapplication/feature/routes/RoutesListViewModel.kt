@@ -9,6 +9,7 @@ import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
+import com.example.myapplication.domain.sync.RouteSyncPendingResolver
 import com.example.myapplication.domain.weather.RouteWeatherSummary
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import kotlinx.coroutines.async
@@ -44,20 +45,22 @@ class RoutesListViewModel(
                     val routeItems = coroutineScope {
                         routesWithCounts.map { item ->
                             async {
-                                val weatherSummary = loadWeatherSummary(
+                                val weatherState = loadWeatherSummary(
                                     routeId = item.route.id,
                                     waypointCount = item.waypointCount
                                 )
                                 RouteListItem(
                                     route = item.route,
                                     waypointCount = item.waypointCount,
-                                    isPendingSync = !GuestSession.isGuest(currentUser) && (
-                                        lastSyncTimestamp == null ||
-                                            item.route.updatedAt > lastSyncTimestamp
+                                    isPendingSync = !GuestSession.isGuest(currentUser) &&
+                                        RouteSyncPendingResolver.isPendingSync(
+                                            lastSyncTimestamp = lastSyncTimestamp,
+                                            routeUpdatedAt = item.route.updatedAt,
+                                            bundles = weatherState.bundles
                                         ),
-                                    weatherStatus = weatherSummary.status,
-                                    weatherSummary = weatherSummary.summaryText,
-                                    isWeatherStale = weatherSummary.isStale
+                                    weatherStatus = weatherState.summary.status,
+                                    weatherSummary = weatherState.summary.summaryText,
+                                    isWeatherStale = weatherState.summary.isStale
                                 )
                             }
                         }.map { deferred -> deferred.await() }
@@ -130,25 +133,38 @@ class RoutesListViewModel(
     private suspend fun loadWeatherSummary(
         routeId: String,
         waypointCount: Int
-    ): RouteWeatherSummary {
+    ): LoadedRouteWeatherSummary {
         if (waypointCount == 0) {
-            return RouteWeatherSummary(
-                status = null,
-                isStale = false,
-                summaryText = "Нет ключевых точек"
+            return LoadedRouteWeatherSummary(
+                summary = RouteWeatherSummary(
+                    status = null,
+                    isStale = false,
+                    summaryText = "Нет ключевых точек"
+                ),
+                bundles = emptyList()
             )
         }
 
         return runCatching {
-            RouteWeatherSummaryBuilder.fromBundles(
-                weatherRepository.getForecastBundlesByRouteId(routeId)
+            val bundles = weatherRepository.getForecastBundlesByRouteId(routeId)
+            LoadedRouteWeatherSummary(
+                summary = RouteWeatherSummaryBuilder.fromBundles(bundles),
+                bundles = bundles
             )
         }.getOrElse { error ->
-            RouteWeatherSummary(
-                status = null,
-                isStale = true,
-                summaryText = error.message ?: "Не удалось загрузить сводку прогноза"
+            LoadedRouteWeatherSummary(
+                summary = RouteWeatherSummary(
+                    status = null,
+                    isStale = true,
+                    summaryText = error.message ?: "Не удалось загрузить сводку прогноза"
+                ),
+                bundles = emptyList()
             )
         }
     }
+
+    private data class LoadedRouteWeatherSummary(
+        val summary: RouteWeatherSummary,
+        val bundles: List<com.example.myapplication.model.WaypointForecastBundle>
+    )
 }
