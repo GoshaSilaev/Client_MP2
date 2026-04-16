@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
+import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.ui.components.AppEmptyState
@@ -117,6 +117,19 @@ fun WeatherDetailsScreen(
                             )
                         }
                     }
+                    if (uiState.routeType != null) {
+                        item {
+                            AppMessageCard(
+                                message = when (uiState.routeType) {
+                                    RouteType.WATER ->
+                                        "Тип маршрута: водный. Карточка показывает параметры волн даже если по части источников данных нет."
+                                    RouteType.HIKING ->
+                                        "Тип маршрута: пеший / автономный. Волновые параметры для такого маршрута не отображаются."
+                                },
+                                tone = MessageTone.Info
+                            )
+                        }
+                    }
                     if (uiState.hasPartialData) {
                         item {
                             AppMessageCard(
@@ -149,6 +162,7 @@ fun WeatherDetailsScreen(
                                 )
                                 ForecastDetailsCard(
                                     forecast = aggregated,
+                                    routeType = uiState.routeType,
                                     useImperialUnits = uiState.useImperialUnits
                                 )
                             }
@@ -185,6 +199,7 @@ fun WeatherDetailsScreen(
                         items(uiState.sourceForecasts.size) { index ->
                             SourceForecastCard(
                                 forecast = uiState.sourceForecasts[index],
+                                routeType = uiState.routeType,
                                 useImperialUnits = uiState.useImperialUnits
                             )
                         }
@@ -198,6 +213,7 @@ fun WeatherDetailsScreen(
 @Composable
 private fun ForecastDetailsCard(
     forecast: WeatherForecast,
+    routeType: RouteType?,
     useImperialUnits: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -214,7 +230,7 @@ private fun ForecastDetailsCard(
             formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)
         )
         WeatherField("Давление", formatPressure(forecast.pressureHpa))
-        if (forecast.waveHeightM != null || forecast.wavePeriodSeconds != null) {
+        if (routeType == RouteType.WATER) {
             WeatherField("Высота волн", formatWaveHeight(forecast.waveHeightM, useImperialUnits))
             WeatherField("Период волнения", formatWavePeriod(forecast.wavePeriodSeconds))
         }
@@ -226,6 +242,7 @@ private fun ForecastDetailsCard(
 @Composable
 private fun SourceForecastCard(
     forecast: WeatherForecast,
+    routeType: RouteType?,
     useImperialUnits: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -251,7 +268,7 @@ private fun SourceForecastCard(
                 text = "Осадки: ${forecast.precipitationProbabilityPct}% · ${formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)}",
                 style = MaterialTheme.typography.bodySmall
             )
-            if (forecast.waveHeightM != null || forecast.wavePeriodSeconds != null) {
+            if (routeType == RouteType.WATER) {
                 Text(
                     text = "Волны: ${formatWaveHeight(forecast.waveHeightM, useImperialUnits)} · период ${formatWavePeriod(forecast.wavePeriodSeconds)}",
                     style = MaterialTheme.typography.bodySmall
@@ -316,6 +333,7 @@ private fun WeatherDetailsPreview() {
         WeatherDetailsScreen(
             uiState = WeatherDetailsUiState.Content(
                 waypointName = "Смотровая точка",
+                routeType = RouteType.WATER,
                 aggregatedForecast = WeatherForecast(
                     id = "wf-1",
                     waypointId = "wp-1",

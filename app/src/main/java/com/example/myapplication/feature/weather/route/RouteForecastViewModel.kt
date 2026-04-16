@@ -12,6 +12,7 @@ import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.weather.hasPartialData
 import com.example.myapplication.domain.weather.partialDataExplanation
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
+import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WaypointForecastBundle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,21 +49,23 @@ class RouteForecastViewModel(
                     ?: throw IllegalStateException("Маршрут не найден")
                 val waypoints = waypointsRepository.getWaypoints(routeId)
                 val bundles = weatherRepository.getForecastBundlesByRouteId(routeId)
-                Triple(
-                    route.routeName,
-                    buildItems(waypoints, bundles),
-                    settingsRepository.getSettings().useImperialUnits
+                ForecastScreenData(
+                    routeName = route.routeName,
+                    routeType = route.routeType,
+                    items = buildItems(waypoints, bundles),
+                    useImperialUnits = settingsRepository.getSettings().useImperialUnits
                 )
-            }.onSuccess { (routeName, items, useImperialUnits) ->
-                _uiState.value = if (items.isEmpty()) {
-                    RouteForecastUiState.Empty(routeId = routeId, routeName = routeName)
+            }.onSuccess { data ->
+                _uiState.value = if (data.items.isEmpty()) {
+                    RouteForecastUiState.Empty(routeId = routeId, routeName = data.routeName)
                 } else {
                     RouteForecastUiState.Content(
                         routeId = routeId,
-                        routeName = routeName,
-                        items = items,
-                        useImperialUnits = useImperialUnits,
-                        infoMessage = buildInfoMessage(items)
+                        routeName = data.routeName,
+                        routeType = data.routeType,
+                        items = data.items,
+                        useImperialUnits = data.useImperialUnits,
+                        infoMessage = buildInfoMessage(data.items)
                     )
                 }
             }.onFailure { error ->
@@ -151,6 +154,13 @@ class RouteForecastViewModel(
             else -> "Прогноз обновлен"
         }
     }
+
+    private data class ForecastScreenData(
+        val routeName: String,
+        val routeType: RouteType,
+        val items: List<RouteForecastItem>,
+        val useImperialUnits: Boolean
+    )
 
     companion object {
         fun factory(routeId: String): ViewModelProvider.Factory {

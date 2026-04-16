@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.ui.components.AppEmptyState
@@ -129,6 +130,16 @@ fun RouteForecastScreen(
                         tone = MessageTone.Neutral,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
+                    AppMessageCard(
+                        message = when (uiState.routeType) {
+                            RouteType.WATER ->
+                                "Тип маршрута: водный. Карточки показывают и параметры волн. Если mock API не вернул их, увидишь 'Нет данных'."
+                            RouteType.HIKING ->
+                                "Тип маршрута: пеший / автономный. Волновые параметры для такого маршрута не показываются."
+                        },
+                        tone = MessageTone.Info,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
 
                     if (!uiState.infoMessage.isNullOrBlank()) {
                         AppMessageCard(
@@ -156,6 +167,7 @@ fun RouteForecastScreen(
                         ) { item ->
                             RouteForecastCard(
                                 item = item,
+                                routeType = uiState.routeType,
                                 useImperialUnits = uiState.useImperialUnits,
                                 onOpenDetails = { onOpenWaypointForecastDetails(item.waypointId) }
                             )
@@ -170,6 +182,7 @@ fun RouteForecastScreen(
 @Composable
 private fun RouteForecastCard(
     item: RouteForecastItem,
+    routeType: RouteType,
     useImperialUnits: Boolean,
     onOpenDetails: () -> Unit
 ) {
@@ -212,7 +225,7 @@ private fun RouteForecastCard(
             ForecastRow("Вероятность осадков", "${aggregated.precipitationProbabilityPct}%")
             ForecastRow("Интенсивность", formatPrecipitationIntensity(aggregated.precipitationIntensityMmH, useImperialUnits))
             ForecastRow("Давление", formatPressure(aggregated.pressureHpa))
-            if (aggregated.waveHeightM != null || aggregated.wavePeriodSeconds != null) {
+            if (routeType == RouteType.WATER) {
                 ForecastRow("Высота волн", formatWaveHeight(aggregated.waveHeightM, useImperialUnits))
                 ForecastRow("Период волнения", formatWavePeriod(aggregated.wavePeriodSeconds))
             }
@@ -265,6 +278,7 @@ private fun RouteForecastPreview() {
             uiState = RouteForecastUiState.Content(
                 routeId = "route-1",
                 routeName = "Карельский трек",
+                routeType = RouteType.WATER,
                 items = listOf(
                     RouteForecastItem(
                         waypointId = "wp-1",

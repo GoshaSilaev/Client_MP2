@@ -1,11 +1,16 @@
 package com.example.myapplication.feature.weather.details
 
+import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.mock.MockForecastMode
+import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.AppSettings
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
+import com.example.myapplication.model.Route
+import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.UserProfile
 import com.example.myapplication.model.Waypoint
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherConditionStatus
@@ -13,6 +18,7 @@ import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -61,6 +67,19 @@ class WeatherDetailsViewModelTest {
         val viewModel = WeatherDetailsViewModel(
             routeId = waypoint.routeId,
             waypointId = waypoint.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = waypoint.routeId,
+                    userId = "user-1",
+                    routeName = "Ладога",
+                    geometry = emptyList(),
+                    totalDistance = 1.0,
+                    routeType = RouteType.WATER,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
+            ),
             waypointsRepository = FakeWaypointsRepository(waypoint),
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
                 weatherRepository = FakeWeatherRepository(
@@ -80,6 +99,7 @@ class WeatherDetailsViewModelTest {
 
         val state = viewModel.uiState.value as WeatherDetailsUiState.Content
         assertEquals("Пирс", state.waypointName)
+        assertEquals(RouteType.WATER, state.routeType)
         assertTrue(state.isStale)
         assertTrue(state.message!!.contains("последний сохраненный прогноз"))
         assertEquals("Mock API: Опасно из-за волн и периода.", state.statusExplanation)
@@ -102,6 +122,19 @@ class WeatherDetailsViewModelTest {
         val viewModel = WeatherDetailsViewModel(
             routeId = waypoint.routeId,
             waypointId = waypoint.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = waypoint.routeId,
+                    userId = "user-1",
+                    routeName = "Лес",
+                    geometry = emptyList(),
+                    totalDistance = 1.0,
+                    routeType = RouteType.HIKING,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
+            ),
             waypointsRepository = FakeWaypointsRepository(waypoint),
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
                 weatherRepository = FakeWeatherRepository(
@@ -153,6 +186,19 @@ class WeatherDetailsViewModelTest {
         val viewModel = WeatherDetailsViewModel(
             routeId = waypoint.routeId,
             waypointId = waypoint.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = waypoint.routeId,
+                    userId = "user-1",
+                    routeName = "Лес",
+                    geometry = emptyList(),
+                    totalDistance = 1.0,
+                    routeType = RouteType.HIKING,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
+            ),
             waypointsRepository = FakeWaypointsRepository(waypoint),
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
                 weatherRepository = FakeWeatherRepository(
@@ -169,8 +215,39 @@ class WeatherDetailsViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value as WeatherDetailsUiState.Content
+        assertEquals(RouteType.HIKING, state.routeType)
         assertTrue(!state.hasPartialData)
         assertEquals(null, state.partialDataMessage)
+    }
+
+    private class FakeAuthRepository(
+        currentUser: UserProfile?
+    ) : AuthRepository {
+        private val current = MutableStateFlow(currentUser)
+        override val currentUser: StateFlow<UserProfile?> = current
+
+        override suspend fun hasActiveSession(): Boolean = current.value != null
+        override suspend fun continueAsGuest(): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun login(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun register(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun updateCurrentUserProfile(user: UserProfile) {
+            current.value = user
+        }
+        override suspend fun logout() {
+            current.value = null
+        }
+    }
+
+    private class FakeRoutesRepository(
+        private val route: Route?
+    ) : RoutesRepository {
+        override suspend fun getRoutes(userId: String): List<Route> = listOfNotNull(route)
+        override suspend fun getRouteById(userId: String, routeId: String): Route? = route
+        override suspend fun createRoute(userId: String, routeName: String, routeType: RouteType): Route {
+            throw UnsupportedOperationException()
+        }
+        override suspend fun updateRoute(route: Route): Route = throw UnsupportedOperationException()
+        override suspend fun deleteRoute(userId: String, routeId: String) = Unit
     }
 
     private class FakeWaypointsRepository(

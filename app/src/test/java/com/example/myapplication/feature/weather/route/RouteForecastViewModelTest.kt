@@ -102,6 +102,7 @@ class RouteForecastViewModelTest {
 
         val state = viewModel.uiState.value as RouteForecastUiState.Content
         assertEquals("Ладожский берег", state.routeName)
+        assertEquals(RouteType.WATER, state.routeType)
         assertEquals(1, state.items.size)
         assertTrue(state.infoMessage!!.contains("последнего сохраненного прогноза"))
         assertEquals(1.7, state.items.first().aggregatedForecast!!.waveHeightM!!, 0.0)
@@ -172,6 +173,7 @@ class RouteForecastViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value as RouteForecastUiState.Content
+        assertEquals(RouteType.HIKING, state.routeType)
         assertTrue(state.items.first().hasPartialData)
         assertTrue(state.items.first().partialDataMessage!!.contains("интенсивность осадков"))
         assertTrue(state.infoMessage!!.contains("неполный набор"))

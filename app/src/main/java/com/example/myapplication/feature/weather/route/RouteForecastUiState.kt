@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.weather.route
 
+import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherForecast
 
 data class RouteForecastItem(
@@ -26,6 +27,7 @@ sealed interface RouteForecastUiState {
     data class Content(
         val routeId: String,
         val routeName: String,
+        val routeType: RouteType,
         val items: List<RouteForecastItem>,
         val useImperialUnits: Boolean = false,
         val isRefreshing: Boolean = false,

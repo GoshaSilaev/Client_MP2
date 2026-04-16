@@ -1,11 +1,13 @@
 package com.example.myapplication.feature.weather.details
 
+import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherForecast
 
 sealed interface WeatherDetailsUiState {
     data object Loading : WeatherDetailsUiState
     data class Content(
         val waypointName: String,
+        val routeType: RouteType? = null,
         val aggregatedForecast: WeatherForecast?,
         val sourceForecasts: List<WeatherForecast>,
         val statusExplanation: String,
