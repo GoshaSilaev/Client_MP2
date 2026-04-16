@@ -47,7 +47,7 @@ fun SplashScreen(
         if (uiState.isLoading) {
             CircularProgressIndicator(modifier = Modifier.padding(top = 18.dp))
             Text(
-                text = "Инициализация локальной сессии и восстановление сохраненных данных...",
+                text = uiState.statusMessage,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 16.dp)
             )

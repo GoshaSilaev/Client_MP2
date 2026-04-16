@@ -9,11 +9,9 @@ import kotlinx.coroutines.runBlocking
 
 class FakeAuthRepository(
     private val sessionStore: AuthSessionStore,
+    private val mockAccountStore: MockAccountStore,
     private val userProfilesRepository: UserProfilesRepository
 ) : AuthRepository {
-
-    private val userPasswords = mutableMapOf<String, String>()
-    private val userProfiles = mutableMapOf<String, UserProfile>()
 
     private val _currentUser = MutableStateFlow<UserProfile?>(null)
     override val currentUser: StateFlow<UserProfile?> = _currentUser
@@ -24,9 +22,16 @@ class FakeAuthRepository(
             email = "demo@route.app",
             lastSyncTimestamp = null
         )
-        userPasswords[demoUser.email] = "123456"
-        userProfiles[demoUser.email] = demoUser
         runBlocking {
+            runCatching {
+                mockAccountStore.saveAccount(
+                    MockAuthAccount(
+                        userId = demoUser.id,
+                        email = demoUser.email,
+                        password = "123456"
+                    )
+                )
+            }
             runCatching { userProfilesRepository.upsertProfile(demoUser) }
         }
 
@@ -34,10 +39,6 @@ class FakeAuthRepository(
             runCatching { sessionStore.loadActiveSession() }.getOrNull()
         }
         if (restoredUser != null) {
-            userProfiles[restoredUser.email] = restoredUser
-            if (!userPasswords.containsKey(restoredUser.email)) {
-                userPasswords[restoredUser.email] = "123456"
-            }
             runBlocking {
                 runCatching { userProfilesRepository.upsertProfile(restoredUser) }
             }
@@ -52,7 +53,6 @@ class FakeAuthRepository(
 
         val restoredUser = sessionStore.loadActiveSession()
         if (restoredUser != null) {
-            userProfiles[restoredUser.email] = restoredUser
             userProfilesRepository.upsertProfile(restoredUser)
             _currentUser.value = restoredUser
             return true
@@ -73,22 +73,23 @@ class FakeAuthRepository(
         delay(800)
 
         val normalizedEmail = email.trim().lowercase()
-        val storedPassword = userPasswords[normalizedEmail]
+        val storedAccount = mockAccountStore.getAccount(normalizedEmail)
 
         return when {
             normalizedEmail.isBlank() || password.isBlank() ->
                 Result.failure(IllegalArgumentException("Email и пароль обязательны"))
 
-            storedPassword == null ->
+            storedAccount == null ->
                 Result.failure(IllegalStateException("Пользователь не найден"))
 
-            storedPassword != password ->
+            storedAccount.password != password ->
                 Result.failure(IllegalArgumentException("Неверный пароль"))
 
             else -> {
-                val user = userProfiles[normalizedEmail]
+                val user = userProfilesRepository.getById(storedAccount.userId)
+                    ?: userProfilesRepository.getByEmail(normalizedEmail)
                     ?: UserProfile(
-                        id = "user-${System.currentTimeMillis()}",
+                        id = storedAccount.userId,
                         email = normalizedEmail
                     )
                 _currentUser.value = user
@@ -108,7 +109,7 @@ class FakeAuthRepository(
             normalizedEmail.isBlank() || password.isBlank() ->
                 Result.failure(IllegalArgumentException("Email и пароль обязательны"))
 
-            userPasswords.containsKey(normalizedEmail) ->
+            mockAccountStore.getAccount(normalizedEmail) != null ->
                 Result.failure(IllegalStateException("Пользователь уже существует"))
 
             else -> {
@@ -116,8 +117,13 @@ class FakeAuthRepository(
                     id = "user-${System.currentTimeMillis()}",
                     email = normalizedEmail
                 )
-                userPasswords[normalizedEmail] = password
-                userProfiles[normalizedEmail] = user
+                mockAccountStore.saveAccount(
+                    MockAuthAccount(
+                        userId = user.id,
+                        email = user.email,
+                        password = password
+                    )
+                )
                 _currentUser.value = user
                 sessionStore.saveActiveSession(user, "fake_jwt_token_123")
                 userProfilesRepository.upsertProfile(user)
@@ -132,15 +138,20 @@ class FakeAuthRepository(
         val previousEmail = current.email.trim().lowercase()
 
         val updatedUser = user.copy(email = normalizedEmail)
-        if (previousEmail != normalizedEmail) {
-            val password = userPasswords.remove(previousEmail)
-            if (password != null) {
-                userPasswords[normalizedEmail] = password
+        val account = mockAccountStore.getAccount(previousEmail)
+        if (previousEmail != normalizedEmail && account != null) {
+            check(mockAccountStore.getAccount(normalizedEmail) == null) {
+                "Пользователь с таким email уже существует"
             }
-            userProfiles.remove(previousEmail)
+            mockAccountStore.deleteAccount(previousEmail)
+            mockAccountStore.saveAccount(
+                account.copy(
+                    userId = updatedUser.id,
+                    email = normalizedEmail
+                )
+            )
         }
 
-        userProfiles[normalizedEmail] = updatedUser
         _currentUser.value = updatedUser
         val currentToken = sessionStore.getToken()
             ?.takeUnless { token -> token == GuestSession.TOKEN }

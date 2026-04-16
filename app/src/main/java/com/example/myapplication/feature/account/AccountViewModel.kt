@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.data.auth.GuestSession
+import com.example.myapplication.data.sync.SyncAction
+import com.example.myapplication.data.sync.SyncResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,25 +59,17 @@ class AccountViewModel : ViewModel() {
                 )
             }
 
-            val routes = getRoutesWithWaypointCountUseCase(currentUser.id)
-            val pendingSyncCount = calculatePendingSyncCount(
-                lastSyncTimestamp = currentUser.lastSyncTimestamp,
-                routes = routes
-            )
-            val routeCount = routes.size
-            val waypointCount = routes.sumOf { item -> item.waypointCount }
-
             syncRepository.syncAll().onSuccess {
                 _uiState.update { state ->
                     state.copy(
                         isSyncing = false,
-                        lastSyncTimestamp = authRepository.currentUser.value?.lastSyncTimestamp
-                            ?: state.lastSyncTimestamp,
+                        lastSyncTimestamp = it.completedAt,
                         pendingSyncCount = 0,
-                        infoMessage = "Mock API sync завершена. Обновлено маршрутов: $pendingSyncCount, всего маршрутов: $routeCount, точек: $waypointCount",
+                        infoMessage = buildSyncMessage(it),
                         errorMessage = null
                     )
                 }
+                reload()
             }.onFailure { error ->
                 _uiState.update { state ->
                     state.copy(
@@ -406,6 +400,15 @@ class AccountViewModel : ViewModel() {
             routes.size
         } else {
             routes.count { item -> item.route.updatedAt > lastSyncTimestamp }
+        }
+    }
+
+    private fun buildSyncMessage(result: SyncResult): String {
+        val summary = "маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}"
+        return when (result.action) {
+            SyncAction.UPLOAD -> "Mock cloud sync: локальные данные выгружены, $summary"
+            SyncAction.DOWNLOAD -> "Mock cloud sync: данные восстановлены из mock cloud, $summary"
+            SyncAction.NO_CHANGES -> "Mock cloud sync: изменений нет, $summary"
         }
     }
 }

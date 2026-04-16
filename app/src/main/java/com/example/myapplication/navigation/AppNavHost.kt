@@ -83,7 +83,7 @@ fun RoutePlannerApp() {
                 },
                 onLoginSuccess = {
                     viewModel.onNavigationHandled()
-                    navController.navigate(AppDestinations.MAP_HOME) {
+                    navController.navigate(AppDestinations.SPLASH) {
                         popUpTo(AppDestinations.LOGIN) { inclusive = true }
                     }
                 }
@@ -102,7 +102,7 @@ fun RoutePlannerApp() {
                 onBackToLogin = { navController.popBackStack() },
                 onRegistrationSuccess = {
                     viewModel.onNavigationHandled()
-                    navController.navigate(AppDestinations.MAP_HOME) {
+                    navController.navigate(AppDestinations.SPLASH) {
                         popUpTo(AppDestinations.LOGIN) { inclusive = true }
                     }
                 }

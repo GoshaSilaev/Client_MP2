@@ -25,7 +25,7 @@ class NetworkSyncRepository(
     private val waypointDao: WaypointDao
 ) : SyncRepository {
 
-    override suspend fun syncAll(): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun syncAll(): Result<SyncResult> = withContext(Dispatchers.IO) {
         runCatching {
             val currentUser = authRepository.currentUser.value
                 ?: throw IllegalStateException("Активная сессия не найдена")
@@ -76,8 +76,15 @@ class NetworkSyncRepository(
                     "Sync failed, maybe no backend? Proceeding with local update only.",
                     e
                 )
-                updateLocalSyncTime(currentUser)
-                return@runCatching
+                val completedAt = updateLocalSyncTime(currentUser)
+                return@runCatching SyncResult(
+                    action = SyncAction.UPLOAD,
+                    routeCount = localRoutes.size,
+                    waypointCount = syncRequestRoutes.sumOf { route -> route.waypoints.size },
+                    forecastCount = 0,
+                    completedAt = completedAt,
+                    remoteFilePath = "network://sync"
+                )
             }
 
             if (!response.isSuccessful) {
@@ -118,14 +125,23 @@ class NetworkSyncRepository(
             }
 
             // 4. Update sync timestamp
-            updateLocalSyncTime(currentUser)
+            val completedAt = updateLocalSyncTime(currentUser)
+            SyncResult(
+                action = SyncAction.DOWNLOAD,
+                routeCount = responseBody.routes.size,
+                waypointCount = responseBody.routes.sumOf { route -> route.waypoints.size },
+                forecastCount = 0,
+                completedAt = completedAt,
+                remoteFilePath = "network://sync"
+            )
         }
     }
 
-    private suspend fun updateLocalSyncTime(currentUser: com.example.myapplication.model.UserProfile) {
+    private suspend fun updateLocalSyncTime(currentUser: com.example.myapplication.model.UserProfile): Long {
         val now = System.currentTimeMillis()
         val updatedUser = currentUser.copy(lastSyncTimestamp = now)
         userProfilesRepository.upsertProfile(updatedUser)
         authRepository.updateCurrentUserProfile(updatedUser)
+        return now
     }
 }

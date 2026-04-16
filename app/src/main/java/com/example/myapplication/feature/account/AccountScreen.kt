@@ -102,7 +102,7 @@ fun AccountScreen(
                             subtitle = if (uiState.isGuestMode) {
                                 "Сейчас открыт гостевой режим. Локальные данные сохраняются на устройстве, sync отключен."
                             } else {
-                                "Сейчас работает локальный mock API контур. Сессия хранится в защищенном локальном контуре."
+                                "Сейчас работает локальный mock API контур. Sync использует local mock cloud storage внутри приложения."
                             }
                         ) {
                             ProfileField("Email", uiState.email)
@@ -259,7 +259,7 @@ fun AccountScreen(
                             message = if (uiState.isGuestMode) {
                                 "Гость может работать с локальными маршрутами, прогнозами и backup. Для sync нужен вход в учетную запись."
                             } else {
-                                "Текущий экран уже покрывает локальный профиль, backup и mock API sync. Позже сюда можно добавить реальный серверный профиль без смены навигации."
+                                "Текущий экран уже покрывает локальный профиль, backup и mock cloud sync. Позже сюда можно добавить реальный серверный профиль без смены навигации."
                             },
                             tone = MessageTone.Neutral
                         )
@@ -299,7 +299,7 @@ fun AccountScreen(
                                     } else if (uiState.isSyncing) {
                                         "Синхронизация..."
                                     } else {
-                                        "Mock API sync"
+                                        "Mock cloud sync"
                                     }
                                 )
                             }

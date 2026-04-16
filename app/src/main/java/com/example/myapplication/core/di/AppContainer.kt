@@ -4,8 +4,11 @@ import android.content.Context
 import com.example.myapplication.data.auth.AuthSessionStore
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.FakeAuthRepository
+import com.example.myapplication.data.auth.MockAccountStore
+import com.example.myapplication.data.auth.SecureMockAccountStore
 import com.example.myapplication.data.backup.LocalRouteBackupRepository
 import com.example.myapplication.data.backup.RouteBackupRepository
+import com.example.myapplication.data.backup.RouteSnapshotStore
 import com.example.myapplication.data.local.db.AppDatabase
 import com.example.myapplication.data.local.seed.DemoSeedInitializer
 import com.example.myapplication.data.routes.RoomRoutesRepository
@@ -53,6 +56,10 @@ object AppContainer {
         com.example.myapplication.data.auth.SecureSessionStore(requireContext())
     }
 
+    private val mockAccountStore: MockAccountStore by lazy {
+        SecureMockAccountStore(requireContext())
+    }
+
     private val demoSeedInitializer: DemoSeedInitializer by lazy {
         DemoSeedInitializer(
             routeDao = database.routeDao(),
@@ -68,6 +75,7 @@ object AppContainer {
     val authRepository: AuthRepository by lazy {
         FakeAuthRepository(
             sessionStore = authSessionStore,
+            mockAccountStore = mockAccountStore,
             userProfilesRepository = userProfilesRepository
         )
     }
@@ -96,6 +104,12 @@ object AppContainer {
     val routeBackupRepository: RouteBackupRepository by lazy {
         LocalRouteBackupRepository(
             context = requireContext(),
+            snapshotStore = routeSnapshotStore
+        )
+    }
+
+    private val routeSnapshotStore: RouteSnapshotStore by lazy {
+        RouteSnapshotStore(
             routeDao = database.routeDao(),
             waypointDao = database.waypointDao(),
             weatherForecastDao = database.weatherForecastDao()
@@ -111,8 +125,10 @@ object AppContainer {
 
     val syncRepository: SyncRepository by lazy {
         FakeSyncRepository(
+            context = requireContext(),
             authRepository = authRepository,
-            userProfilesRepository = userProfilesRepository
+            userProfilesRepository = userProfilesRepository,
+            routeSnapshotStore = routeSnapshotStore
         )
     }
 

@@ -3,15 +3,22 @@ package com.example.myapplication.feature.splash
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.auth.GuestSession
+import com.example.myapplication.data.settings.SettingsRepository
+import com.example.myapplication.data.sync.SyncRepository
+import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class SplashViewModel : ViewModel() {
-
-    private val authRepository = AppContainer.authRepository
-    private val settingsRepository = AppContainer.settingsRepository
+class SplashViewModel(
+    private val authRepository: AuthRepository = AppContainer.authRepository,
+    private val settingsRepository: SettingsRepository = AppContainer.settingsRepository,
+    private val syncRepository: SyncRepository = AppContainer.syncRepository,
+    private val getRoutesWithWaypointCountUseCase: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SplashUiState())
     val uiState: StateFlow<SplashUiState> = _uiState.asStateFlow()
@@ -22,15 +29,37 @@ class SplashViewModel : ViewModel() {
 
     fun checkSession() {
         viewModelScope.launch {
-            _uiState.value = SplashUiState(isLoading = true)
+            _uiState.value = SplashUiState(
+                isLoading = true,
+                statusMessage = "Проверяем локальную сессию..."
+            )
             runCatching { settingsRepository.markAppLaunched() }
-            runCatching { authRepository.hasActiveSession() }
-                .onSuccess { hasSession ->
-                    _uiState.value = SplashUiState(
+            runCatching {
+                val hasSession = authRepository.hasActiveSession()
+                if (!hasSession) {
+                    return@runCatching SplashUiState(
                         isLoading = false,
-                        destination = if (hasSession) SplashDestination.ROUTES else SplashDestination.LOGIN
+                        destination = SplashDestination.LOGIN
                     )
                 }
+
+                val currentUser = authRepository.currentUser.value
+                    ?: throw IllegalStateException("Активная сессия не восстановлена")
+                if (!GuestSession.isGuest(currentUser) && shouldBootstrapSync(currentUser.id, currentUser.lastSyncTimestamp)) {
+                    _uiState.value = SplashUiState(
+                        isLoading = true,
+                        statusMessage = "Восстанавливаем маршруты и точки из mock cloud..."
+                    )
+                    syncRepository.syncAll().getOrThrow()
+                }
+
+                SplashUiState(
+                    isLoading = false,
+                    destination = SplashDestination.ROUTES
+                )
+            }.onSuccess { state ->
+                _uiState.value = state
+            }
                 .onFailure { error ->
                     _uiState.value = SplashUiState(
                         isLoading = false,
@@ -38,5 +67,13 @@ class SplashViewModel : ViewModel() {
                     )
                 }
         }
+    }
+
+    private suspend fun shouldBootstrapSync(
+        userId: String,
+        lastSyncTimestamp: Long?
+    ): Boolean {
+        if (lastSyncTimestamp == null) return true
+        return getRoutesWithWaypointCountUseCase(userId).isEmpty()
     }
 }
