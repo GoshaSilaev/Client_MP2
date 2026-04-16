@@ -11,6 +11,8 @@ object AppDestinations {
     const val ROUTE_ID_ARG = "routeId"
     const val WAYPOINT_ID_ARG = "waypointId"
     const val NEW_WAYPOINT_ID = "new"
+    const val MAP_HOME_SELECTED_ROUTE_RESULT = "mapHomeSelectedRoute"
+    const val MAP_HOME_FOCUSED_WAYPOINT_RESULT = "mapHomeFocusedWaypoint"
 
     const val ROUTE_DETAILS = "route_details"
     const val ROUTE_DETAILS_PATTERN = "$ROUTE_DETAILS/{$ROUTE_ID_ARG}"

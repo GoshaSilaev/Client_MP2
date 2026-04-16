@@ -48,6 +48,7 @@ fun WaypointsListScreen(
     onSelectWaypoint: (String) -> Unit,
     onFocusSelectedWaypoint: () -> Unit,
     onShowRouteOverview: () -> Unit,
+    onOpenSelectedWaypointOnMap: () -> Unit,
     onMoveWaypointUp: (String) -> Unit,
     onMoveWaypointDown: (String) -> Unit,
     onEditWaypoint: (String) -> Unit,
@@ -171,6 +172,12 @@ fun WaypointsListScreen(
                                 ) {
                                     Text("К точке")
                                 }
+                            }
+                            TextButton(
+                                onClick = onOpenSelectedWaypointOnMap,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Открыть точку на большой карте")
                             }
                         }
                         OsmRoutePreviewMap(
@@ -344,6 +351,7 @@ private fun WaypointsListPreview() {
             onSelectWaypoint = {},
             onFocusSelectedWaypoint = {},
             onShowRouteOverview = {},
+            onOpenSelectedWaypointOnMap = {},
             onMoveWaypointUp = {},
             onMoveWaypointDown = {},
             onEditWaypoint = {},

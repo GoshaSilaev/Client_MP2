@@ -73,6 +73,7 @@ fun MapHomeScreen(
     onOpenSettings: () -> Unit,
     onOpenAccountStub: () -> Unit,
     onSelectRoute: (String) -> Unit,
+    onClearWaypointFocus: () -> Unit,
     onOpenRouteDetails: (String) -> Unit,
     onOpenRouteEdit: (String) -> Unit,
     onOpenWaypoints: (String) -> Unit,
@@ -163,6 +164,9 @@ fun MapHomeScreen(
             is MapHomeUiState.Content -> {
                 val selected = uiState.routes.firstOrNull { it.route.id == uiState.selectedRouteId }
                     ?: uiState.routes.first()
+                val focusedWaypoint = selected.waypoints.firstOrNull { waypoint ->
+                    waypoint.id == uiState.focusedWaypointId
+                }
 
                 Column(
                     modifier = Modifier
@@ -172,11 +176,29 @@ fun MapHomeScreen(
                     OsmMapView(
                         route = selected.route,
                         waypoints = selected.waypoints,
+                        focusedWaypointId = uiState.focusedWaypointId,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     )
 
+                    if (focusedWaypoint != null) {
+                        AppMessageCard(
+                            message = "Фокус на точке: ${focusedWaypoint.title}. Можно вернуться к обзору всего маршрута.",
+                            tone = MessageTone.Info,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 8.dp)
+                        )
+                        SecondaryActionButton(
+                            text = "Показать весь маршрут",
+                            onClick = onClearWaypointFocus,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 8.dp)
+                        )
+                    }
                     AppMessageCard(
                         message = "Пользователь: ${uiState.userEmail}. Экран уже разделяет выбор маршрута, детали и прогноз, так что backend можно подключить без редизайна.",
                         tone = MessageTone.Neutral,
@@ -349,6 +371,7 @@ private fun RouteCompactCard(
 fun OsmMapView(
     route: Route?,
     waypoints: List<WaypointMapMarker>,
+    focusedWaypointId: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -464,7 +487,17 @@ fun OsmMapView(
                 hasPoints = true
             }
 
-            if (hasPoints) {
+            val focusedWaypoint = waypoints.firstOrNull { waypoint -> waypoint.id == focusedWaypointId }
+
+            if (focusedWaypoint != null) {
+                view.controller.setZoom(15.5)
+                view.controller.animateTo(
+                    org.osmdroid.util.GeoPoint(
+                        focusedWaypoint.latitude,
+                        focusedWaypoint.longitude
+                    )
+                )
+            } else if (hasPoints) {
                 val boundingBox = BoundingBox(maxLat, maxLon, minLat, minLon)
                 // Add some padding to the bounding box
                 view.post {
@@ -511,6 +544,7 @@ private fun MapHomePreview() {
             onOpenSettings = {},
             onOpenAccountStub = {},
             onSelectRoute = {},
+            onClearWaypointFocus = {},
             onOpenRouteDetails = {},
             onOpenRouteEdit = {},
             onOpenWaypoints = {},

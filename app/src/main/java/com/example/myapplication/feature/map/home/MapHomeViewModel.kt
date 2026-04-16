@@ -4,6 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.data.auth.GuestSession
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.sync.RouteSyncPendingResolver
 import com.example.myapplication.domain.weather.RouteWeatherSummary
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
@@ -16,13 +21,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class MapHomeViewModel : ViewModel() {
-
-    private val authRepository = AppContainer.authRepository
-    private val routesRepository = AppContainer.routesRepository
-    private val getRoutesWithWaypointCount = AppContainer.getRoutesWithWaypointCountUseCase
-    private val weatherRepository = AppContainer.weatherRepository
-    private val waypointsRepository = AppContainer.waypointsRepository
+class MapHomeViewModel(
+    private val authRepository: AuthRepository = AppContainer.authRepository,
+    private val routesRepository: RoutesRepository = AppContainer.routesRepository,
+    private val getRoutesWithWaypointCount: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
+    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository,
+    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow<MapHomeUiState>(MapHomeUiState.Loading)
     val uiState: StateFlow<MapHomeUiState> = _uiState.asStateFlow()
@@ -33,6 +38,7 @@ class MapHomeViewModel : ViewModel() {
 
     fun loadHome(
         selectedRouteId: String? = null,
+        focusedWaypointId: String? = null,
         createdRouteId: String? = null,
         infoMessage: String? = null
     ) {
@@ -87,12 +93,26 @@ class MapHomeViewModel : ViewModel() {
                         ?: routeItems.first().route.id
 
                     val exists = routeItems.any { item -> item.route.id == targetRouteId }
+                    val resolvedRouteId = if (exists) targetRouteId else routeItems.first().route.id
+                    val selectedRoute = routeItems.firstOrNull { item ->
+                        item.route.id == resolvedRouteId
+                    } ?: routeItems.first()
+                    val hasFocusedWaypoint = selectedRoute.waypoints.any { waypoint ->
+                        waypoint.id == focusedWaypointId
+                    }
+                    val resolvedInfoMessage = when {
+                        focusedWaypointId != null && hasFocusedWaypoint -> infoMessage
+                        focusedWaypointId != null -> "Выбранная точка не найдена на маршруте."
+                        else -> infoMessage
+                    }
+
                     _uiState.value = MapHomeUiState.Content(
                         userEmail = GuestSession.displayEmail(currentUser),
                         routes = routeItems,
-                        selectedRouteId = if (exists) targetRouteId else routeItems.first().route.id,
+                        selectedRouteId = selectedRoute.route.id,
+                        focusedWaypointId = focusedWaypointId?.takeIf { hasFocusedWaypoint },
                         createdRouteId = createdRouteId,
-                        infoMessage = infoMessage
+                        infoMessage = resolvedInfoMessage
                     )
                 }
                 .onFailure { error ->
@@ -108,6 +128,16 @@ class MapHomeViewModel : ViewModel() {
         if (state.selectedRouteId == routeId) return
         _uiState.value = state.copy(
             selectedRouteId = routeId,
+            focusedWaypointId = null,
+            infoMessage = null
+        )
+    }
+
+    fun clearWaypointFocus() {
+        val state = _uiState.value as? MapHomeUiState.Content ?: return
+        if (state.focusedWaypointId == null) return
+        _uiState.value = state.copy(
+            focusedWaypointId = null,
             infoMessage = null
         )
     }
@@ -138,6 +168,7 @@ class MapHomeViewModel : ViewModel() {
             }.onSuccess { route ->
                 loadHome(
                     selectedRouteId = route.id,
+                    focusedWaypointId = null,
                     createdRouteId = route.id,
                     infoMessage = "Маршрут создан: ${route.routeName}"
                 )
@@ -191,6 +222,7 @@ class MapHomeViewModel : ViewModel() {
             val markers = waypoints.map { wp ->
                 val bundle = bundles.find { it.waypointId == wp.id }
                 WaypointMapMarker(
+                    id = wp.id,
                     latitude = wp.latitude,
                     longitude = wp.longitude,
                     title = wp.pointName,

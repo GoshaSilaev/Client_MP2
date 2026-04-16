@@ -15,11 +15,15 @@ import com.example.myapplication.data.sync.SyncResult
 import com.example.myapplication.data.sync.SyncSnapshotSummary
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.UserProfile
 import com.example.myapplication.model.Waypoint
+import com.example.myapplication.model.WaypointForecastBundle
+import com.example.myapplication.model.WeatherConditionStatus
+import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,7 +86,8 @@ class AccountViewModelTest {
                     suggestedAction = SyncAction.UPLOAD,
                     remoteFilePath = "/tmp/mock-cloud/user-1-sync.json"
                 )
-            )
+            ),
+            weatherRepository = FakeWeatherRepository()
         )
 
         advanceUntilIdle()
@@ -137,7 +142,8 @@ class AccountViewModelTest {
                     suggestedAction = SyncAction.NO_CHANGES,
                     remoteFilePath = ""
                 )
-            )
+            ),
+            weatherRepository = FakeWeatherRepository()
         )
 
         advanceUntilIdle()
@@ -149,6 +155,85 @@ class AccountViewModelTest {
         assertEquals(null, state.nextSyncAction)
         assertEquals(0, state.mockCloudRouteCount)
         assertEquals(null, state.syncPreviewErrorMessage)
+    }
+
+    @Test
+    fun `account pending sync count tracks newer forecast updates`() = runTest {
+        val currentUser = UserProfile(
+            id = "user-1",
+            email = "demo@route.app",
+            lastSyncTimestamp = 120L
+        )
+        val route = Route(
+            id = "route-1",
+            userId = currentUser.id,
+            routeName = "Карельский трек",
+            geometry = emptyList(),
+            totalDistance = 12.0,
+            routeType = RouteType.HIKING,
+            createdAt = 1L,
+            updatedAt = 50L
+        )
+
+        val viewModel = AccountViewModel(
+            authRepository = FakeAuthRepository(currentUser),
+            routeBackupRepository = FakeRouteBackupRepository(),
+            userProfilesRepository = FakeUserProfilesRepository(currentUser),
+            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(route),
+                waypointsRepository = FakeWaypointsRepository(
+                    mapOf(route.id to 1)
+                )
+            ),
+            syncRepository = FakeSyncRepository(
+                preview = SyncPreview(
+                    localSummary = SyncSnapshotSummary(
+                        routeCount = 1,
+                        waypointCount = 1,
+                        forecastCount = 1,
+                        latestContentTimestamp = 150L
+                    ),
+                    remoteSummary = SyncSnapshotSummary(
+                        routeCount = 1,
+                        waypointCount = 1,
+                        forecastCount = 1,
+                        latestContentTimestamp = 100L
+                    ),
+                    suggestedAction = SyncAction.UPLOAD,
+                    remoteFilePath = "/tmp/mock-cloud/user-1-sync.json"
+                )
+            ),
+            weatherRepository = FakeWeatherRepository(
+                bundlesByRouteId = mapOf(
+                    route.id to listOf(
+                        WaypointForecastBundle(
+                            waypointId = "wp-1",
+                            sourceForecasts = emptyList(),
+                            aggregatedForecast = WeatherForecast(
+                                id = "wf-1",
+                                waypointId = "wp-1",
+                                forecastTime = 200L,
+                                temperatureC = 10.0,
+                                windSpeedMs = 5.0,
+                                windDirectionDeg = 90,
+                                precipitationProbabilityPct = 20,
+                                precipitationIntensityMmH = null,
+                                pressureHpa = 1012.0,
+                                sourceType = "AGGREGATED",
+                                sourceName = "Mock Aggregator",
+                                lastUpdated = 150L,
+                                conditionStatus = WeatherConditionStatus.FAVORABLE
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.pendingSyncCount)
     }
 
     private class FakeAuthRepository(
@@ -202,6 +287,19 @@ class AccountViewModelTest {
         }
 
         override suspend fun getSyncPreview(): Result<SyncPreview> = Result.success(preview)
+    }
+
+    private class FakeWeatherRepository(
+        private val bundlesByRouteId: Map<String, List<WaypointForecastBundle>> = emptyMap()
+    ) : WeatherRepository {
+        override suspend fun getForecastByWaypointId(waypointId: String): WeatherForecast? = null
+        override suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle? = null
+        override suspend fun getForecastBundlesByRouteId(routeId: String): List<WaypointForecastBundle> {
+            return bundlesByRouteId[routeId].orEmpty()
+        }
+        override suspend fun refreshForecastByRouteId(routeId: String): List<WaypointForecastBundle> {
+            return bundlesByRouteId[routeId].orEmpty()
+        }
     }
 
     private class FakeRoutesRepository(

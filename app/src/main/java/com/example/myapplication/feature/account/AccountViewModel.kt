@@ -11,12 +11,17 @@ import com.example.myapplication.data.sync.SyncAction
 import com.example.myapplication.data.sync.SyncRepository
 import com.example.myapplication.data.sync.SyncResult
 import com.example.myapplication.data.userprofile.UserProfilesRepository
+import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
+import com.example.myapplication.domain.sync.RouteSyncPendingResolver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 class AccountViewModel(
@@ -24,7 +29,8 @@ class AccountViewModel(
     private val routeBackupRepository: RouteBackupRepository,
     private val userProfilesRepository: UserProfilesRepository,
     private val getRoutesWithWaypointCountUseCase: GetRoutesWithWaypointCountUseCase,
-    private val syncRepository: SyncRepository
+    private val syncRepository: SyncRepository,
+    private val weatherRepository: WeatherRepository
 ) : ViewModel() {
 
     constructor() : this(
@@ -32,7 +38,8 @@ class AccountViewModel(
         routeBackupRepository = AppContainer.routeBackupRepository,
         userProfilesRepository = AppContainer.userProfilesRepository,
         getRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
-        syncRepository = AppContainer.syncRepository
+        syncRepository = AppContainer.syncRepository,
+        weatherRepository = AppContainer.weatherRepository
     )
 
     private val _uiState = MutableStateFlow(AccountUiState())
@@ -357,6 +364,14 @@ class AccountViewModel(
                 val syncPreview = syncPreviewResult.getOrNull()
                 val waypointCount = routes.sumOf { item -> item.waypointCount }
                 val effectiveLastSync = persistedProfile?.lastSyncTimestamp ?: user.lastSyncTimestamp
+                val pendingSyncCount = if (GuestSession.isGuest(user)) {
+                    0
+                } else {
+                    calculatePendingSyncCount(
+                        lastSyncTimestamp = effectiveLastSync,
+                        routes = routes
+                    )
+                }
                 AccountUiState(
                     isLoading = false,
                     isAuthorized = true,
@@ -367,14 +382,7 @@ class AccountViewModel(
                     routeCount = routes.size,
                     waypointCount = waypointCount,
                     forecastCount = syncPreview?.localSummary?.forecastCount ?: 0,
-                    pendingSyncCount = if (GuestSession.isGuest(user)) {
-                        0
-                    } else {
-                        calculatePendingSyncCount(
-                            lastSyncTimestamp = effectiveLastSync,
-                            routes = routes
-                        )
-                    },
+                    pendingSyncCount = pendingSyncCount,
                     mockCloudRouteCount = syncPreview?.remoteSummary?.routeCount ?: 0,
                     mockCloudWaypointCount = syncPreview?.remoteSummary?.waypointCount ?: 0,
                     mockCloudForecastCount = syncPreview?.remoteSummary?.forecastCount ?: 0,
@@ -418,15 +426,24 @@ class AccountViewModel(
         }
     }
 
-    private fun calculatePendingSyncCount(
+    private suspend fun calculatePendingSyncCount(
         lastSyncTimestamp: Long?,
         routes: List<com.example.myapplication.domain.usecase.RouteWithWaypointCount>
     ): Int {
         if (routes.isEmpty()) return 0
-        return if (lastSyncTimestamp == null) {
-            routes.size
-        } else {
-            routes.count { item -> item.route.updatedAt > lastSyncTimestamp }
+        if (lastSyncTimestamp == null) return routes.size
+        return coroutineScope {
+            routes.map { item ->
+                async {
+                    RouteSyncPendingResolver.isPendingSync(
+                        lastSyncTimestamp = lastSyncTimestamp,
+                        routeUpdatedAt = item.route.updatedAt,
+                        bundles = runCatching {
+                            weatherRepository.getForecastBundlesByRouteId(item.route.id)
+                        }.getOrDefault(emptyList())
+                    )
+                }
+            }.awaitAll().count { isDirty -> isDirty }
         }
     }
 

@@ -16,6 +16,7 @@ sealed interface MapHomeUiState {
         val userEmail: String,
         val routes: List<RouteListItem>,
         val selectedRouteId: String,
+        val focusedWaypointId: String? = null,
         val isCreatingRoute: Boolean = false,
         val createdRouteId: String? = null,
         val infoMessage: String? = null

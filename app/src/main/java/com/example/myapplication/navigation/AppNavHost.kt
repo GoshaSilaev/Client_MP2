@@ -109,10 +109,28 @@ fun RoutePlannerApp() {
             )
         }
 
-        composable(AppDestinations.MAP_HOME) {
+        composable(AppDestinations.MAP_HOME) { backStackEntry ->
             val viewModel: MapHomeViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            OnResumeEffect(onResume = viewModel::loadHome)
+            OnResumeEffect(
+                onResume = {
+                    val selectedRouteId = backStackEntry.savedStateHandle.remove<String>(
+                        AppDestinations.MAP_HOME_SELECTED_ROUTE_RESULT
+                    )
+                    val focusedWaypointId = backStackEntry.savedStateHandle.remove<String>(
+                        AppDestinations.MAP_HOME_FOCUSED_WAYPOINT_RESULT
+                    )
+                    viewModel.loadHome(
+                        selectedRouteId = selectedRouteId,
+                        focusedWaypointId = focusedWaypointId,
+                        infoMessage = if (focusedWaypointId != null) {
+                            "Карта открыта с фокусом на выбранной ключевой точке."
+                        } else {
+                            null
+                        }
+                    )
+                }
+            )
 
             MapHomeScreen(
                 uiState = uiState,
@@ -128,6 +146,7 @@ fun RoutePlannerApp() {
                     navController.navigate(AppDestinations.ACCOUNT_STUB)
                 },
                 onSelectRoute = viewModel::selectRoute,
+                onClearWaypointFocus = viewModel::clearWaypointFocus,
                 onOpenRouteDetails = { routeId ->
                     navController.navigate(AppDestinations.routeDetails(routeId))
                 },
@@ -296,6 +315,15 @@ fun RoutePlannerApp() {
                 onSelectWaypoint = viewModel::selectWaypoint,
                 onFocusSelectedWaypoint = viewModel::focusSelectedWaypoint,
                 onShowRouteOverview = viewModel::showRouteOverview,
+                onOpenSelectedWaypointOnMap = openSelectedWaypointOnMap@{
+                    val state = viewModel.uiState.value as? com.example.myapplication.feature.waypoints.list.WaypointsListUiState.Content
+                        ?: return@openSelectedWaypointOnMap
+                    val waypointId = state.selectedWaypointId ?: return@openSelectedWaypointOnMap
+                    val homeEntry = navController.getBackStackEntry(AppDestinations.MAP_HOME)
+                    homeEntry.savedStateHandle[AppDestinations.MAP_HOME_SELECTED_ROUTE_RESULT] = routeId
+                    homeEntry.savedStateHandle[AppDestinations.MAP_HOME_FOCUSED_WAYPOINT_RESULT] = waypointId
+                    navController.popBackStack(AppDestinations.MAP_HOME, false)
+                },
                 onMoveWaypointUp = viewModel::moveWaypointUp,
                 onMoveWaypointDown = viewModel::moveWaypointDown,
                 onEditWaypoint = { waypointId ->
