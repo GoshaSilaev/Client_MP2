@@ -3,6 +3,7 @@ package com.example.myapplication.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.mock.MockForecastMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,7 +74,7 @@ class SettingsViewModel : ViewModel() {
         viewModelScope.launch {
             authRepository.currentUser.collect { user ->
                 _uiState.update { state ->
-                    state.copy(currentEmail = user?.email.orEmpty())
+                    state.copy(currentEmail = GuestSession.displayEmail(user))
                 }
             }
         }

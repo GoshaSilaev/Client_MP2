@@ -60,6 +60,15 @@ class FakeAuthRepository(
         return false
     }
 
+    override suspend fun continueAsGuest(): Result<UserProfile> {
+        delay(250)
+        val guest = GuestSession.profile()
+        _currentUser.value = guest
+        sessionStore.saveActiveSession(guest, GuestSession.TOKEN)
+        userProfilesRepository.upsertProfile(guest)
+        return Result.success(guest)
+    }
+
     override suspend fun login(email: String, password: String): Result<UserProfile> {
         delay(800)
 
@@ -133,7 +142,9 @@ class FakeAuthRepository(
 
         userProfiles[normalizedEmail] = updatedUser
         _currentUser.value = updatedUser
-        val currentToken = sessionStore.getToken() ?: "fake_jwt_token_123"
+        val currentToken = sessionStore.getToken()
+            ?.takeUnless { token -> token == GuestSession.TOKEN }
+            ?: "fake_jwt_token_123"
         sessionStore.saveActiveSession(updatedUser, currentToken)
         userProfilesRepository.upsertProfile(updatedUser)
     }

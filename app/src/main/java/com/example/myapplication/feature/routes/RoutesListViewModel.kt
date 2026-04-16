@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.weather.WeatherRepository
@@ -50,8 +51,10 @@ class RoutesListViewModel(
                                 RouteListItem(
                                     route = item.route,
                                     waypointCount = item.waypointCount,
-                                    isPendingSync = lastSyncTimestamp == null ||
-                                            item.route.updatedAt > lastSyncTimestamp,
+                                    isPendingSync = !GuestSession.isGuest(currentUser) && (
+                                        lastSyncTimestamp == null ||
+                                            item.route.updatedAt > lastSyncTimestamp
+                                        ),
                                     weatherStatus = weatherSummary.status,
                                     weatherSummary = weatherSummary.summaryText,
                                     isWeatherStale = weatherSummary.isStale

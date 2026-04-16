@@ -3,6 +3,7 @@ package com.example.myapplication.feature.map.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.domain.weather.RouteWeatherSummary
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import com.example.myapplication.feature.routes.RouteListItem
@@ -56,8 +57,10 @@ class MapHomeViewModel : ViewModel() {
                                 RouteListItem(
                                     route = item.route,
                                     waypointCount = item.waypointCount,
-                                    isPendingSync = lastSyncTimestamp == null ||
-                                            item.route.updatedAt > lastSyncTimestamp,
+                                    isPendingSync = !GuestSession.isGuest(currentUser) && (
+                                        lastSyncTimestamp == null ||
+                                            item.route.updatedAt > lastSyncTimestamp
+                                        ),
                                     weatherStatus = weatherSummary.status,
                                     weatherSummary = weatherSummary.summaryText,
                                     isWeatherStale = weatherSummary.isStale,
@@ -69,7 +72,7 @@ class MapHomeViewModel : ViewModel() {
 
                     if (routeItems.isEmpty()) {
                         _uiState.value = MapHomeUiState.Empty(
-                            userEmail = currentUser.email,
+                            userEmail = GuestSession.displayEmail(currentUser),
                             createdRouteId = createdRouteId,
                             infoMessage = infoMessage
                         )
@@ -82,7 +85,7 @@ class MapHomeViewModel : ViewModel() {
 
                     val exists = routeItems.any { item -> item.route.id == targetRouteId }
                     _uiState.value = MapHomeUiState.Content(
-                        userEmail = currentUser.email,
+                        userEmail = GuestSession.displayEmail(currentUser),
                         routes = routeItems,
                         selectedRouteId = if (exists) targetRouteId else routeItems.first().route.id,
                         createdRouteId = createdRouteId,

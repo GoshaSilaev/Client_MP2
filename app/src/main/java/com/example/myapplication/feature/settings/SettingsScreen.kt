@@ -78,7 +78,7 @@ fun SettingsScreen(
             item {
                 AppSectionCard(
                     title = "Локальные параметры",
-                    subtitle = "Эти значения уже готовы для маппинга на реальные backend-настройки пользователя."
+                    subtitle = "Эти значения сейчас управляют локальным приложением и mock API сценариями."
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -136,10 +136,10 @@ fun SettingsScreen(
             item {
                 AppSectionCard(
                     title = "Контур интеграции",
-                    subtitle = "Этап 8 завершает UX-подготовку, но backend пока не подключен."
+                    subtitle = "Сейчас активен единый локальный mock API контур без внешнего backend."
                 ) {
                     Text(
-                        text = "Маршруты, точки, прогнозы и сессия уже разделены на самостоятельные слои. Следующий шаг может заменить fake/mock реализацию на реальные API без переделки экранов.",
+                        text = "Маршруты, точки, прогнозы и сессия уже разделены на самостоятельные слои. Следующий шаг сможет заменить mock API на реальные сервисы без переделки экранов.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

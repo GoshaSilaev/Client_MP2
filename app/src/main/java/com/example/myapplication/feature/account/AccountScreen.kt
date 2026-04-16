@@ -99,7 +99,11 @@ fun AccountScreen(
                     item {
                         AppSectionCard(
                             title = "Учетная запись",
-                            subtitle = "Пока работает mock/local режим без реального backend. Сессия хранится в защищенном локальном контуре."
+                            subtitle = if (uiState.isGuestMode) {
+                                "Сейчас открыт гостевой режим. Локальные данные сохраняются на устройстве, sync отключен."
+                            } else {
+                                "Сейчас работает локальный mock API контур. Сессия хранится в защищенном локальном контуре."
+                            }
                         ) {
                             ProfileField("Email", uiState.email)
                             ProfileField("User ID", uiState.userId)
@@ -138,12 +142,12 @@ fun AccountScreen(
                             ) {
                                 StatsCard(
                                     title = "Ждут sync",
-                                    value = uiState.pendingSyncCount.toString(),
+                                    value = if (uiState.isGuestMode) "—" else uiState.pendingSyncCount.toString(),
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatsCard(
                                     title = "Состояние",
-                                    value = if (uiState.pendingSyncCount > 0) "Dirty" else "Clean",
+                                    value = if (uiState.isGuestMode) "Guest" else if (uiState.pendingSyncCount > 0) "Dirty" else "Clean",
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -177,7 +181,7 @@ fun AccountScreen(
                     item {
                         AppSectionCard(
                             title = "JSON backup",
-                            subtitle = "Local export/import без backend. Полезно для mock restore и ручной проверки данных."
+                            subtitle = "Local export/import поверх mock API контура. Полезно для восстановления и ручной проверки данных."
                         ) {
                             ProfileField(
                                 "Последний export",
@@ -252,7 +256,11 @@ fun AccountScreen(
 
                     item {
                         AppMessageCard(
-                            message = "Когда backend будет готов, экран можно расширить серверным профилем, статусом синхронизации и управлением сессией без смены навигации.",
+                            message = if (uiState.isGuestMode) {
+                                "Гость может работать с локальными маршрутами, прогнозами и backup. Для sync нужен вход в учетную запись."
+                            } else {
+                                "Текущий экран уже покрывает локальный профиль, backup и mock API sync. Позже сюда можно добавить реальный серверный профиль без смены навигации."
+                            },
                             tone = MessageTone.Neutral
                         )
                     }
@@ -282,10 +290,18 @@ fun AccountScreen(
                         ) {
                             OutlinedButton(
                                 onClick = onSyncNow,
-                                enabled = !uiState.isSyncing && !uiState.isLoggingOut,
+                                enabled = !uiState.isGuestMode && !uiState.isSyncing && !uiState.isLoggingOut,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text(if (uiState.isSyncing) "Синхронизация..." else "Mock sync")
+                                Text(
+                                    if (uiState.isGuestMode) {
+                                        "Sync недоступен"
+                                    } else if (uiState.isSyncing) {
+                                        "Синхронизация..."
+                                    } else {
+                                        "Mock API sync"
+                                    }
+                                )
                             }
                             Button(
                                 onClick = onLogout,

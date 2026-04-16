@@ -77,6 +77,7 @@ fun RoutePlannerApp() {
                 onEmailChange = viewModel::onEmailChange,
                 onPasswordChange = viewModel::onPasswordChange,
                 onLoginClick = viewModel::login,
+                onContinueAsGuest = viewModel::continueAsGuest,
                 onNavigateToRegister = {
                     navController.navigate(AppDestinations.REGISTER)
                 },

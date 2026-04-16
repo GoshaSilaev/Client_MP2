@@ -26,6 +26,8 @@ class RoutesListViewModelTest {
 
     class FakeAuthRepository(user: UserProfile?) : AuthRepository {
         override val currentUser = MutableStateFlow(user)
+        override suspend fun continueAsGuest(): Result<UserProfile> =
+            Result.success(currentUser.value!!)
         override suspend fun register(email: String, password: String): Result<UserProfile> =
             Result.success(currentUser.value!!)
 

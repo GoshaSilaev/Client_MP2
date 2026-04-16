@@ -3,6 +3,7 @@ package com.example.myapplication.feature.account
 data class AccountUiState(
     val isLoading: Boolean = true,
     val isAuthorized: Boolean = false,
+    val isGuestMode: Boolean = false,
     val userId: String = "",
     val email: String = "",
     val lastSyncTimestamp: Long? = null,

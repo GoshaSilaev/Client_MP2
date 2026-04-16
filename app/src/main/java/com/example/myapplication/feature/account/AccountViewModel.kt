@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.GuestSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +40,12 @@ class AccountViewModel : ViewModel() {
                 }
                 return
             }
+        if (GuestSession.isGuest(currentUser)) {
+            _uiState.update { state ->
+                state.copy(errorMessage = "Гостевой режим не поддерживает sync. Войди в учетную запись.")
+            }
+            return
+        }
         if (_uiState.value.isSyncing || _uiState.value.isLoggingOut) return
 
         viewModelScope.launch {
@@ -65,7 +72,7 @@ class AccountViewModel : ViewModel() {
                         lastSyncTimestamp = authRepository.currentUser.value?.lastSyncTimestamp
                             ?: state.lastSyncTimestamp,
                         pendingSyncCount = 0,
-                        infoMessage = "Mock sync завершена. Отправлено маршрутов: $pendingSyncCount, всего маршрутов: $routeCount, точек: $waypointCount",
+                        infoMessage = "Mock API sync завершена. Обновлено маршрутов: $pendingSyncCount, всего маршрутов: $routeCount, точек: $waypointCount",
                         errorMessage = null
                     )
                 }
@@ -73,7 +80,7 @@ class AccountViewModel : ViewModel() {
                 _uiState.update { state ->
                     state.copy(
                         isSyncing = false,
-                        errorMessage = error.message ?: "Не удалось выполнить mock sync"
+                        errorMessage = error.message ?: "Не удалось выполнить mock API sync"
                     )
                 }
             }
@@ -305,6 +312,7 @@ class AccountViewModel : ViewModel() {
                     _uiState.value = AccountUiState(
                         isLoading = false,
                         isAuthorized = false,
+                        isGuestMode = false,
                         isSyncing = false,
                         isExportingBackup = false,
                         isImportingBackup = false,
@@ -323,8 +331,9 @@ class AccountViewModel : ViewModel() {
             state.copy(
                 isLoading = true,
                 isAuthorized = true,
+                isGuestMode = GuestSession.isGuest(user),
                 userId = user.id,
-                email = user.email,
+                email = GuestSession.displayEmail(user),
                 lastSyncTimestamp = user.lastSyncTimestamp,
                 errorMessage = null
             )
@@ -342,15 +351,20 @@ class AccountViewModel : ViewModel() {
                 AccountUiState(
                     isLoading = false,
                     isAuthorized = true,
+                    isGuestMode = GuestSession.isGuest(user),
                     userId = user.id,
-                    email = user.email,
-                    lastSyncTimestamp = effectiveLastSync,
+                    email = GuestSession.displayEmail(user),
+                    lastSyncTimestamp = if (GuestSession.isGuest(user)) null else effectiveLastSync,
                     routeCount = routes.size,
                     waypointCount = waypointCount,
-                    pendingSyncCount = calculatePendingSyncCount(
-                        lastSyncTimestamp = effectiveLastSync,
-                        routes = routes
-                    ),
+                    pendingSyncCount = if (GuestSession.isGuest(user)) {
+                        0
+                    } else {
+                        calculatePendingSyncCount(
+                            lastSyncTimestamp = effectiveLastSync,
+                            routes = routes
+                        )
+                    },
                     backupFilePath = backupInfo?.filePath,
                     backupExportedAt = backupInfo?.exportedAt,
                     backupRouteCount = backupInfo?.routeCount ?: 0,

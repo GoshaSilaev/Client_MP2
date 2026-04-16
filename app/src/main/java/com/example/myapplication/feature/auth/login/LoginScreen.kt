@@ -31,6 +31,7 @@ fun LoginScreen(
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onLoginClick: () -> Unit,
+    onContinueAsGuest: () -> Unit,
     onNavigateToRegister: () -> Unit,
     onLoginSuccess: () -> Unit
 ) {
@@ -89,6 +90,14 @@ fun LoginScreen(
             }
 
             TextButton(
+                onClick = onContinueAsGuest,
+                enabled = !uiState.isLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Продолжить как гость")
+            }
+
+            TextButton(
                 onClick = onNavigateToRegister,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -110,6 +119,7 @@ private fun LoginScreenPreview() {
             onEmailChange = {},
             onPasswordChange = {},
             onLoginClick = {},
+            onContinueAsGuest = {},
             onNavigateToRegister = {},
             onLoginSuccess = {}
         )

@@ -1,6 +1,7 @@
 package com.example.myapplication.data.sync
 
 import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import kotlinx.coroutines.delay
 
@@ -15,6 +16,9 @@ class FakeSyncRepository(
 
             val currentUser = authRepository.currentUser.value
                 ?: throw IllegalStateException("Активная сессия не найдена")
+            check(!GuestSession.isGuest(currentUser)) {
+                "Гостевой режим не поддерживает sync"
+            }
 
             val now = System.currentTimeMillis()
             val updatedUser = currentUser.copy(lastSyncTimestamp = now)

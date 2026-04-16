@@ -84,23 +84,12 @@ object AppContainer {
         )
     }
 
-    private val retrofit: retrofit2.Retrofit by lazy {
-        retrofit2.Retrofit.Builder()
-            .baseUrl("https://api.open-meteo.com/")
-            .addConverterFactory(retrofit2.converter.gson.GsonConverterFactory.create())
-            .build()
-    }
-
-    private val openMeteoApi: com.example.myapplication.data.remote.OpenMeteoApi by lazy {
-        retrofit.create(com.example.myapplication.data.remote.OpenMeteoApi::class.java)
-    }
-
     val weatherRepository: WeatherRepository by lazy {
-        com.example.myapplication.data.weather.OfflineFirstWeatherRepository(
-            openMeteoApi = openMeteoApi,
+        RoomWeatherRepository(
             routeDao = database.routeDao(),
             waypointDao = database.waypointDao(),
-            weatherForecastDao = database.weatherForecastDao()
+            weatherForecastDao = database.weatherForecastDao(),
+            settingsRepository = settingsRepository
         )
     }
 
@@ -120,17 +109,10 @@ object AppContainer {
         )
     }
 
-    private val syncApi: com.example.myapplication.data.remote.sync.SyncApi by lazy {
-        retrofit.create(com.example.myapplication.data.remote.sync.SyncApi::class.java)
-    }
-
     val syncRepository: SyncRepository by lazy {
-        com.example.myapplication.data.sync.NetworkSyncRepository(
+        FakeSyncRepository(
             authRepository = authRepository,
-            userProfilesRepository = userProfilesRepository,
-            syncApi = syncApi,
-            routeDao = database.routeDao(),
-            waypointDao = database.waypointDao()
+            userProfilesRepository = userProfilesRepository
         )
     }
 

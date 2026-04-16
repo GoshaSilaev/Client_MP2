@@ -64,6 +64,32 @@ class LoginViewModel : ViewModel() {
         }
     }
 
+    fun continueAsGuest() {
+        val state = _uiState.value
+        viewModelScope.launch {
+            _uiState.value = state.copy(
+                isLoading = true,
+                errorMessage = null,
+                isLoginSuccessful = false
+            )
+
+            val result = authRepository.continueAsGuest()
+            _uiState.value = if (result.isSuccess) {
+                _uiState.value.copy(
+                    isLoading = false,
+                    errorMessage = null,
+                    isLoginSuccessful = true
+                )
+            } else {
+                _uiState.value.copy(
+                    isLoading = false,
+                    errorMessage = result.exceptionOrNull()?.message ?: "Не удалось открыть гостевой режим",
+                    isLoginSuccessful = false
+                )
+            }
+        }
+    }
+
     fun onNavigationHandled() {
         _uiState.value = _uiState.value.copy(isLoginSuccessful = false)
     }

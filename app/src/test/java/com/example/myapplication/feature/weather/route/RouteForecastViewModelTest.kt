@@ -130,6 +130,7 @@ class RouteForecastViewModelTest {
         override val currentUser: StateFlow<UserProfile?> = current
 
         override suspend fun hasActiveSession(): Boolean = current.value != null
+        override suspend fun continueAsGuest(): Result<UserProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun login(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun register(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun updateCurrentUserProfile(user: UserProfile) {
