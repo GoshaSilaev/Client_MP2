@@ -7,6 +7,7 @@ import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.domain.weather.MockForecastTimeResolver
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Waypoint
 import com.example.myapplication.navigation.AppDestinations
@@ -24,7 +25,8 @@ class WaypointEditViewModel(
     private val waypointId: String,
     private val authRepository: AuthRepository = AppContainer.authRepository,
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
-    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
+    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository,
+    private val nowProvider: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
     private data class RouteMapContext(
@@ -76,6 +78,7 @@ class WaypointEditViewModel(
                     orderIndex = loaded.orderIndex,
                     pointName = loaded.pointName,
                     estimatedArrivalText = formatEta(loaded.estimatedArrivalTime),
+                    etaForecastHint = buildEtaForecastHint(formatEta(loaded.estimatedArrivalTime)),
                     latitudeText = loaded.latitude.toString(),
                     longitudeText = loaded.longitude.toString(),
                     routeGeometry = routeMapContext.routeGeometry,
@@ -105,6 +108,7 @@ class WaypointEditViewModel(
         _uiState.value = _uiState.value.copy(
             estimatedArrivalText = value,
             estimatedArrivalError = null,
+            etaForecastHint = buildEtaForecastHint(value),
             errorMessage = null,
             infoMessage = null
         )
@@ -241,7 +245,7 @@ class WaypointEditViewModel(
                 routeGeometry = routeMapContext.routeGeometry,
                 existingWaypoints = routeMapContext.waypoints
             )
-            val eta = System.currentTimeMillis() + (count + 1) * 3_600_000L
+            val eta = nowProvider() + (count + 1) * 3_600_000L
             WaypointEditUiState(
                 isCreateMode = true,
                 isLoading = false,
@@ -249,6 +253,7 @@ class WaypointEditViewModel(
                 orderIndex = count,
                 pointName = "Точка ${count + 1}",
                 estimatedArrivalText = formatEta(eta),
+                etaForecastHint = buildEtaForecastHint(formatEta(eta)),
                 latitudeText = defaultPoint.latitude.toString(),
                 longitudeText = defaultPoint.longitude.toString(),
                 routeGeometry = routeMapContext.routeGeometry,
@@ -305,6 +310,19 @@ class WaypointEditViewModel(
     private fun parseEta(text: String): Long? {
         if (text.isBlank()) return null
         return runCatching { etaFormatter.parse(text)?.time }.getOrNull()
+    }
+
+    private fun buildEtaForecastHint(text: String): String? {
+        val trimmed = text.trim()
+        if (trimmed.isBlank()) {
+            return "Если ETA не задано, прогноз возьмет ближайшее доступное mock-окно."
+        }
+
+        val eta = parseEta(trimmed) ?: return null
+        return MockForecastTimeResolver.resolve(
+            now = nowProvider(),
+            estimatedArrivalTime = eta
+        ).message ?: "ETA попадает в доступное mock-окно прогноза."
     }
 
     private fun validateLatitude(raw: String): ValidationResult {

@@ -133,7 +133,12 @@ fun WaypointEditScreen(
                         onValueChange = onEstimatedArrivalChange,
                         label = { Text("Дата и время прохождения") },
                         supportingText = {
-                            Text(uiState.estimatedArrivalError ?: uiState.etaFormatHint)
+                            Text(
+                                uiState.estimatedArrivalError ?: buildEtaSupportingText(
+                                    formatHint = uiState.etaFormatHint,
+                                    forecastHint = uiState.etaForecastHint
+                                )
+                            )
                         },
                         isError = uiState.estimatedArrivalError != null,
                         modifier = Modifier.fillMaxWidth(),
@@ -214,6 +219,15 @@ fun WaypointEditScreen(
             }
         }
     }
+}
+
+private fun buildEtaSupportingText(
+    formatHint: String,
+    forecastHint: String?
+): String {
+    return listOfNotNull(formatHint, forecastHint)
+        .filter { item -> item.isNotBlank() }
+        .joinToString("\n")
 }
 
 @Preview(showBackground = true)

@@ -47,7 +47,8 @@ class WaypointEditViewModelTest {
                     updatedAt = 2L
                 )
             ),
-            waypointsRepository = FakeWaypointsRepository()
+            waypointsRepository = FakeWaypointsRepository(),
+            nowProvider = { 1_700_000_000_000L }
         )
 
         advanceUntilIdle()
@@ -59,6 +60,7 @@ class WaypointEditViewModelTest {
         assertEquals(2, state.routeGeometry.size)
         assertTrue(state.referencePoints.isEmpty())
         assertTrue(state.infoMessage!!.contains("маршрута"))
+        assertTrue(state.etaForecastHint!!.contains("доступное mock-окно"))
     }
 
     @Test
@@ -102,7 +104,8 @@ class WaypointEditViewModelTest {
             ),
             waypointsRepository = FakeWaypointsRepository(
                 existing = listOf(currentWaypoint, otherWaypoint)
-            )
+            ),
+            nowProvider = { 1_700_000_000_000L }
         )
 
         advanceUntilIdle()
@@ -113,6 +116,7 @@ class WaypointEditViewModelTest {
         assertEquals(1, state.referencePoints.size)
         assertEquals(61.20, state.referencePoints.first().latitude, 0.0)
         assertEquals(30.20, state.referencePoints.first().longitude, 0.0)
+        assertTrue(state.etaForecastHint!!.contains("ближайшее доступное mock-окно"))
     }
 
     @Test
@@ -132,9 +136,10 @@ class WaypointEditViewModelTest {
                         pointName = "Пирс",
                         estimatedArrivalTime = null,
                         orderIndex = 0
-                    )
+                        )
                 )
-            )
+            ),
+            nowProvider = { 1_700_000_000_000L }
         )
 
         advanceUntilIdle()
@@ -144,6 +149,24 @@ class WaypointEditViewModelTest {
         assertEquals("62.01", state.latitudeText)
         assertEquals("31.02", state.longitudeText)
         assertTrue(state.infoMessage!!.contains("карте"))
+    }
+
+    @Test
+    fun `eta change shows horizon warning when value too far`() = runTest {
+        val viewModel = WaypointEditViewModel(
+            routeId = "route-1",
+            waypointId = AppDestinations.NEW_WAYPOINT_ID,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(null),
+            waypointsRepository = FakeWaypointsRepository(),
+            nowProvider = { 1_700_000_000_000L }
+        )
+
+        advanceUntilIdle()
+        viewModel.onEstimatedArrivalChange("20.11.2023 00:00")
+
+        val state = viewModel.uiState.value
+        assertTrue(state.etaForecastHint!!.contains("72 часов"))
     }
 
     private class FakeAuthRepository(

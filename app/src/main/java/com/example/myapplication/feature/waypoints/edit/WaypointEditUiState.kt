@@ -18,6 +18,7 @@ data class WaypointEditUiState(
     val routeGeometry: List<GeoPoint> = emptyList(),
     val referencePoints: List<GeoPoint> = emptyList(),
     val etaFormatHint: String = "Формат: дд.мм.гггг чч:мм",
+    val etaForecastHint: String? = null,
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
