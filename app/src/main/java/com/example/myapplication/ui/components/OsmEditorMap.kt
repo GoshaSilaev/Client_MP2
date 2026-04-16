@@ -12,11 +12,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.model.GeoPoint
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
@@ -32,6 +32,7 @@ import org.osmdroid.views.overlay.Polyline
 fun OsmRoutePreviewMap(
     geoPoints: List<GeoPoint>,
     markers: List<RouteSketchMarker>,
+    focusedPoint: GeoPoint? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -85,7 +86,8 @@ fun OsmRoutePreviewMap(
 
             fitMapToPoints(
                 view = view,
-                geoPoints = geoPoints + markers.map(RouteSketchMarker::point)
+                geoPoints = geoPoints + markers.map(RouteSketchMarker::point),
+                focusedPoint = focusedPoint
             )
         }
     )
@@ -321,8 +323,15 @@ private fun rememberEditorMapView(
 
 private fun fitMapToPoints(
     view: MapView,
-    geoPoints: List<GeoPoint>
+    geoPoints: List<GeoPoint>,
+    focusedPoint: GeoPoint? = null
 ) {
+    if (focusedPoint != null) {
+        view.controller.setZoom(14.5)
+        view.controller.setCenter(OsmGeoPoint(focusedPoint.latitude, focusedPoint.longitude))
+        return
+    }
+
     when {
         geoPoints.isEmpty() -> {
             view.controller.setZoom(10.0)

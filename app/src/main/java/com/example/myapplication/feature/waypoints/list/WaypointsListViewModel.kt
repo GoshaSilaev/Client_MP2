@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.data.weather.WeatherRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,19 +16,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class WaypointsListViewModel(
-    private val routeId: String
+    private val routeId: String,
+    private val authRepository: AuthRepository = AppContainer.authRepository,
+    private val routesRepository: RoutesRepository = AppContainer.routesRepository,
+    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository,
+    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository
 ) : ViewModel() {
-
-    private val authRepository = AppContainer.authRepository
-    private val routesRepository = AppContainer.routesRepository
-    private val waypointsRepository = AppContainer.waypointsRepository
-    private val weatherRepository = AppContainer.weatherRepository
 
     private val _uiState = MutableStateFlow<WaypointsListUiState>(WaypointsListUiState.Loading)
     val uiState: StateFlow<WaypointsListUiState> = _uiState.asStateFlow()
 
-    fun loadWaypoints(selectedWaypointId: String? = null) {
+    fun loadWaypoints(
+        selectedWaypointId: String? = null,
+        focusSelection: Boolean? = null
+    ) {
         viewModelScope.launch {
+            val previousContent = _uiState.value as? WaypointsListUiState.Content
             _uiState.value = WaypointsListUiState.Loading
             val userId = authRepository.currentUser.value?.id
             if (userId == null) {
@@ -65,12 +72,16 @@ class WaypointsListViewModel(
 
                 val targetId = selectedWaypointId ?: items.first().waypoint.id
                 val hasTarget = items.any { it.waypoint.id == targetId }
+                val preservedFocus = focusSelection
+                    ?: previousContent?.isFocusedOnSelection
+                    ?: false
                 _uiState.value = WaypointsListUiState.Content(
                     routeId = route.id,
                     routeName = route.routeName,
                     routeGeometry = route.geometry,
                     waypoints = items,
-                    selectedWaypointId = if (hasTarget) targetId else items.first().waypoint.id
+                    selectedWaypointId = if (hasTarget) targetId else items.first().waypoint.id,
+                    isFocusedOnSelection = hasTarget && preservedFocus
                 )
             }.onFailure { error ->
                 _uiState.value = WaypointsListUiState.Error(
@@ -82,8 +93,23 @@ class WaypointsListViewModel(
 
     fun selectWaypoint(waypointId: String) {
         val state = _uiState.value as? WaypointsListUiState.Content ?: return
-        if (state.selectedWaypointId == waypointId) return
-        _uiState.value = state.copy(selectedWaypointId = waypointId)
+        _uiState.value = state.copy(
+            selectedWaypointId = waypointId,
+            isFocusedOnSelection = true
+        )
+    }
+
+    fun focusSelectedWaypoint() {
+        val state = _uiState.value as? WaypointsListUiState.Content ?: return
+        if (state.selectedWaypointId == null) return
+        if (state.isFocusedOnSelection) return
+        _uiState.value = state.copy(isFocusedOnSelection = true)
+    }
+
+    fun showRouteOverview() {
+        val state = _uiState.value as? WaypointsListUiState.Content ?: return
+        if (!state.isFocusedOnSelection) return
+        _uiState.value = state.copy(isFocusedOnSelection = false)
     }
 
     fun moveWaypointUp(waypointId: String) {
@@ -131,7 +157,7 @@ class WaypointsListViewModel(
                 )
                 return@launch
             }
-            loadWaypoints(selectedWaypointId = waypointId)
+            loadWaypoints(selectedWaypointId = waypointId, focusSelection = true)
         }
     }
 

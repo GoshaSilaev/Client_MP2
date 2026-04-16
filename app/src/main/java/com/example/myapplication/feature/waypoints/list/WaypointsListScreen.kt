@@ -46,6 +46,8 @@ fun WaypointsListScreen(
     onAddWaypoint: () -> Unit,
     onDeleteWaypoint: (String) -> Unit,
     onSelectWaypoint: (String) -> Unit,
+    onFocusSelectedWaypoint: () -> Unit,
+    onShowRouteOverview: () -> Unit,
     onMoveWaypointUp: (String) -> Unit,
     onMoveWaypointDown: (String) -> Unit,
     onEditWaypoint: (String) -> Unit,
@@ -139,11 +141,38 @@ fun WaypointsListScreen(
                     ) {
                         Text(
                             text = selectedWaypoint?.let {
-                                "Выбрана точка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
+                                if (uiState.isFocusedOnSelection) {
+                                    "Фокус на точке: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
+                                } else {
+                                    "Выбрана точка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
+                                }
                             } ?: "Выбери точку, чтобы быстро проверить координаты и статус.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (selectedWaypoint != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onShowRouteOverview,
+                                    enabled = uiState.isFocusedOnSelection,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Маршрут")
+                                }
+                                OutlinedButton(
+                                    onClick = onFocusSelectedWaypoint,
+                                    enabled = !uiState.isFocusedOnSelection,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("К точке")
+                                }
+                            }
+                        }
                         OsmRoutePreviewMap(
                             geoPoints = uiState.routeGeometry,
                             markers = uiState.waypoints.map { item ->
@@ -155,6 +184,9 @@ fun WaypointsListScreen(
                                     status = item.quickStatus,
                                     isSelected = item.waypoint.id == uiState.selectedWaypointId
                                 )
+                            },
+                            focusedPoint = selectedWaypoint?.takeIf { uiState.isFocusedOnSelection }?.let {
+                                GeoPoint(it.latitude, it.longitude)
                             }
                         )
                     }
@@ -310,6 +342,8 @@ private fun WaypointsListPreview() {
             onAddWaypoint = {},
             onDeleteWaypoint = {},
             onSelectWaypoint = {},
+            onFocusSelectedWaypoint = {},
+            onShowRouteOverview = {},
             onMoveWaypointUp = {},
             onMoveWaypointDown = {},
             onEditWaypoint = {},

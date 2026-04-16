@@ -294,6 +294,8 @@ fun RoutePlannerApp() {
                 },
                 onDeleteWaypoint = viewModel::deleteWaypoint,
                 onSelectWaypoint = viewModel::selectWaypoint,
+                onFocusSelectedWaypoint = viewModel::focusSelectedWaypoint,
+                onShowRouteOverview = viewModel::showRouteOverview,
                 onMoveWaypointUp = viewModel::moveWaypointUp,
                 onMoveWaypointDown = viewModel::moveWaypointDown,
                 onEditWaypoint = { waypointId ->
