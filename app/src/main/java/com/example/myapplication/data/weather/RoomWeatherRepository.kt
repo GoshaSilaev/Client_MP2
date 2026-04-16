@@ -9,6 +9,7 @@ import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.mock.MockForecastScenario
 import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.data.settings.SettingsRepository
+import com.example.myapplication.domain.weather.MockForecastTimeResolver
 import com.example.myapplication.domain.weather.WeatherConditionEvaluator
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WaypointForecastBundle
@@ -33,6 +34,12 @@ class RoomWeatherRepository(
 
     override suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle? {
         delay(380)
+        val waypoint = waypointDao.getWaypointById(waypointId)
+            ?: throw IllegalStateException("Точка маршрута не найдена")
+        val timing = MockForecastTimeResolver.resolve(
+            now = System.currentTimeMillis(),
+            estimatedArrivalTime = waypoint.estimatedArrivalTime
+        )
         val mockMode = currentMockMode()
         val stored = loadStoredForecasts(waypointId)
         val scenario = resolveScenario(waypointId, mockMode)
@@ -61,7 +68,11 @@ class RoomWeatherRepository(
         }
 
         if (stored.isNotEmpty() && mockMode == MockForecastMode.AUTO) {
-            return toBundle(waypointId, stored)
+            return toBundle(
+                waypointId = waypointId,
+                items = stored,
+                message = timing.message
+            )
         }
 
         val iteration = refreshIterationByWaypointId[waypointId] ?: 0
@@ -69,7 +80,8 @@ class RoomWeatherRepository(
             waypointId = waypointId,
             refreshIteration = iteration,
             scenario = scenario,
-            isWaterRoute = isWaterRouteForWaypoint(waypointId)
+            isWaterRoute = isWaterRoute(waypoint.routeId),
+            estimatedArrivalTime = waypoint.estimatedArrivalTime
         )
         persistBundle(generated)
         return generated
@@ -107,6 +119,7 @@ class RoomWeatherRepository(
 
         val refreshed = mutableListOf<WaypointForecastBundle>()
         waypointIds.forEach { waypointId ->
+            val waypoint = waypointDao.getWaypointById(waypointId)
             val scenario = resolveScenario(waypointId, mockMode)
             when (scenario) {
                 MockForecastScenario.ERROR -> {
@@ -125,12 +138,23 @@ class RoomWeatherRepository(
                 }
 
                 else -> {
+                    if (waypoint == null) {
+                        refreshed += WaypointForecastBundle(
+                            waypointId = waypointId,
+                            sourceForecasts = emptyList(),
+                            aggregatedForecast = null,
+                            isStale = true,
+                            message = "Точка маршрута не найдена"
+                        )
+                        return@forEach
+                    }
                     val iteration = nextIteration(waypointId)
                     val bundle = createBundleForWaypoint(
                         waypointId = waypointId,
                         refreshIteration = iteration,
                         scenario = scenario,
-                        isWaterRoute = isWaterRoute
+                        isWaterRoute = isWaterRoute,
+                        estimatedArrivalTime = waypoint.estimatedArrivalTime
                     )
                     persistBundle(bundle)
                     refreshed += bundle
@@ -199,10 +223,15 @@ class RoomWeatherRepository(
         waypointId: String,
         refreshIteration: Int,
         scenario: MockForecastScenario,
-        isWaterRoute: Boolean
+        isWaterRoute: Boolean,
+        estimatedArrivalTime: Long?
     ): WaypointForecastBundle {
         val now = System.currentTimeMillis()
-        val forecastTime = now + 10_800_000L
+        val timing = MockForecastTimeResolver.resolve(
+            now = now,
+            estimatedArrivalTime = estimatedArrivalTime
+        )
+        val forecastTime = timing.forecastTime
         val template = MockScenarioCatalog.templateForScenario(scenario)
         val waterTemplate = if (isWaterRoute) MockScenarioCatalog.waterTemplateForScenario(scenario) else null
 
@@ -265,7 +294,8 @@ class RoomWeatherRepository(
         return WaypointForecastBundle(
             waypointId = waypointId,
             sourceForecasts = sourceForecasts,
-            aggregatedForecast = aggregated
+            aggregatedForecast = aggregated,
+            message = timing.message
         )
     }
 
@@ -332,11 +362,6 @@ class RoomWeatherRepository(
         mode: MockForecastMode
     ): MockForecastScenario {
         return MockScenarioCatalog.resolveScenario(waypointId, mode)
-    }
-
-    private suspend fun isWaterRouteForWaypoint(waypointId: String): Boolean {
-        val routeId = waypointDao.getWaypointById(waypointId)?.routeId ?: return false
-        return isWaterRoute(routeId)
     }
 
     private suspend fun isWaterRoute(routeId: String): Boolean {
