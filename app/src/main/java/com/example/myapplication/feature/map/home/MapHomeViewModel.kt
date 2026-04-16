@@ -43,6 +43,7 @@ class MapHomeViewModel(
         infoMessage: String? = null
     ) {
         viewModelScope.launch {
+            val previousContent = _uiState.value as? MapHomeUiState.Content
             _uiState.value = MapHomeUiState.Loading
             val currentUser = authRepository.currentUser.value
             val userId = currentUser?.id
@@ -89,20 +90,25 @@ class MapHomeViewModel(
                     }
 
                     val targetRouteId = selectedRouteId
+                        ?: previousContent?.selectedRouteId
                         ?: createdRouteId
                         ?: routeItems.first().route.id
 
                     val exists = routeItems.any { item -> item.route.id == targetRouteId }
                     val resolvedRouteId = if (exists) targetRouteId else routeItems.first().route.id
+                    val requestedFocusedWaypointId = focusedWaypointId
+                        ?: previousContent?.focusedWaypointId?.takeIf {
+                            selectedRouteId == null && createdRouteId == null
+                        }
                     val selectedRoute = routeItems.firstOrNull { item ->
                         item.route.id == resolvedRouteId
                     } ?: routeItems.first()
                     val hasFocusedWaypoint = selectedRoute.waypoints.any { waypoint ->
-                        waypoint.id == focusedWaypointId
+                        waypoint.id == requestedFocusedWaypointId
                     }
                     val resolvedInfoMessage = when {
-                        focusedWaypointId != null && hasFocusedWaypoint -> infoMessage
-                        focusedWaypointId != null -> "Выбранная точка не найдена на маршруте."
+                        requestedFocusedWaypointId != null && hasFocusedWaypoint -> infoMessage
+                        requestedFocusedWaypointId != null -> "Выбранная точка не найдена на маршруте."
                         else -> infoMessage
                     }
 
@@ -110,7 +116,7 @@ class MapHomeViewModel(
                         userEmail = GuestSession.displayEmail(currentUser),
                         routes = routeItems,
                         selectedRouteId = selectedRoute.route.id,
-                        focusedWaypointId = focusedWaypointId?.takeIf { hasFocusedWaypoint },
+                        focusedWaypointId = requestedFocusedWaypointId?.takeIf { hasFocusedWaypoint },
                         createdRouteId = createdRouteId,
                         infoMessage = resolvedInfoMessage
                     )

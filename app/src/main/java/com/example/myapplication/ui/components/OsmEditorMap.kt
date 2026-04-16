@@ -68,7 +68,7 @@ fun OsmRoutePreviewMap(
                     position = OsmGeoPoint(markerData.point.latitude, markerData.point.longitude)
                     title = "Точка ${index + 1}"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    icon?.setTint(
+                    setTintedDefaultIcon(
                         when {
                             markerData.isSelected -> android.graphics.Color.rgb(0, 95, 204)
                             markerData.status == com.example.myapplication.model.WeatherConditionStatus.FAVORABLE ->
@@ -170,7 +170,7 @@ fun RouteGeometryEditorMap(
                     title = "Точка ${index + 1}"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     setDraggable(true)
-                    icon?.setTint(
+                    setTintedDefaultIcon(
                         if (selectedIndex == index) {
                             android.graphics.Color.rgb(0, 95, 204)
                         } else {
@@ -269,7 +269,7 @@ fun WaypointPickerMap(
                     position = OsmGeoPoint(referencePoint.latitude, referencePoint.longitude)
                     title = "Точка маршрута ${index + 1}"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    icon?.setTint(android.graphics.Color.DKGRAY)
+                    setTintedDefaultIcon(android.graphics.Color.DKGRAY)
                 }
                 view.overlays.add(referenceMarker)
             }
@@ -280,7 +280,7 @@ fun WaypointPickerMap(
                     title = "Ключевая точка"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     setDraggable(true)
-                    icon?.setTint(android.graphics.Color.rgb(0, 95, 204))
+                    setTintedDefaultIcon(android.graphics.Color.rgb(0, 95, 204))
                     setOnMarkerDragListener(
                         object : Marker.OnMarkerDragListener {
                             override fun onMarkerDrag(marker: Marker) = Unit

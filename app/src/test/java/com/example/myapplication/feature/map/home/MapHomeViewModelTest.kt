@@ -182,6 +182,54 @@ class MapHomeViewModelTest {
         assertNull(clearedState.focusedWaypointId)
     }
 
+    @Test
+    fun `loadHome keeps selected route on plain reload`() = runTest {
+        val user = UserProfile("u1", "test@test.com", lastSyncTimestamp = 100L)
+        val firstRoute = Route(
+            id = "r1",
+            userId = user.id,
+            routeName = "First",
+            geometry = emptyList(),
+            totalDistance = 0.0,
+            routeType = RouteType.HIKING,
+            createdAt = 0L,
+            updatedAt = 10L
+        )
+        val secondRoute = firstRoute.copy(
+            id = "r2",
+            routeName = "Second",
+            updatedAt = 20L
+        )
+
+        val viewModel = MapHomeViewModel(
+            authRepository = FakeAuthRepository(user),
+            routesRepository = FakeRoutesRepository(firstRoute, secondRoute),
+            getRoutesWithWaypointCount = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(firstRoute, secondRoute),
+                waypointsRepository = FakeWaypointsRepository(
+                    countsByRouteId = emptyMap(),
+                    waypointsByRouteId = emptyMap()
+                )
+            ),
+            weatherRepository = FakeWeatherRepository(
+                bundlesByRouteId = emptyMap()
+            ),
+            waypointsRepository = FakeWaypointsRepository(
+                countsByRouteId = emptyMap(),
+                waypointsByRouteId = emptyMap()
+            )
+        )
+
+        advanceUntilIdle()
+        viewModel.selectRoute(secondRoute.id)
+
+        viewModel.loadHome()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as MapHomeUiState.Content
+        assertEquals(secondRoute.id, state.selectedRouteId)
+    }
+
     private class FakeAuthRepository(user: UserProfile?) : AuthRepository {
         private val current = MutableStateFlow(user)
         override val currentUser: StateFlow<UserProfile?> = current

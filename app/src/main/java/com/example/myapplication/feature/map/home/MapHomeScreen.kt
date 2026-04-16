@@ -1,11 +1,9 @@
 package com.example.myapplication.feature.map.home
 
 import android.Manifest
-import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.item
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -51,9 +48,9 @@ import com.example.myapplication.ui.components.MetricBadge
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
+import com.example.myapplication.ui.components.setTintedDefaultIcon
 import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
-import com.example.myapplication.ui.format.formatGeoPoint
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -476,8 +473,7 @@ fun OsmMapView(
                         WeatherConditionStatus.DANGEROUS -> android.graphics.Color.RED
                         else -> android.graphics.Color.GRAY
                     }
-                    // A simple way to tint the default marker:
-                    icon.setTint(color)
+                    setTintedDefaultIcon(color)
                 }
                 view.overlays.add(marker)
 
