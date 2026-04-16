@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
+import com.example.myapplication.ui.components.WaypointPickerMap
+import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.components.RouteMapPlaceholderCard
-import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
@@ -39,6 +39,7 @@ fun WaypointEditScreen(
     onEstimatedArrivalChange: (String) -> Unit,
     onLatitudeChange: (String) -> Unit,
     onLongitudeChange: (String) -> Unit,
+    onPickPointFromMap: (GeoPoint) -> Unit,
     onSave: () -> Unit,
     onSaved: () -> Unit,
     onRetry: () -> Unit
@@ -88,37 +89,24 @@ fun WaypointEditScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    RouteMapPlaceholderCard(
-                        subtitle = "Порядок в маршруте: ${uiState.orderIndex + 1}",
-                        details = "Координаты: ${uiState.latitudeText.ifBlank { "—" }} / ${uiState.longitudeText.ifBlank { "—" }}",
-                        geometryPreview = listOfNotNull(
-                            uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
-                                uiState.longitudeText.toDoubleOrNull()?.let { longitude ->
-                                    com.example.myapplication.ui.format.formatGeoPoint(
-                                        GeoPoint(latitude, longitude),
-                                        digits = 5
-                                    )
-                                }
-                            }
-                        ),
-                        geoPoints = listOfNotNull(
-                            uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
+                    AppSectionCard(
+                        title = "Карта точки",
+                        subtitle = "Порядок в маршруте: ${uiState.orderIndex + 1}"
+                    ) {
+                        WaypointPickerMap(
+                            point = uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
                                 uiState.longitudeText.toDoubleOrNull()?.let { longitude ->
                                     GeoPoint(latitude, longitude)
                                 }
-                            }
-                        ),
-                        markers = listOfNotNull(
-                            uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
-                                uiState.longitudeText.toDoubleOrNull()?.let { longitude ->
-                                    RouteSketchMarker(
-                                        point = GeoPoint(latitude, longitude),
-                                        isSelected = true
-                                    )
-                                }
-                            }
+                            },
+                            onPickPoint = onPickPointFromMap
                         )
-                    )
+                        Text(
+                            text = "Тап по карте ставит точку. Маркер можно перетаскивать для точной коррекции координат.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 item {
                     OutlinedTextField(
@@ -242,6 +230,7 @@ private fun WaypointEditPreview() {
             onEstimatedArrivalChange = {},
             onLatitudeChange = {},
             onLongitudeChange = {},
+            onPickPointFromMap = {},
             onSave = {},
             onSaved = {},
             onRetry = {}

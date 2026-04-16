@@ -1,7 +1,6 @@
 package com.example.myapplication.feature.route.edit
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,16 +20,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.ui.components.AppEmptyState
+import com.example.myapplication.ui.components.EditableRouteMap
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.components.RouteMapPlaceholderCard
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.format.displayLabel
@@ -48,6 +48,10 @@ fun RouteEditScreen(
     onNewLatitudeChange: (String) -> Unit,
     onNewLongitudeChange: (String) -> Unit,
     onAddGeometryPoint: () -> Unit,
+    onUpdateSelectedGeometryPoint: () -> Unit,
+    onAddGeometryPointFromMap: (GeoPoint) -> Unit,
+    onUpdateGeometryPointFromMap: (Int, GeoPoint) -> Unit,
+    onSelectGeometryPoint: (Int) -> Unit,
     onRemoveGeometryPoint: (Int) -> Unit,
     onMoveGeometryPointUp: (Int) -> Unit,
     onMoveGeometryPointDown: (Int) -> Unit,
@@ -145,19 +149,37 @@ fun RouteEditScreen(
             }
 
             item {
-                RouteMapPlaceholderCard(
-                    subtitle = uiState.routeType.displayLabel(),
-                    details = "Точек геометрии: ${uiState.geometryPointCount} · длина ${formatDistanceKm(uiState.totalDistanceKm, digits = 2)}",
-                    geometryPreview = uiState.geometryPoints.take(4).map { formatGeoPoint(it, digits = 5) },
-                    geoPoints = uiState.geometryPoints
-                )
+                AppSectionCard(
+                    title = "Карта редактирования",
+                    subtitle = uiState.routeType.displayLabel()
+                ) {
+                    EditableRouteMap(
+                        geoPoints = uiState.geometryPoints,
+                        selectedIndex = uiState.selectedGeometryPointIndex,
+                        onAddPoint = onAddGeometryPointFromMap,
+                        onMovePoint = onUpdateGeometryPointFromMap,
+                        onSelectPoint = onSelectGeometryPoint
+                    )
+                    Text(
+                        text = "Тап по карте добавляет новую точку. Перетаскивание маркера меняет координаты. Длина: ${formatDistanceKm(uiState.totalDistanceKm, digits = 2)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             item {
                 AppSectionCard(
-                    title = "Добавить опорную точку",
-                    subtitle = "Координаты ожидаются в WGS84. Широта: -90..90, долгота: -180..180."
+                    title = "Добавить или править точку",
+                    subtitle = "Координаты WGS84. Широта: -90..90, долгота: -180..180."
                 ) {
+                    if (uiState.selectedGeometryPointIndex != null) {
+                        Text(
+                            text = "Выбрана точка ${uiState.selectedGeometryPointIndex + 1}. Можно двигать маркер на карте или обновить координаты вручную.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -198,12 +220,19 @@ fun RouteEditScreen(
                             Text("Добавить точку")
                         }
                         OutlinedButton(
-                            onClick = onClearGeometry,
-                            enabled = uiState.geometryPoints.isNotEmpty(),
+                            onClick = onUpdateSelectedGeometryPoint,
+                            enabled = uiState.selectedGeometryPointIndex != null,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Очистить геометрию")
+                            Text("Обновить выбранную")
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onClearGeometry,
+                        enabled = uiState.geometryPoints.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Очистить геометрию")
                     }
                 }
             }
@@ -223,6 +252,8 @@ fun RouteEditScreen(
                     GeometryPointCard(
                         index = index,
                         point = point,
+                        isSelected = uiState.selectedGeometryPointIndex == index,
+                        onSelect = { onSelectGeometryPoint(index) },
                         canMoveUp = index > 0,
                         canMoveDown = index < uiState.geometryPoints.lastIndex,
                         onMoveUp = { onMoveGeometryPointUp(index) },
@@ -291,6 +322,8 @@ fun RouteEditScreen(
 private fun GeometryPointCard(
     index: Int,
     point: GeoPoint,
+    isSelected: Boolean,
+    onSelect: () -> Unit,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
@@ -298,13 +331,13 @@ private fun GeometryPointCard(
     onRemove: () -> Unit
 ) {
     AppSectionCard(
-        title = "${index + 1}. Опорная точка",
+        title = if (isSelected) "${index + 1}. Опорная точка · выбрана" else "${index + 1}. Опорная точка",
         subtitle = formatGeoPoint(point, digits = 5)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "Используется для расчета длины и размещения ключевых точек.",
@@ -317,6 +350,12 @@ private fun GeometryPointCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            OutlinedButton(
+                onClick = onSelect,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (isSelected) "На карте" else "Выбрать")
+            }
             OutlinedButton(
                 onClick = onMoveUp,
                 enabled = canMoveUp,
@@ -382,6 +421,10 @@ private fun RouteEditPreview() {
             onNewLatitudeChange = {},
             onNewLongitudeChange = {},
             onAddGeometryPoint = {},
+            onUpdateSelectedGeometryPoint = {},
+            onAddGeometryPointFromMap = {},
+            onUpdateGeometryPointFromMap = { _, _ -> },
+            onSelectGeometryPoint = {},
             onRemoveGeometryPoint = {},
             onMoveGeometryPointUp = {},
             onMoveGeometryPointDown = {},

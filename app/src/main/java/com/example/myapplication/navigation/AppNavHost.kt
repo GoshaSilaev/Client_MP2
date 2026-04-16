@@ -223,6 +223,10 @@ fun RoutePlannerApp() {
                 onNewLatitudeChange = viewModel::onNewLatitudeChange,
                 onNewLongitudeChange = viewModel::onNewLongitudeChange,
                 onAddGeometryPoint = viewModel::addGeometryPoint,
+                onUpdateSelectedGeometryPoint = viewModel::updateSelectedGeometryPoint,
+                onAddGeometryPointFromMap = viewModel::addGeometryPointFromMap,
+                onUpdateGeometryPointFromMap = viewModel::updateGeometryPointFromMap,
+                onSelectGeometryPoint = viewModel::selectGeometryPoint,
                 onRemoveGeometryPoint = viewModel::removeGeometryPoint,
                 onMoveGeometryPointUp = viewModel::moveGeometryPointUp,
                 onMoveGeometryPointDown = viewModel::moveGeometryPointDown,
@@ -332,6 +336,7 @@ fun RoutePlannerApp() {
                 onEstimatedArrivalChange = viewModel::onEstimatedArrivalChange,
                 onLatitudeChange = viewModel::onLatitudeChange,
                 onLongitudeChange = viewModel::onLongitudeChange,
+                onPickPointFromMap = viewModel::onMapPointPicked,
                 onSave = viewModel::save,
                 onSaved = {
                     viewModel.onSavedHandled()

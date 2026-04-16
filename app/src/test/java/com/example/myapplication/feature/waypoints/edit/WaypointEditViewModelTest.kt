@@ -1,0 +1,137 @@
+package com.example.myapplication.feature.waypoints.edit
+
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.model.GeoPoint
+import com.example.myapplication.model.Route
+import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.UserProfile
+import com.example.myapplication.model.Waypoint
+import com.example.myapplication.navigation.AppDestinations
+import com.example.myapplication.testutil.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class WaypointEditViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun `create mode seeds coordinates from route geometry`() = runTest {
+        val viewModel = WaypointEditViewModel(
+            routeId = "route-1",
+            waypointId = AppDestinations.NEW_WAYPOINT_ID,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = "route-1",
+                    userId = "user-1",
+                    routeName = "Маршрут",
+                    geometry = listOf(
+                        GeoPoint(61.33, 30.44),
+                        GeoPoint(61.55, 30.66)
+                    ),
+                    totalDistance = 0.0,
+                    routeType = RouteType.HIKING,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
+            ),
+            waypointsRepository = FakeWaypointsRepository()
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isCreateMode)
+        assertEquals("61.33", state.latitudeText)
+        assertEquals("30.44", state.longitudeText)
+        assertTrue(state.infoMessage!!.contains("маршрута"))
+    }
+
+    @Test
+    fun `map pick rewrites latitude and longitude text`() = runTest {
+        val viewModel = WaypointEditViewModel(
+            routeId = "route-1",
+            waypointId = "wp-1",
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(null),
+            waypointsRepository = FakeWaypointsRepository(
+                existing = listOf(
+                    Waypoint(
+                        id = "wp-1",
+                        routeId = "route-1",
+                        latitude = 61.10,
+                        longitude = 30.10,
+                        pointName = "Пирс",
+                        estimatedArrivalTime = null,
+                        orderIndex = 0
+                    )
+                )
+            )
+        )
+
+        advanceUntilIdle()
+        viewModel.onMapPointPicked(GeoPoint(62.01, 31.02))
+
+        val state = viewModel.uiState.value
+        assertEquals("62.01", state.latitudeText)
+        assertEquals("31.02", state.longitudeText)
+        assertTrue(state.infoMessage!!.contains("карте"))
+    }
+
+    private class FakeAuthRepository(
+        currentUser: UserProfile?
+    ) : AuthRepository {
+        private val current = MutableStateFlow(currentUser)
+        override val currentUser: StateFlow<UserProfile?> = current
+
+        override suspend fun hasActiveSession(): Boolean = current.value != null
+        override suspend fun continueAsGuest(): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun login(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun register(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
+        override suspend fun updateCurrentUserProfile(user: UserProfile) {
+            current.value = user
+        }
+        override suspend fun logout() {
+            current.value = null
+        }
+    }
+
+    private class FakeRoutesRepository(
+        private val route: Route?
+    ) : RoutesRepository {
+        override suspend fun getRoutes(userId: String): List<Route> = listOfNotNull(route)
+        override suspend fun getRouteById(userId: String, routeId: String): Route? = route
+        override suspend fun createRoute(userId: String, routeName: String, routeType: RouteType): Route {
+            throw UnsupportedOperationException()
+        }
+        override suspend fun updateRoute(route: Route): Route = route
+        override suspend fun deleteRoute(userId: String, routeId: String) = Unit
+    }
+
+    private class FakeWaypointsRepository(
+        private val existing: List<Waypoint> = emptyList()
+    ) : WaypointsRepository {
+        override suspend fun getWaypoints(routeId: String): List<Waypoint> = existing.filter { it.routeId == routeId }
+        override suspend fun getWaypointCount(routeId: String): Int = getWaypoints(routeId).size
+        override suspend fun getWaypointById(routeId: String, waypointId: String): Waypoint? {
+            return existing.firstOrNull { it.routeId == routeId && it.id == waypointId }
+        }
+        override suspend fun createWaypoint(routeId: String, pointName: String?): Waypoint = throw UnsupportedOperationException()
+        override suspend fun upsertWaypoint(waypoint: Waypoint): Waypoint = waypoint
+        override suspend fun updateWaypoint(waypoint: Waypoint): Waypoint = waypoint
+        override suspend fun moveWaypoint(routeId: String, waypointId: String, newIndex: Int): Waypoint? = null
+        override suspend fun deleteWaypoint(routeId: String, waypointId: String) = Unit
+    }
+}

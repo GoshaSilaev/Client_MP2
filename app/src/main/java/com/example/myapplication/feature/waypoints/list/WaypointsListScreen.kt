@@ -30,7 +30,7 @@ import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.components.RouteMapPlaceholderCard
+import com.example.myapplication.ui.components.OsmRoutePreviewMap
 import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.WeatherStatusBadge
@@ -95,14 +95,21 @@ fun WaypointsListScreen(
                         .padding(innerPadding)
                         .padding(16.dp)
                 ) {
-                    RouteMapPlaceholderCard(
+                    AppSectionCard(
+                        title = "Карта маршрута",
                         subtitle = uiState.routeName,
-                        details = "Маршрут готов, но ключевые точки еще не добавлены.",
-                        geometryPreview = uiState.routeGeometry.take(4).map { formatGeoPoint(it) },
-                        geoPoints = uiState.routeGeometry,
-                        markers = emptyList(),
                         modifier = Modifier.fillMaxWidth()
-                    )
+                    ) {
+                        Text(
+                            text = "Маршрут готов, но ключевые точки еще не добавлены.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OsmRoutePreviewMap(
+                            geoPoints = uiState.routeGeometry,
+                            markers = emptyList()
+                        )
+                    }
                     AppEmptyState(
                         title = "Ключевых точек пока нет",
                         message = "Добавь опорные точки маршрута, затем создай точки контроля и ETA.",
@@ -123,27 +130,34 @@ fun WaypointsListScreen(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    RouteMapPlaceholderCard(
+                    AppSectionCard(
+                        title = "Карта маршрута",
                         subtitle = uiState.routeName,
-                        details = selectedWaypoint?.let {
-                            "Выбрана точка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
-                        } ?: "Выбери точку, чтобы быстро проверить координаты и статус.",
-                        geometryPreview = uiState.routeGeometry.take(4).map { formatGeoPoint(it) },
-                        geoPoints = uiState.routeGeometry,
-                        markers = uiState.waypoints.map { item ->
-                            RouteSketchMarker(
-                                point = GeoPoint(
-                                    item.waypoint.latitude,
-                                    item.waypoint.longitude
-                                ),
-                                status = item.quickStatus,
-                                isSelected = item.waypoint.id == uiState.selectedWaypointId
-                            )
-                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
-                    )
+                    ) {
+                        Text(
+                            text = selectedWaypoint?.let {
+                                "Выбрана точка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
+                            } ?: "Выбери точку, чтобы быстро проверить координаты и статус.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OsmRoutePreviewMap(
+                            geoPoints = uiState.routeGeometry,
+                            markers = uiState.waypoints.map { item ->
+                                RouteSketchMarker(
+                                    point = GeoPoint(
+                                        item.waypoint.latitude,
+                                        item.waypoint.longitude
+                                    ),
+                                    status = item.quickStatus,
+                                    isSelected = item.waypoint.id == uiState.selectedWaypointId
+                                )
+                            }
+                        )
+                    }
 
                     Button(
                         onClick = onAddWaypoint,

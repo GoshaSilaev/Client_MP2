@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Waypoint
 import com.example.myapplication.navigation.AppDestinations
@@ -18,12 +21,11 @@ import java.util.TimeZone
 
 class WaypointEditViewModel(
     private val routeId: String,
-    private val waypointId: String
+    private val waypointId: String,
+    private val authRepository: AuthRepository = AppContainer.authRepository,
+    private val routesRepository: RoutesRepository = AppContainer.routesRepository,
+    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
 ) : ViewModel() {
-
-    private val authRepository = AppContainer.authRepository
-    private val routesRepository = AppContainer.routesRepository
-    private val waypointsRepository = AppContainer.waypointsRepository
 
     private val etaFormatter = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).apply {
         isLenient = false
@@ -110,6 +112,17 @@ class WaypointEditViewModel(
             longitudeError = null,
             errorMessage = null,
             infoMessage = null
+        )
+    }
+
+    fun onMapPointPicked(point: GeoPoint) {
+        _uiState.value = _uiState.value.copy(
+            latitudeText = point.latitude.toString(),
+            longitudeText = point.longitude.toString(),
+            latitudeError = null,
+            longitudeError = null,
+            errorMessage = null,
+            infoMessage = "Координаты выбраны на карте"
         )
     }
 

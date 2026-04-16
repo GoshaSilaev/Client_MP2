@@ -10,6 +10,7 @@ data class RouteEditUiState(
     val routeNameError: String? = null,
     val routeType: RouteType = RouteType.HIKING,
     val geometryPoints: List<GeoPoint> = emptyList(),
+    val selectedGeometryPointIndex: Int? = null,
     val newPointLatitudeText: String = "",
     val newPointLatitudeError: String? = null,
     val newPointLongitudeText: String = "",
