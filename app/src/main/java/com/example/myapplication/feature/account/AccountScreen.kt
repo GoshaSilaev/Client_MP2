@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.sync.SyncAction
@@ -29,12 +31,15 @@ import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.format.formatTimestampOrDash
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import androidx.compose.foundation.text.KeyboardOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
     uiState: AccountUiState,
     onBack: () -> Unit,
+    onEditableEmailChange: (String) -> Unit,
+    onSaveProfile: () -> Unit,
     onSyncNow: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
@@ -101,12 +106,56 @@ fun AccountScreen(
                         AppSectionCard(
                             title = "Учетная запись",
                             subtitle = if (uiState.isGuestMode) {
-                                "Сейчас открыт гостевой режим. Локальные данные сохраняются на устройстве, sync отключен."
+                                "Сейчас открыт гостевой режим. Локальные данные сохраняются на устройстве, синхронизация недоступна."
                             } else {
-                                "Сейчас работает локальный mock API контур. Sync использует local mock cloud storage внутри приложения."
+                                "Email можно обновить прямо здесь. Позже тот же экран сможет работать с серверным профилем."
                             }
                         ) {
-                            ProfileField("Email", uiState.email)
+                            ProfileField(
+                                "Режим",
+                                if (uiState.isGuestMode) "Гостевой" else "Учетная запись"
+                            )
+                            if (uiState.isGuestMode) {
+                                ProfileField("Профиль", uiState.email)
+                            } else {
+                                OutlinedTextField(
+                                    value = uiState.editableEmail,
+                                    onValueChange = onEditableEmailChange,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Email") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Email
+                                    ),
+                                    enabled = !uiState.isUpdatingProfile &&
+                                        !uiState.isSyncing &&
+                                        !uiState.isLoggingOut &&
+                                        !uiState.isExportingBackup &&
+                                        !uiState.isImportingBackup,
+                                    isError = uiState.editableEmailError != null,
+                                    supportingText = {
+                                        Text(
+                                            uiState.editableEmailError
+                                                ?: "Локальный email профиля и будущей синхронизации."
+                                        )
+                                    }
+                                )
+                                OutlinedButton(
+                                    onClick = onSaveProfile,
+                                    enabled = canSaveProfile(uiState),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp)
+                                ) {
+                                    Text(
+                                        if (uiState.isUpdatingProfile) {
+                                            "Сохранение..."
+                                        } else {
+                                            "Сохранить профиль"
+                                        }
+                                    )
+                                }
+                            }
                             ProfileField("User ID", uiState.userId)
                             ProfileField(
                                 "Последняя синхронизация",
@@ -154,7 +203,9 @@ fun AccountScreen(
                             }
                             ProfileField(
                                 "Состояние",
-                                if (uiState.isGuestMode) "Guest" else if (uiState.pendingSyncCount > 0) "Dirty" else "Clean"
+                                if (uiState.isGuestMode) "Гостевой режим"
+                                else if (uiState.pendingSyncCount > 0) "Есть локальные изменения"
+                                else "Синхронизировано"
                             )
                         }
                     }
@@ -162,8 +213,8 @@ fun AccountScreen(
                     if (!uiState.isGuestMode) {
                         item {
                             AppSectionCard(
-                                title = "Mock cloud snapshot",
-                                subtitle = "Перед sync экран показывает, что лежит локально и что уже есть в mock cloud."
+                                title = "Состояние синхронизации",
+                                subtitle = "Экран сравнивает локальные данные и сохраненный cloud snapshot."
                             ) {
                                 ProfileField(
                                     "Следующее действие",
@@ -309,7 +360,7 @@ fun AccountScreen(
                             message = if (uiState.isGuestMode) {
                                 "Гость может работать с локальными маршрутами, прогнозами и backup. Для sync нужен вход в учетную запись."
                             } else {
-                                "Текущий экран уже покрывает локальный профиль, backup и mock cloud sync. Позже сюда можно добавить реальный серверный профиль без смены навигации."
+                                "Профиль уже хранит локальные данные, backup и состояние синхронизации. Следующий шаг потом можно связать с backend без смены экрана."
                             },
                             tone = MessageTone.Neutral
                         )
@@ -417,6 +468,7 @@ private fun AccountScreenPreview() {
                 isAuthorized = true,
                 userId = "demo-user-1",
                 email = "demo@route.app",
+                editableEmail = "demo@route.app",
                 routeCount = 3,
                 waypointCount = 8,
                 routeSummaries = listOf(
@@ -425,6 +477,8 @@ private fun AccountScreenPreview() {
                 )
             ),
             onBack = {},
+            onEditableEmailChange = {},
+            onSaveProfile = {},
             onSyncNow = {},
             onExportBackup = {},
             onImportBackup = {},
@@ -437,6 +491,12 @@ private fun AccountScreenPreview() {
     }
 }
 
+private fun canSaveProfile(uiState: AccountUiState): Boolean {
+    if (uiState.isGuestMode) return false
+    if (uiState.isUpdatingProfile || uiState.isSyncing || uiState.isLoggingOut || uiState.isExportingBackup || uiState.isImportingBackup) return false
+    return uiState.editableEmail.trim().lowercase() != uiState.email.trim().lowercase()
+}
+
 private fun defaultBackupDocumentName(userId: String): String {
     val safeUserId = userId.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "user" }
     return "$safeUserId-routes-backup.json"
@@ -444,8 +504,8 @@ private fun defaultBackupDocumentName(userId: String): String {
 
 private fun describeNextSyncAction(action: SyncAction?): String {
     return when (action) {
-        SyncAction.UPLOAD -> "Выгрузка в mock cloud"
-        SyncAction.DOWNLOAD -> "Восстановление из mock cloud"
+        SyncAction.UPLOAD -> "Отправить локальные данные"
+        SyncAction.DOWNLOAD -> "Восстановить данные"
         SyncAction.NO_CHANGES -> "Изменений нет"
         null -> "Состояние еще не рассчитано"
     }
@@ -453,9 +513,9 @@ private fun describeNextSyncAction(action: SyncAction?): String {
 
 private fun syncButtonLabel(action: SyncAction?): String {
     return when (action) {
-        SyncAction.UPLOAD -> "Выгрузить в cloud"
-        SyncAction.DOWNLOAD -> "Скачать из cloud"
+        SyncAction.UPLOAD -> "Отправить данные"
+        SyncAction.DOWNLOAD -> "Восстановить данные"
         SyncAction.NO_CHANGES -> "Проверить sync"
-        null -> "Mock cloud sync"
+        null -> "Синхронизация"
     }
 }

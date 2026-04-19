@@ -435,6 +435,8 @@ fun RoutePlannerApp() {
             AccountScreen(
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
+                onEditableEmailChange = viewModel::onEditableEmailChange,
+                onSaveProfile = viewModel::saveProfile,
                 onSyncNow = viewModel::syncNow,
                 onExportBackup = viewModel::exportBackup,
                 onImportBackup = viewModel::importBackup,

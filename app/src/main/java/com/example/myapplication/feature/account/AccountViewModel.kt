@@ -33,6 +33,8 @@ class AccountViewModel(
     private val weatherRepository: WeatherRepository
 ) : ViewModel() {
 
+    private val emailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+
     constructor() : this(
         authRepository = AppContainer.authRepository,
         routeBackupRepository = AppContainer.routeBackupRepository,
@@ -52,6 +54,109 @@ class AccountViewModel(
     fun reload() {
         val currentUser = authRepository.currentUser.value ?: return
         loadAccountSnapshot(currentUser)
+    }
+
+    fun onEditableEmailChange(value: String) {
+        _uiState.update { state ->
+            state.copy(
+                editableEmail = value,
+                editableEmailError = null,
+                infoMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun saveProfile() {
+        val state = _uiState.value
+        if (!state.isAuthorized) {
+            _uiState.update { current ->
+                current.copy(errorMessage = "Активная сессия не найдена")
+            }
+            return
+        }
+        if (state.isGuestMode) {
+            _uiState.update { current ->
+                current.copy(errorMessage = "В гостевом режиме профиль не редактируется")
+            }
+            return
+        }
+        if (state.isUpdatingProfile || state.isSyncing || state.isLoggingOut || state.isExportingBackup || state.isImportingBackup) return
+
+        val normalizedEmail = state.editableEmail.trim().lowercase()
+        when {
+            normalizedEmail.isBlank() -> {
+                _uiState.update { current ->
+                    current.copy(
+                        editableEmailError = "Введите email",
+                        errorMessage = null
+                    )
+                }
+                return
+            }
+
+            !emailRegex.matches(normalizedEmail) -> {
+                _uiState.update { current ->
+                    current.copy(
+                        editableEmailError = "Введите корректный email",
+                        errorMessage = null
+                    )
+                }
+                return
+            }
+
+            normalizedEmail == state.email.trim().lowercase() -> {
+                _uiState.update { current ->
+                    current.copy(
+                        editableEmail = normalizedEmail,
+                        editableEmailError = null,
+                        infoMessage = "Изменений нет",
+                        errorMessage = null
+                    )
+                }
+                return
+            }
+        }
+
+        val currentUser = authRepository.currentUser.value
+            ?: run {
+                _uiState.update { current ->
+                    current.copy(errorMessage = "Активная сессия не найдена")
+                }
+                return
+            }
+
+        viewModelScope.launch {
+            _uiState.update { current ->
+                current.copy(
+                    isUpdatingProfile = true,
+                    editableEmail = normalizedEmail,
+                    editableEmailError = null,
+                    infoMessage = null,
+                    errorMessage = null
+                )
+            }
+
+            runCatching {
+                authRepository.updateCurrentUserProfile(
+                    currentUser.copy(email = normalizedEmail)
+                )
+            }.onSuccess {
+                _uiState.update { current ->
+                    current.copy(
+                        isUpdatingProfile = false,
+                        infoMessage = "Профиль сохранен"
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { current ->
+                    current.copy(
+                        isUpdatingProfile = false,
+                        errorMessage = error.message ?: "Не удалось обновить профиль"
+                    )
+                }
+            }
+        }
     }
 
     fun syncNow() {
@@ -378,6 +483,7 @@ class AccountViewModel(
                     isGuestMode = GuestSession.isGuest(user),
                     userId = user.id,
                     email = GuestSession.displayEmail(user),
+                    editableEmail = if (GuestSession.isGuest(user)) "" else user.email,
                     lastSyncTimestamp = if (GuestSession.isGuest(user)) null else effectiveLastSync,
                     routeCount = routes.size,
                     waypointCount = waypointCount,
@@ -408,12 +514,14 @@ class AccountViewModel(
                 )
             }.onSuccess { loadedState ->
                 _uiState.value = loadedState.copy(
+                    isUpdatingProfile = _uiState.value.isUpdatingProfile,
                     isSyncing = _uiState.value.isSyncing,
                     isExportingBackup = _uiState.value.isExportingBackup,
                     isImportingBackup = _uiState.value.isImportingBackup,
                     isLoggingOut = _uiState.value.isLoggingOut,
                     logoutCompleted = _uiState.value.logoutCompleted,
-                    infoMessage = _uiState.value.infoMessage
+                    infoMessage = _uiState.value.infoMessage,
+                    editableEmailError = _uiState.value.editableEmailError
                 )
             }.onFailure { error ->
                 _uiState.update { state ->

@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -236,8 +237,139 @@ class AccountViewModelTest {
         assertEquals(1, state.pendingSyncCount)
     }
 
+    @Test
+    fun `save profile updates local account email`() = runTest {
+        val currentUser = UserProfile(
+            id = "user-1",
+            email = "demo@route.app",
+            lastSyncTimestamp = 120L
+        )
+
+        val viewModel = AccountViewModel(
+            authRepository = FakeAuthRepository(currentUser),
+            routeBackupRepository = FakeRouteBackupRepository(),
+            userProfilesRepository = FakeUserProfilesRepository(currentUser),
+            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(),
+                waypointsRepository = FakeWaypointsRepository(emptyMap())
+            ),
+            syncRepository = FakeSyncRepository(
+                preview = SyncPreview(
+                    localSummary = SyncSnapshotSummary(
+                        routeCount = 0,
+                        waypointCount = 0,
+                        forecastCount = 0,
+                        latestContentTimestamp = null
+                    ),
+                    remoteSummary = null,
+                    suggestedAction = SyncAction.NO_CHANGES,
+                    remoteFilePath = "/tmp/mock-cloud/user-1-sync.json"
+                )
+            ),
+            weatherRepository = FakeWeatherRepository()
+        )
+
+        advanceUntilIdle()
+
+        viewModel.onEditableEmailChange("updated@route.app")
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("updated@route.app", state.email)
+        assertEquals("updated@route.app", state.editableEmail)
+        assertEquals("Профиль сохранен", state.infoMessage)
+        assertEquals(null, state.errorMessage)
+        assertFalse(state.isUpdatingProfile)
+    }
+
+    @Test
+    fun `save profile rejects invalid email`() = runTest {
+        val currentUser = UserProfile(
+            id = "user-1",
+            email = "demo@route.app",
+            lastSyncTimestamp = 120L
+        )
+
+        val viewModel = AccountViewModel(
+            authRepository = FakeAuthRepository(currentUser),
+            routeBackupRepository = FakeRouteBackupRepository(),
+            userProfilesRepository = FakeUserProfilesRepository(currentUser),
+            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(),
+                waypointsRepository = FakeWaypointsRepository(emptyMap())
+            ),
+            syncRepository = FakeSyncRepository(
+                preview = SyncPreview(
+                    localSummary = SyncSnapshotSummary(
+                        routeCount = 0,
+                        waypointCount = 0,
+                        forecastCount = 0,
+                        latestContentTimestamp = null
+                    ),
+                    remoteSummary = null,
+                    suggestedAction = SyncAction.NO_CHANGES,
+                    remoteFilePath = "/tmp/mock-cloud/user-1-sync.json"
+                )
+            ),
+            weatherRepository = FakeWeatherRepository()
+        )
+
+        advanceUntilIdle()
+
+        viewModel.onEditableEmailChange("wrong-email")
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Введите корректный email", state.editableEmailError)
+        assertEquals("demo@route.app", state.email)
+        assertFalse(state.isUpdatingProfile)
+    }
+
+    @Test
+    fun `guest mode blocks profile edit`() = runTest {
+        val guest = GuestSession.profile()
+
+        val viewModel = AccountViewModel(
+            authRepository = FakeAuthRepository(guest),
+            routeBackupRepository = FakeRouteBackupRepository(),
+            userProfilesRepository = FakeUserProfilesRepository(guest),
+            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(),
+                waypointsRepository = FakeWaypointsRepository(emptyMap())
+            ),
+            syncRepository = FakeSyncRepository(
+                preview = SyncPreview(
+                    localSummary = SyncSnapshotSummary(
+                        routeCount = 0,
+                        waypointCount = 0,
+                        forecastCount = 0,
+                        latestContentTimestamp = null
+                    ),
+                    remoteSummary = null,
+                    suggestedAction = SyncAction.NO_CHANGES,
+                    remoteFilePath = ""
+                )
+            ),
+            weatherRepository = FakeWeatherRepository()
+        )
+
+        advanceUntilIdle()
+
+        viewModel.onEditableEmailChange("new@route.app")
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("В гостевом режиме профиль не редактируется", state.errorMessage)
+        assertTrue(state.isGuestMode)
+        assertFalse(state.isUpdatingProfile)
+    }
+
     private class FakeAuthRepository(
-        currentUser: UserProfile?
+        currentUser: UserProfile?,
+        private val updateError: Throwable? = null
     ) : AuthRepository {
         private val current = MutableStateFlow(currentUser)
         override val currentUser: StateFlow<UserProfile?> = current
@@ -247,6 +379,7 @@ class AccountViewModelTest {
         override suspend fun login(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun register(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun updateCurrentUserProfile(user: UserProfile) {
+            updateError?.let { throw it }
             current.value = user
         }
         override suspend fun logout() {
