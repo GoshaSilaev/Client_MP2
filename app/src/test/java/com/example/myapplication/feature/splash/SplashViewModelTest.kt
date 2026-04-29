@@ -100,6 +100,45 @@ class SplashViewModelTest {
     }
 
     @Test
+    fun `bootstrap sync failure does not block saved local access`() = runTest {
+        val syncRepository = FakeSyncRepository(
+            failure = IllegalStateException("Нет сети")
+        )
+        val viewModel = SplashViewModel(
+            authRepository = FakeAuthRepository(
+                currentUser = UserProfile(
+                    id = "user-1",
+                    email = "demo@route.app",
+                    lastSyncTimestamp = null
+                )
+            ),
+            settingsRepository = FakeSettingsRepository(),
+            syncRepository = syncRepository,
+            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(
+                    Route(
+                        id = "route-1",
+                        userId = "user-1",
+                        routeName = "Локальный маршрут",
+                        geometry = emptyList(),
+                        totalDistance = 0.0,
+                        routeType = RouteType.HIKING,
+                        createdAt = 1L,
+                        updatedAt = 2L
+                    )
+                ),
+                waypointsRepository = FakeWaypointsRepository()
+            )
+        )
+
+        advanceUntilIdle()
+
+        assertEquals(SplashDestination.ROUTES, viewModel.uiState.value.destination)
+        assertEquals("Нет сети", viewModel.uiState.value.errorMessage)
+        assertEquals(1, syncRepository.syncCalls)
+    }
+
+    @Test
     fun `account with local routes and sync timestamp skips bootstrap sync`() = runTest {
         val syncRepository = FakeSyncRepository()
         val viewModel = SplashViewModel(
@@ -180,11 +219,14 @@ class SplashViewModelTest {
         override suspend fun setMockForecastMode(mode: MockForecastMode) = Unit
     }
 
-    private class FakeSyncRepository : SyncRepository {
+    private class FakeSyncRepository(
+        private val failure: Throwable? = null
+    ) : SyncRepository {
         var syncCalls: Int = 0
 
         override suspend fun syncAll(): Result<SyncResult> {
             syncCalls += 1
+            if (failure != null) return Result.failure(failure)
             return Result.success(
                 SyncResult(
                     action = SyncAction.NO_CHANGES,

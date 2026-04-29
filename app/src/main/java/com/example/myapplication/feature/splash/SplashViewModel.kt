@@ -45,17 +45,22 @@ class SplashViewModel(
 
                 val currentUser = authRepository.currentUser.value
                     ?: throw IllegalStateException("Активная сессия не восстановлена")
+                var syncErrorMessage: String? = null
                 if (!GuestSession.isGuest(currentUser) && shouldBootstrapSync(currentUser.id, currentUser.lastSyncTimestamp)) {
                     _uiState.value = SplashUiState(
                         isLoading = true,
                         statusMessage = "Восстанавливаем маршруты и точки из синхронизации..."
                     )
-                    syncRepository.syncAll().getOrThrow()
+                    syncRepository.syncAll()
+                        .onFailure { error ->
+                            syncErrorMessage = error.message ?: "Не удалось выполнить синхронизацию"
+                        }
                 }
 
                 SplashUiState(
                     isLoading = false,
-                    destination = SplashDestination.ROUTES
+                    destination = SplashDestination.ROUTES,
+                    errorMessage = syncErrorMessage
                 )
             }.onSuccess { state ->
                 _uiState.value = state
