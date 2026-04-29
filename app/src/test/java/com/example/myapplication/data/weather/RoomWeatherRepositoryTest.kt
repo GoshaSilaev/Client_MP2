@@ -11,6 +11,7 @@ import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
 import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.remote.api.ForecastApi
 import com.example.myapplication.data.remote.dto.BackendWeatherForecastDto
+import com.example.myapplication.data.remote.dto.ForecastProviderErrorResponseDto
 import com.example.myapplication.data.remote.dto.ForecastByWaypointsRequestDto
 import com.example.myapplication.data.remote.dto.WaypointForecastResponseDto
 import com.example.myapplication.data.settings.AppSettings
@@ -84,6 +85,42 @@ class RoomWeatherRepositoryTest {
     }
 
     @Test
+    fun `account refresh keeps stored forecast when backend returns empty bundle`() = runTest {
+        val fixture = WeatherRepositoryFixture(
+            user = UserProfile(id = "user-1", email = "user@example.com")
+        )
+        fixture.weatherForecastDao.upsertAll(
+            listOf(storedForecastEntity(id = "stored-forecast-1", waypointId = "wp-1"))
+        )
+        fixture.forecastApi.responses = listOf(
+            WaypointForecastResponseDto(
+                clientWaypointId = "wp-1",
+                pointName = "Camp",
+                latitude = 60.1,
+                longitude = 30.2,
+                estimatedArrivalTime = "2026-01-01T10:00:00Z",
+                aggregatedForecast = null,
+                forecastsBySource = emptyList(),
+                providerErrors = listOf(
+                    ForecastProviderErrorResponseDto(
+                        sourceName = "Backend",
+                        message = "empty forecast"
+                    )
+                )
+            )
+        )
+
+        val bundles = fixture.repository.refreshForecastByRouteId("route-1")
+        val stored = fixture.weatherForecastDao.getByWaypointId("wp-1")
+
+        assertEquals(1, bundles.size)
+        assertEquals("stored-forecast-1", bundles.single().aggregatedForecast?.id)
+        assertTrue(bundles.single().isStale)
+        assertEquals(1, stored.size)
+        assertEquals("stored-forecast-1", stored.single().id)
+    }
+
+    @Test
     fun `guest mode keeps local mock forecast generation`() = runTest {
         val fixture = WeatherRepositoryFixture(user = GuestSession.profile())
 
@@ -143,6 +180,32 @@ class RoomWeatherRepositoryTest {
             requests += request
             return responses
         }
+    }
+
+    private fun storedForecastEntity(
+        id: String,
+        waypointId: String
+    ): WeatherForecastEntity {
+        return WeatherForecastEntity(
+            id = id,
+            waypointId = waypointId,
+            forecastTime = 1_767_261_600_000L,
+            temperatureC = 6.0,
+            windSpeedMs = 3.0,
+            windDirectionDeg = 180,
+            precipitationProbabilityPct = 10,
+            precipitationIntensityMmH = null,
+            pressureHpa = 1012.0,
+            waveHeightM = null,
+            wavePeriodSeconds = null,
+            sourceType = "AGGREGATED",
+            sourceName = "Stored Aggregator",
+            lastUpdated = 1_767_261_000_000L,
+            conditionStatus = "FAVORABLE",
+            statusExplanation = null,
+            isPartialData = false,
+            partialDataExplanation = null
+        )
     }
 
     private class FakeAuthRepository(user: UserProfile) : AuthRepository {

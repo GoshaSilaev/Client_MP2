@@ -206,13 +206,25 @@ class RoomWeatherRepository(
 
         return runCatching {
             val remoteBundles = dataSource.requestForecastByWaypoints(waypoints)
-            remoteBundles.forEach { bundle -> persistBundle(bundle) }
+            remoteBundles
+                .filter { bundle -> bundle.hasForecastData() }
+                .forEach { bundle -> persistBundle(bundle) }
             val bundlesByWaypointId = remoteBundles.associateBy { bundle -> bundle.waypointId }
             waypoints.map { waypoint ->
-                bundlesByWaypointId[waypoint.id] ?: loadStoredBundleOrFallback(
-                    waypointId = waypoint.id,
-                    message = "Backend не вернул прогноз для точки. Показана последняя сохраненная версия."
-                )
+                val remoteBundle = bundlesByWaypointId[waypoint.id]
+                when {
+                    remoteBundle == null -> loadStoredBundleOrFallback(
+                        waypointId = waypoint.id,
+                        message = "Backend не вернул прогноз для точки. Показана последняя сохраненная версия."
+                    )
+
+                    remoteBundle.hasForecastData() -> remoteBundle
+
+                    else -> loadStoredBundleOrFallback(
+                        waypointId = waypoint.id,
+                        message = "Backend вернул пустой прогноз для точки. Показана последняя сохраненная версия."
+                    )
+                }
             }
         }.getOrElse {
             waypoints.map { waypoint ->
@@ -227,6 +239,10 @@ class RoomWeatherRepository(
     private fun shouldUseBackendForecasts(): Boolean {
         val currentUser = authRepository?.currentUser?.value ?: return false
         return !GuestSession.isGuest(currentUser) && backendForecastDataSource != null
+    }
+
+    private fun WaypointForecastBundle.hasForecastData(): Boolean {
+        return aggregatedForecast != null || sourceForecasts.isNotEmpty()
     }
 
     private suspend fun loadStoredBundleOrFallback(
