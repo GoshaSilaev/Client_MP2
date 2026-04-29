@@ -2,6 +2,7 @@ package com.example.myapplication.data.sync
 
 import com.example.myapplication.data.backup.RouteBackupRoute
 import com.example.myapplication.data.backup.RouteBackupWaypoint
+import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.remote.BackendGeometryMapper
 import com.example.myapplication.data.remote.dto.RouteResponseDto
 import com.example.myapplication.data.remote.dto.WaypointResponseDto
@@ -107,5 +108,20 @@ class BackendSyncMappersTest {
         assertEquals("server-wp-1", waypoint.id)
         assertEquals("local-route-2", waypoint.routeId)
         assertEquals(1_767_268_800_000L, waypoint.estimatedArrivalTime)
+    }
+
+    @Test
+    fun `route deletion maps to backend delete request`() {
+        val request = RouteDeletionEntity(
+            clientRouteId = "local-route-3",
+            userId = "user-1",
+            remoteRouteId = "server-route-3",
+            baseUpdatedAt = 1_767_261_600_000L,
+            deletedAt = 1_767_261_700_000L
+        ).toSyncDeleteRequestDto()
+
+        assertEquals("local-route-3", request.clientRouteId)
+        assertEquals("server-route-3", request.routeId)
+        assertEquals("2026-01-01T10:00:00.000Z", request.baseUpdatedAt)
     }
 }

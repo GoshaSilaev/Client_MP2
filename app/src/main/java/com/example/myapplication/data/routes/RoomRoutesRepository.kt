@@ -1,6 +1,8 @@
 package com.example.myapplication.data.routes
 
+import com.example.myapplication.data.local.db.dao.RouteDeletionDao
 import com.example.myapplication.data.local.db.dao.RouteDao
+import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
 import com.example.myapplication.data.local.seed.DemoSeedInitializer
@@ -10,6 +12,7 @@ import kotlinx.coroutines.delay
 
 class RoomRoutesRepository(
     private val routeDao: RouteDao,
+    private val routeDeletionDao: RouteDeletionDao,
     private val demoSeedInitializer: DemoSeedInitializer
 ) : RoutesRepository {
 
@@ -54,6 +57,20 @@ class RoomRoutesRepository(
 
     override suspend fun deleteRoute(userId: String, routeId: String) {
         delay(220)
+        val route = routeDao.getRouteById(userId, routeId)?.toDomain()
+        val remoteId = route?.remoteId
+        val remoteUpdatedAt = route?.remoteUpdatedAt
+        if (remoteId != null && remoteUpdatedAt != null) {
+            routeDeletionDao.upsert(
+                RouteDeletionEntity(
+                    clientRouteId = route.id,
+                    userId = userId,
+                    remoteRouteId = remoteId,
+                    baseUpdatedAt = remoteUpdatedAt,
+                    deletedAt = System.currentTimeMillis()
+                )
+            )
+        }
         routeDao.deleteByUserIdAndRouteId(userId, routeId)
     }
 }

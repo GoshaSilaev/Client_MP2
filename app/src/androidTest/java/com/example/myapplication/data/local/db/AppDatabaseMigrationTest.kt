@@ -13,7 +13,7 @@ import java.io.File
 class AppDatabaseMigrationTest {
 
     @Test
-    fun migrate2To7_addsWeatherMetadataColumns_andKeepsExistingRow() {
+    fun migrate2To8_addsWeatherMetadataColumns_andKeepsExistingRow() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbFile = context.getDatabasePath(TEST_DB_NAME)
         if (dbFile.exists()) {
@@ -33,7 +33,8 @@ class AppDatabaseMigrationTest {
             AppDatabase.MIGRATION_3_4,
             AppDatabase.MIGRATION_4_5,
             AppDatabase.MIGRATION_5_6,
-            AppDatabase.MIGRATION_6_7
+            AppDatabase.MIGRATION_6_7,
+            AppDatabase.MIGRATION_7_8
         )
             .build()
 

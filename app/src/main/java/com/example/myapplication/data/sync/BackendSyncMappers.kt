@@ -1,9 +1,11 @@
 package com.example.myapplication.data.sync
 
 import com.example.myapplication.data.backup.RouteBackupRoute
+import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.remote.BackendGeometryMapper
 import com.example.myapplication.data.remote.BackendTime
 import com.example.myapplication.data.remote.dto.RouteResponseDto
+import com.example.myapplication.data.remote.dto.SyncRouteDeleteRequestDto
 import com.example.myapplication.data.remote.dto.SyncRouteUpsertRequestDto
 import com.example.myapplication.data.remote.dto.WaypointRequestDto
 import com.example.myapplication.data.remote.dto.WaypointResponseDto
@@ -22,6 +24,14 @@ fun RouteBackupRoute.toSyncUpsertRequestDto(): SyncRouteUpsertRequestDto {
         waypoints = waypoints
             .sortedBy { item -> item.waypoint.orderIndex }
             .map { item -> item.waypoint.toWaypointRequestDto() }
+    )
+}
+
+fun RouteDeletionEntity.toSyncDeleteRequestDto(): SyncRouteDeleteRequestDto {
+    return SyncRouteDeleteRequestDto(
+        clientRouteId = clientRouteId,
+        routeId = remoteRouteId,
+        baseUpdatedAt = BackendTime.formatMillis(baseUpdatedAt)
     )
 }
 

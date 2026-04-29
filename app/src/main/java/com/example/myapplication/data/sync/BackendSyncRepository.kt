@@ -6,8 +6,10 @@ import com.example.myapplication.data.backup.RouteBackupRoute
 import com.example.myapplication.data.backup.RouteBackupSnapshot
 import com.example.myapplication.data.backup.RouteBackupWaypoint
 import com.example.myapplication.data.backup.RouteSnapshotStore
+import com.example.myapplication.data.local.db.dao.RouteDeletionDao
 import com.example.myapplication.data.local.db.dao.RouteDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
+import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
 import com.example.myapplication.data.remote.BackendTime
@@ -25,6 +27,7 @@ class BackendSyncRepository(
     private val userProfilesRepository: UserProfilesRepository,
     private val routeSnapshotStore: RouteSnapshotStore,
     private val routeDao: RouteDao,
+    private val routeDeletionDao: RouteDeletionDao,
     private val waypointDao: WaypointDao
 ) : SyncRepository {
 
@@ -34,6 +37,7 @@ class BackendSyncRepository(
                 ?: throw IllegalStateException("Активная сессия не найдена")
             val localSnapshot = routeSnapshotStore.buildSnapshot(currentUser.id).withoutForecasts()
             val localSummary = routeSnapshotStore.summarize(localSnapshot)
+            val pendingDeletes = routeDeletionDao.getByUserId(currentUser.id)
 
             if (GuestSession.isGuest(currentUser)) {
                 return@runCatching SyncPreview(
@@ -49,10 +53,14 @@ class BackendSyncRepository(
             SyncPreview(
                 localSummary = localSummary,
                 remoteSummary = remoteSummary,
-                suggestedAction = MockSyncPlanResolver.resolve(
-                    local = localSummary,
-                    remote = remoteSummary
-                ),
+                suggestedAction = if (pendingDeletes.isNotEmpty()) {
+                    SyncAction.UPLOAD
+                } else {
+                    MockSyncPlanResolver.resolve(
+                        local = localSummary,
+                        remote = remoteSummary
+                    )
+                },
                 remoteFilePath = BACKEND_SYNC_PATH
             )
         }
@@ -68,14 +76,20 @@ class BackendSyncRepository(
 
             val localSnapshot = routeSnapshotStore.buildSnapshot(currentUser.id).withoutForecasts()
             val localSummary = routeSnapshotStore.summarize(localSnapshot)
+            val pendingDeletes = routeDeletionDao.getByUserId(currentUser.id)
             val remote = syncApi.getRoutes()
             val remoteSummary = summarizeRemote(remote)
-            val action = MockSyncPlanResolver.resolve(local = localSummary, remote = remoteSummary)
+            val action = if (pendingDeletes.isNotEmpty()) {
+                SyncAction.UPLOAD
+            } else {
+                MockSyncPlanResolver.resolve(local = localSummary, remote = remoteSummary)
+            }
 
             val localRouteIdsByRemoteId = mutableMapOf<String, String>()
             val appliedRemote = when (action) {
                 SyncAction.UPLOAD -> {
                     localRouteIdsByRemoteId.putAll(pushLocalRoutes(localSnapshot))
+                    pushLocalDeletes(currentUser.id, pendingDeletes)
                     syncApi.getRoutes()
                 }
 
@@ -106,6 +120,29 @@ class BackendSyncRepository(
                 forecastCount = appliedSummary.forecastCount,
                 completedAt = completedAt,
                 remoteFilePath = BACKEND_SYNC_PATH
+            )
+        }
+    }
+
+    private suspend fun pushLocalDeletes(
+        userId: String,
+        deletions: List<RouteDeletionEntity>
+    ) {
+        if (deletions.isEmpty()) return
+        val response = syncApi.deleteRoutes(
+            deletions.map { deletion -> deletion.toSyncDeleteRequestDto() }
+        )
+        val conflicts = response.results.filter { result -> result.status != "APPLIED" }
+        if (conflicts.isNotEmpty()) {
+            val details = conflicts.joinToString { result ->
+                result.conflictCode ?: result.clientRouteId
+            }
+            throw IllegalStateException("Конфликт удаления при синхронизации: $details")
+        }
+        response.results.forEach { result ->
+            routeDeletionDao.deleteByUserIdAndClientRouteId(
+                userId = userId,
+                clientRouteId = result.clientRouteId
             )
         }
     }

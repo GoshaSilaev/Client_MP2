@@ -8,10 +8,12 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.myapplication.data.local.db.converter.GeoPointListConverter
+import com.example.myapplication.data.local.db.dao.RouteDeletionDao
 import com.example.myapplication.data.local.db.dao.RouteDao
 import com.example.myapplication.data.local.db.dao.UserProfileDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.dao.WeatherForecastDao
+import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.entity.RouteEntity
 import com.example.myapplication.data.local.db.entity.UserProfileEntity
 import com.example.myapplication.data.local.db.entity.WaypointEntity
@@ -21,10 +23,11 @@ import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
     entities = [
         UserProfileEntity::class,
         RouteEntity::class,
+        RouteDeletionEntity::class,
         WaypointEntity::class,
         WeatherForecastEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(GeoPointListConverter::class)
@@ -32,6 +35,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun userProfileDao(): UserProfileDao
     abstract fun routeDao(): RouteDao
+    abstract fun routeDeletionDao(): RouteDeletionDao
     abstract fun waypointDao(): WaypointDao
     abstract fun weatherForecastDao(): WeatherForecastDao
 
@@ -165,6 +169,34 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS route_deletions (
+                        clientRouteId TEXT NOT NULL,
+                        userId TEXT NOT NULL,
+                        remoteRouteId TEXT NOT NULL,
+                        baseUpdatedAt INTEGER NOT NULL,
+                        deletedAt INTEGER NOT NULL,
+                        PRIMARY KEY(clientRouteId)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS index_route_deletions_userId
+                    ON route_deletions(userId)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS index_route_deletions_remoteRouteId
+                    ON route_deletions(remoteRouteId)
+                    """.trimIndent()
+                )
+            }
+        }
 
         fun create(context: Context): AppDatabase {
             return Room.databaseBuilder(
@@ -177,7 +209,8 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_3_4,
                 MIGRATION_4_5,
                 MIGRATION_5_6,
-                MIGRATION_6_7
+                MIGRATION_6_7,
+                MIGRATION_7_8
             )
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
