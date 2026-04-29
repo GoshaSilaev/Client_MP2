@@ -100,4 +100,63 @@ class RouteBackupJsonCodecTest {
             decoded.routes.first().waypoints.first().forecasts.first().partialDataExplanation
         )
     }
+
+    @Test
+    fun `encode and decode keep nullable core weather fields`() {
+        val forecast = WeatherForecast(
+            id = "wf-null",
+            waypointId = "wp-1",
+            forecastTime = 300,
+            temperatureC = null,
+            windSpeedMs = null,
+            windDirectionDeg = null,
+            precipitationProbabilityPct = null,
+            precipitationIntensityMmH = null,
+            pressureHpa = null,
+            sourceType = "AGGREGATED",
+            sourceName = null,
+            lastUpdated = 250,
+            conditionStatus = WeatherConditionStatus.FAVORABLE,
+            isPartialData = true
+        )
+        val snapshot = RouteBackupSnapshot(
+            exportedAt = 1,
+            sourceUserId = "user-1",
+            routes = listOf(
+                RouteBackupRoute(
+                    route = Route(
+                        id = "route-1",
+                        userId = "user-1",
+                        routeName = "Route",
+                        createdAt = 1,
+                        updatedAt = 1
+                    ),
+                    waypoints = listOf(
+                        RouteBackupWaypoint(
+                            waypoint = Waypoint(
+                                id = "wp-1",
+                                routeId = "route-1",
+                                latitude = 60.0,
+                                longitude = 30.0,
+                                pointName = "Camp",
+                                orderIndex = 0
+                            ),
+                            forecasts = listOf(forecast)
+                        )
+                    )
+                )
+            )
+        )
+
+        val decodedForecast = RouteBackupJsonCodec.decode(RouteBackupJsonCodec.encode(snapshot))
+            .routes.single()
+            .waypoints.single()
+            .forecasts.single()
+
+        assertNull(decodedForecast.temperatureC)
+        assertNull(decodedForecast.windSpeedMs)
+        assertNull(decodedForecast.windDirectionDeg)
+        assertNull(decodedForecast.precipitationProbabilityPct)
+        assertNull(decodedForecast.pressureHpa)
+    }
 }

@@ -213,7 +213,7 @@ fun RoutePlannerApp() {
                 onOpenRouteForecast = { currentRouteId ->
                     navController.navigate(AppDestinations.routeForecast(currentRouteId))
                 },
-                onRequestForecast = viewModel::requestForecastMock,
+                onRequestForecast = viewModel::requestForecast,
                 onRetry = viewModel::loadRoute
             )
         }

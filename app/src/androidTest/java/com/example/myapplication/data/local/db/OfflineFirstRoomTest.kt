@@ -48,9 +48,9 @@ class OfflineFirstRoomTest {
             id = "route1",
             userId = "user1",
             routeName = "Offline Route",
-            geometryJson = "[]",
+            geometry = emptyList(),
             totalDistance = 15.0,
-            routeType = RouteType.HIKING,
+            routeType = RouteType.HIKING.name,
             createdAt = 1000L,
             updatedAt = 1000L
         )
@@ -68,9 +68,9 @@ class OfflineFirstRoomTest {
             id = "route1",
             userId = "user1",
             routeName = "Offline Route",
-            geometryJson = "[]",
+            geometry = emptyList(),
             totalDistance = 15.0,
-            routeType = RouteType.HIKING,
+            routeType = RouteType.HIKING.name,
             createdAt = 1000L,
             updatedAt = 1000L
         )

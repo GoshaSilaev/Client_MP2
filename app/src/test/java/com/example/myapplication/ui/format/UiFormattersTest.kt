@@ -23,6 +23,14 @@ class UiFormattersTest {
     }
 
     @Test
+    fun `nullable weather values show no data`() {
+        assertEquals("Нет данных", formatTemperature(null, useImperialUnits = false))
+        assertEquals("Нет данных", formatWindSpeed(null, useImperialUnits = false))
+        assertEquals("Нет данных", formatPressure(null))
+        assertEquals("Нет данных", formatPercent(null))
+    }
+
+    @Test
     fun `route type label stays user friendly`() {
         assertEquals("Пеший / автономный", RouteType.HIKING.displayLabel())
         assertEquals("Водный", RouteType.WATER.displayLabel())

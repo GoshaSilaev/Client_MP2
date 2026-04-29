@@ -70,11 +70,11 @@ class RouteDetailsViewModel(
         }
     }
 
-    fun requestForecastMock() {
+    fun requestForecast() {
         val state = _uiState.value as? RouteDetailsUiState.Content ?: return
         viewModelScope.launch {
             _uiState.value = state.copy(
-                isMockRequestInProgress = true,
+                isForecastRequestInProgress = true,
                 infoMessage = null
             )
             runCatching { refreshRouteForecastUseCase(routeId) }
@@ -86,7 +86,7 @@ class RouteDetailsViewModel(
                         weatherSummary = summary.summaryText,
                         isWeatherStale = summary.isStale,
                         waypointStatuses = buildWaypointStatusMap(bundles),
-                        isMockRequestInProgress = false,
+                        isForecastRequestInProgress = false,
                         infoMessage = if (bundles.isEmpty()) {
                             "Нет ключевых точек для запроса прогноза"
                         } else if (staleCount > 0) {

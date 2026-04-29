@@ -66,9 +66,11 @@ class RoutesListViewModelTest {
         override suspend fun getForecastByWaypointId(waypointId: String) = null
     }
 
-    class FakeWaypointsRepository : com.example.myapplication.data.waypoints.WaypointsRepository {
+    class FakeWaypointsRepository(
+        private val waypointCountByRouteId: Map<String, Int> = emptyMap()
+    ) : com.example.myapplication.data.waypoints.WaypointsRepository {
         override suspend fun getWaypoints(routeId: String) = emptyList<com.example.myapplication.model.Waypoint>()
-        override suspend fun getWaypointCount(routeId: String) = 0
+        override suspend fun getWaypointCount(routeId: String) = waypointCountByRouteId[routeId] ?: 0
         override suspend fun getWaypointById(routeId: String, waypointId: String) = null
         override suspend fun createWaypoint(routeId: String, pointName: String?) = throw NotImplementedError()
         override suspend fun upsertWaypoint(waypoint: com.example.myapplication.model.Waypoint) = waypoint
@@ -137,7 +139,7 @@ class RoutesListViewModelTest {
         val authRepo = FakeAuthRepository(user)
         val route = Route("r1", "u1", "Test Route", emptyList(), 0.0, RouteType.HIKING, 0L, 50L)
         val routesRepo = FakeRoutesRepository(listOf(route))
-        val waypointsRepo = FakeWaypointsRepository()
+        val waypointsRepo = FakeWaypointsRepository(mapOf(route.id to 1))
         val weatherRepo = FakeWeatherRepository(
             bundlesByRouteId = mapOf(
                 route.id to listOf(

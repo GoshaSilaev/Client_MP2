@@ -31,6 +31,7 @@ import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatPressure
 import com.example.myapplication.ui.format.formatPrecipitationIntensity
+import com.example.myapplication.ui.format.formatPercent
 import com.example.myapplication.ui.format.formatTemperature
 import com.example.myapplication.ui.format.formatTimestamp
 import com.example.myapplication.ui.format.formatWaveHeight
@@ -215,8 +216,8 @@ private fun ForecastDetailsCard(
     ) {
         WeatherField("Температура", formatTemperature(forecast.temperatureC, useImperialUnits))
         WeatherField("Скорость ветра", formatWindSpeed(forecast.windSpeedMs, useImperialUnits))
-        WeatherField("Направление ветра", "${forecast.windDirectionDeg}° (${directionLabel(forecast.windDirectionDeg)})")
-        WeatherField("Вероятность осадков", "${forecast.precipitationProbabilityPct}%")
+        WeatherField("Направление ветра", formatWindDirection(forecast.windDirectionDeg))
+        WeatherField("Вероятность осадков", formatPercent(forecast.precipitationProbabilityPct))
         WeatherField(
             "Интенсивность осадков",
             formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)
@@ -253,11 +254,11 @@ private fun SourceForecastCard(
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                text = "Ветер: ${formatWindSpeed(forecast.windSpeedMs, useImperialUnits)} · ${forecast.windDirectionDeg}° (${directionLabel(forecast.windDirectionDeg)})",
+                text = "Ветер: ${formatWindSpeed(forecast.windSpeedMs, useImperialUnits)} · ${formatWindDirection(forecast.windDirectionDeg)}",
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                text = "Осадки: ${forecast.precipitationProbabilityPct}% · ${formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)}",
+                text = "Осадки: ${formatPercent(forecast.precipitationProbabilityPct)} · ${formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)}",
                 style = MaterialTheme.typography.bodySmall
             )
             if (routeType == RouteType.WATER) {
@@ -302,6 +303,11 @@ private fun WeatherField(label: String, value: String) {
             fontWeight = FontWeight.Medium
         )
     }
+}
+
+private fun formatWindDirection(degrees: Int?): String {
+    if (degrees == null) return "Нет данных"
+    return "$degrees° (${directionLabel(degrees)})"
 }
 
 private fun directionLabel(degrees: Int): String {

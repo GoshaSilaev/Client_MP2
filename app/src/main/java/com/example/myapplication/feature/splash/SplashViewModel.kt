@@ -48,7 +48,7 @@ class SplashViewModel(
                 if (!GuestSession.isGuest(currentUser) && shouldBootstrapSync(currentUser.id, currentUser.lastSyncTimestamp)) {
                     _uiState.value = SplashUiState(
                         isLoading = true,
-                        statusMessage = "Восстанавливаем маршруты и точки из mock cloud..."
+                        statusMessage = "Восстанавливаем маршруты и точки из синхронизации..."
                     )
                     syncRepository.syncAll().getOrThrow()
                 }
@@ -63,7 +63,7 @@ class SplashViewModel(
                 .onFailure { error ->
                     _uiState.value = SplashUiState(
                         isLoading = false,
-                        errorMessage = error.message ?: "Не удалось проверить mock-сессию"
+                        errorMessage = error.message ?: "Не удалось проверить сессию"
                     )
                 }
         }

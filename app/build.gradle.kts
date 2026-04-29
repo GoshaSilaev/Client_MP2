@@ -20,6 +20,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField(
+            "String",
+            "BACKEND_BASE_URL",
+            "\"http://10.0.2.2:8080/\""
+        )
     }
 
     buildTypes {
@@ -57,6 +62,10 @@ dependencies {
     implementation(libs.org.json)
     implementation(libs.osmdroid)
     implementation(libs.androidx.security.crypto.ktx)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging.interceptor)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)

@@ -183,11 +183,11 @@ fun RouteDetailsScreen(
                             )
                             OutlinedButton(
                                 onClick = onRequestForecast,
-                                enabled = !uiState.isMockRequestInProgress,
+                                enabled = !uiState.isForecastRequestInProgress,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    if (uiState.isMockRequestInProgress) {
+                                    if (uiState.isForecastRequestInProgress) {
                                         "Обновление прогноза..."
                                     } else {
                                         "Обновить прогноз"

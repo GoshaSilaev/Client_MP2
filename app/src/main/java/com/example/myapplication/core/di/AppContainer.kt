@@ -3,7 +3,7 @@ package com.example.myapplication.core.di
 import android.content.Context
 import com.example.myapplication.data.auth.AuthSessionStore
 import com.example.myapplication.data.auth.AuthRepository
-import com.example.myapplication.data.auth.FakeAuthRepository
+import com.example.myapplication.data.auth.BackendAuthRepository
 import com.example.myapplication.data.auth.MockAccountStore
 import com.example.myapplication.data.auth.SecureMockAccountStore
 import com.example.myapplication.data.backup.LocalRouteBackupRepository
@@ -13,6 +13,7 @@ import com.example.myapplication.data.local.db.AppDatabase
 import com.example.myapplication.data.local.seed.DemoSeedInitializer
 import com.example.myapplication.data.routes.RoomRoutesRepository
 import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.remote.BackendApiFactory
 import com.example.myapplication.data.settings.DataStoreSettingsRepository
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.sync.FakeSyncRepository
@@ -23,6 +24,7 @@ import com.example.myapplication.data.waypoints.RoomWaypointsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.RoomWeatherRepository
 import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.data.weather.remote.BackendForecastDataSource
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
 import com.example.myapplication.domain.usecase.RefreshRouteForecastUseCase
@@ -60,6 +62,10 @@ object AppContainer {
         SecureMockAccountStore(requireContext())
     }
 
+    private val backendApiFactory: BackendApiFactory by lazy {
+        BackendApiFactory(sessionStore = authSessionStore)
+    }
+
     private val demoSeedInitializer: DemoSeedInitializer by lazy {
         DemoSeedInitializer(
             routeDao = database.routeDao(),
@@ -73,9 +79,9 @@ object AppContainer {
     }
 
     val authRepository: AuthRepository by lazy {
-        FakeAuthRepository(
+        BackendAuthRepository(
+            authApi = backendApiFactory.authApi,
             sessionStore = authSessionStore,
-            mockAccountStore = mockAccountStore,
             userProfilesRepository = userProfilesRepository
         )
     }
@@ -97,8 +103,14 @@ object AppContainer {
             routeDao = database.routeDao(),
             waypointDao = database.waypointDao(),
             weatherForecastDao = database.weatherForecastDao(),
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            authRepository = authRepository,
+            backendForecastDataSource = backendForecastDataSource
         )
+    }
+
+    private val backendForecastDataSource: BackendForecastDataSource by lazy {
+        BackendForecastDataSource(forecastApi = backendApiFactory.forecastApi)
     }
 
     val routeBackupRepository: RouteBackupRepository by lazy {

@@ -95,12 +95,12 @@ object RouteBackupJsonCodec {
                                 .put("id", forecast.id)
                                 .put("waypointId", forecast.waypointId)
                                 .put("forecastTime", forecast.forecastTime)
-                                .put("temperatureC", forecast.temperatureC)
-                                .put("windSpeedMs", forecast.windSpeedMs)
-                                .put("windDirectionDeg", forecast.windDirectionDeg)
-                                .put("precipitationProbabilityPct", forecast.precipitationProbabilityPct)
+                                .putNullable("temperatureC", forecast.temperatureC)
+                                .putNullable("windSpeedMs", forecast.windSpeedMs)
+                                .putNullable("windDirectionDeg", forecast.windDirectionDeg)
+                                .putNullable("precipitationProbabilityPct", forecast.precipitationProbabilityPct)
                                 .putNullable("precipitationIntensityMmH", forecast.precipitationIntensityMmH)
-                                .put("pressureHpa", forecast.pressureHpa)
+                                .putNullable("pressureHpa", forecast.pressureHpa)
                                 .putNullable("waveHeightM", forecast.waveHeightM)
                                 .putNullable("wavePeriodSeconds", forecast.wavePeriodSeconds)
                                 .put("sourceType", forecast.sourceType)
@@ -172,12 +172,12 @@ object RouteBackupJsonCodec {
                 id = item.getString("id"),
                 waypointId = item.getString("waypointId"),
                 forecastTime = item.getLong("forecastTime"),
-                temperatureC = item.getDouble("temperatureC"),
-                windSpeedMs = item.getDouble("windSpeedMs"),
-                windDirectionDeg = item.getInt("windDirectionDeg"),
-                precipitationProbabilityPct = item.getInt("precipitationProbabilityPct"),
+                temperatureC = item.optNullableDouble("temperatureC"),
+                windSpeedMs = item.optNullableDouble("windSpeedMs"),
+                windDirectionDeg = item.optNullableInt("windDirectionDeg"),
+                precipitationProbabilityPct = item.optNullableInt("precipitationProbabilityPct"),
                 precipitationIntensityMmH = item.optNullableDouble("precipitationIntensityMmH"),
-                pressureHpa = item.getDouble("pressureHpa"),
+                pressureHpa = item.optNullableDouble("pressureHpa"),
                 waveHeightM = item.optNullableDouble("waveHeightM"),
                 wavePeriodSeconds = item.optNullableDouble("wavePeriodSeconds"),
                 sourceType = item.getString("sourceType"),
@@ -207,5 +207,9 @@ object RouteBackupJsonCodec {
 
     private fun JSONObject.optNullableDouble(key: String): Double? {
         return if (!has(key) || isNull(key)) null else getDouble(key)
+    }
+
+    private fun JSONObject.optNullableInt(key: String): Int? {
+        return if (!has(key) || isNull(key)) null else getInt(key)
     }
 }

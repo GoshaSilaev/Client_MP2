@@ -33,6 +33,7 @@ import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatPressure
 import com.example.myapplication.ui.format.formatPrecipitationIntensity
+import com.example.myapplication.ui.format.formatPercent
 import com.example.myapplication.ui.format.formatTemperature
 import com.example.myapplication.ui.format.formatTimestamp
 import com.example.myapplication.ui.format.formatTimestampOrDash
@@ -222,7 +223,7 @@ private fun RouteForecastCard(
             )
             ForecastRow("Температура", formatTemperature(aggregated.temperatureC, useImperialUnits))
             ForecastRow("Ветер", formatWindSpeed(aggregated.windSpeedMs, useImperialUnits))
-            ForecastRow("Вероятность осадков", "${aggregated.precipitationProbabilityPct}%")
+            ForecastRow("Вероятность осадков", formatPercent(aggregated.precipitationProbabilityPct))
             ForecastRow("Интенсивность", formatPrecipitationIntensity(aggregated.precipitationIntensityMmH, useImperialUnits))
             ForecastRow("Давление", formatPressure(aggregated.pressureHpa))
             if (routeType == RouteType.WATER) {

@@ -13,7 +13,7 @@ sealed interface RouteDetailsUiState {
         val weatherSummary: String? = null,
         val isWeatherStale: Boolean = false,
         val waypointStatuses: Map<String, WeatherConditionStatus?> = emptyMap(),
-        val isMockRequestInProgress: Boolean = false,
+        val isForecastRequestInProgress: Boolean = false,
         val infoMessage: String? = null
     ) : RouteDetailsUiState
 

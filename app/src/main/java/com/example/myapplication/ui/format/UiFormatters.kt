@@ -30,7 +30,8 @@ fun formatDistanceKm(distanceKm: Double, digits: Int = 1): String {
     return "%.${digits}f км".format(Locale.US, distanceKm)
 }
 
-fun formatTemperature(valueC: Double, useImperialUnits: Boolean): String {
+fun formatTemperature(valueC: Double?, useImperialUnits: Boolean): String {
+    if (valueC == null) return "Нет данных"
     return if (useImperialUnits) {
         "%.1f °F".format(Locale.US, valueC * 9.0 / 5.0 + 32.0)
     } else {
@@ -38,7 +39,8 @@ fun formatTemperature(valueC: Double, useImperialUnits: Boolean): String {
     }
 }
 
-fun formatWindSpeed(valueMs: Double, useImperialUnits: Boolean): String {
+fun formatWindSpeed(valueMs: Double?, useImperialUnits: Boolean): String {
+    if (valueMs == null) return "Нет данных"
     return if (useImperialUnits) {
         "%.1f mph".format(Locale.US, valueMs * 2.2369362921)
     } else {
@@ -54,8 +56,12 @@ fun formatPrecipitationIntensity(valueMmH: Double?, useImperialUnits: Boolean): 
     }
 }
 
-fun formatPressure(valueHpa: Double): String {
-    return "%.0f гПа".format(Locale.US, valueHpa)
+fun formatPressure(valueHpa: Double?): String {
+    return valueHpa?.let { "%.0f гПа".format(Locale.US, it) } ?: "Нет данных"
+}
+
+fun formatPercent(value: Int?): String {
+    return value?.let { "$it%" } ?: "Нет данных"
 }
 
 fun formatWaveHeight(valueM: Double?, useImperialUnits: Boolean): String {

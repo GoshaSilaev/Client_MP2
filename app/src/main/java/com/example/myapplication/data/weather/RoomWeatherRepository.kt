@@ -6,6 +6,8 @@ import com.example.myapplication.data.local.db.dao.WeatherForecastDao
 import com.example.myapplication.data.local.db.entity.WaypointEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
+import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.mock.MockForecastScenario
 import com.example.myapplication.data.mock.MockScenarioCatalog
@@ -13,6 +15,7 @@ import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.weather.contract.WaypointForecastRequest
 import com.example.myapplication.data.weather.contract.toDomainBundle
 import com.example.myapplication.data.weather.mock.MockWeatherContractFactory
+import com.example.myapplication.data.weather.remote.BackendForecastDataSource
 import com.example.myapplication.domain.weather.MockForecastTimeResolution
 import com.example.myapplication.domain.weather.MockForecastTimeResolver
 import com.example.myapplication.model.RouteType
@@ -25,6 +28,8 @@ class RoomWeatherRepository(
     private val waypointDao: WaypointDao,
     private val weatherForecastDao: WeatherForecastDao,
     private val settingsRepository: SettingsRepository,
+    private val authRepository: AuthRepository? = null,
+    private val backendForecastDataSource: BackendForecastDataSource? = null,
     private val mockWeatherContractFactory: MockWeatherContractFactory = MockWeatherContractFactory()
 ) : WeatherRepository {
 
@@ -118,6 +123,10 @@ class RoomWeatherRepository(
         delay(760)
         val waypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
         if (waypointIds.isEmpty()) return emptyList()
+
+        val remoteRefresh = refreshFromBackendIfAvailable(routeId = routeId)
+        if (remoteRefresh != null) return remoteRefresh
+
         val mockMode = currentMockMode()
         val routeType = resolveRouteType(routeId)
 
@@ -170,6 +179,36 @@ class RoomWeatherRepository(
         }
 
         return refreshed
+    }
+
+    private suspend fun refreshFromBackendIfAvailable(routeId: String): List<WaypointForecastBundle>? {
+        val currentUser = authRepository?.currentUser?.value ?: return null
+        if (GuestSession.isGuest(currentUser)) return null
+        val dataSource = backendForecastDataSource ?: return null
+
+        val waypoints = waypointDao.getWaypointsByRouteId(routeId)
+            .sortedBy { waypoint -> waypoint.orderIndex }
+            .map { waypoint -> waypoint.toDomain() }
+        if (waypoints.isEmpty()) return emptyList()
+
+        return runCatching {
+            val remoteBundles = dataSource.requestForecastByWaypoints(waypoints)
+            remoteBundles.forEach { bundle -> persistBundle(bundle) }
+            val bundlesByWaypointId = remoteBundles.associateBy { bundle -> bundle.waypointId }
+            waypoints.map { waypoint ->
+                bundlesByWaypointId[waypoint.id] ?: loadStoredBundleOrFallback(
+                    waypointId = waypoint.id,
+                    message = "Backend не вернул прогноз для точки. Показана последняя сохраненная версия."
+                )
+            }
+        }.getOrElse {
+            waypoints.map { waypoint ->
+                loadStoredBundleOrFallback(
+                    waypointId = waypoint.id,
+                    message = "Не удалось обновить прогноз через backend. Показана последняя сохраненная версия."
+                )
+            }
+        }
     }
 
     private suspend fun loadStoredBundleOrFallback(

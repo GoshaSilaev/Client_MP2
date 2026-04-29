@@ -24,7 +24,7 @@ import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
         WaypointEntity::class,
         WeatherForecastEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(GeoPointListConverter::class)
@@ -99,13 +99,73 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS weather_forecasts_new (
+                        id TEXT NOT NULL,
+                        waypointId TEXT NOT NULL,
+                        forecastTime INTEGER NOT NULL,
+                        temperatureC REAL,
+                        windSpeedMs REAL,
+                        windDirectionDeg INTEGER,
+                        precipitationProbabilityPct INTEGER,
+                        precipitationIntensityMmH REAL,
+                        pressureHpa REAL,
+                        waveHeightM REAL,
+                        wavePeriodSeconds REAL,
+                        sourceType TEXT NOT NULL,
+                        sourceName TEXT,
+                        lastUpdated INTEGER NOT NULL,
+                        conditionStatus TEXT NOT NULL,
+                        statusExplanation TEXT,
+                        isPartialData INTEGER NOT NULL DEFAULT 0,
+                        partialDataExplanation TEXT,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(waypointId) REFERENCES waypoints(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO weather_forecasts_new (
+                        id, waypointId, forecastTime, temperatureC, windSpeedMs, windDirectionDeg,
+                        precipitationProbabilityPct, precipitationIntensityMmH, pressureHpa,
+                        waveHeightM, wavePeriodSeconds, sourceType, sourceName, lastUpdated,
+                        conditionStatus, statusExplanation, isPartialData, partialDataExplanation
+                    )
+                    SELECT
+                        id, waypointId, forecastTime, temperatureC, windSpeedMs, windDirectionDeg,
+                        precipitationProbabilityPct, precipitationIntensityMmH, pressureHpa,
+                        waveHeightM, wavePeriodSeconds, sourceType, sourceName, lastUpdated,
+                        conditionStatus, statusExplanation, isPartialData, partialDataExplanation
+                    FROM weather_forecasts
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE weather_forecasts")
+                db.execSQL("ALTER TABLE weather_forecasts_new RENAME TO weather_forecasts")
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS index_weather_forecasts_waypointId
+                    ON weather_forecasts(waypointId)
+                    """.trimIndent()
+                )
+            }
+        }
 
         fun create(context: Context): AppDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 DB_NAME
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            ).addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6
+            )
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }

@@ -78,7 +78,7 @@ fun SettingsScreen(
             item {
                 AppSectionCard(
                     title = "Локальные параметры",
-                    subtitle = "Эти значения сейчас управляют локальным приложением и mock API сценариями."
+                    subtitle = "Эти значения управляют локальным приложением и demo-сценариями прогноза."
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -111,8 +111,8 @@ fun SettingsScreen(
             }
             item {
                 AppSectionCard(
-                    title = "Mock API прогноза",
-                    subtitle = "Без backend можно принудительно гонять нужный сценарий: норма, внимание, пустой ответ и ошибка."
+                    title = "Demo-прогноз",
+                    subtitle = "Для гостевого режима и проверки ошибок можно принудительно гонять нужный сценарий: норма, внимание, пустой ответ и ошибка."
                 ) {
                     Text(
                         text = "Активный режим: ${uiState.mockForecastMode.title}",
@@ -136,10 +136,10 @@ fun SettingsScreen(
             item {
                 AppSectionCard(
                     title = "Контур интеграции",
-                    subtitle = "Сейчас активен единый локальный mock API контур без внешнего backend."
+                    subtitle = "Account mode использует backend, guest mode сохраняет локальный demo-контур."
                 ) {
                     Text(
-                        text = "Маршруты, точки, прогнозы и сессия уже разделены на самостоятельные слои. Следующий шаг сможет заменить mock API на реальные сервисы без переделки экранов.",
+                        text = "Регистрация, вход и обновление прогноза для учетной записи идут через REST backend. Сохраненные маршруты, точки и последний прогноз остаются доступны локально.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
