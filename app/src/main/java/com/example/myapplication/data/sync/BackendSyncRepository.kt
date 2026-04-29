@@ -134,10 +134,9 @@ class BackendSyncRepository(
         )
         val conflicts = response.results.filter { result -> result.status != "APPLIED" }
         if (conflicts.isNotEmpty()) {
-            val details = conflicts.joinToString { result ->
-                result.conflictCode ?: result.clientRouteId
-            }
-            throw IllegalStateException("Конфликт удаления при синхронизации: $details")
+            throw IllegalStateException(
+                BackendSyncErrorMessages.routeDeleteConflicts(response.results)
+            )
         }
         response.results.forEach { result ->
             routeDeletionDao.deleteByUserIdAndClientRouteId(
@@ -154,15 +153,14 @@ class BackendSyncRepository(
         )
         val conflicts = response.results.filter { result -> result.status != "APPLIED" }
         if (conflicts.isNotEmpty()) {
-            val details = conflicts.joinToString { result ->
-                result.conflictCode ?: result.clientRouteId
-            }
-            throw IllegalStateException("Конфликт синхронизации: $details")
+            throw IllegalStateException(
+                BackendSyncErrorMessages.routePushConflicts(response.results)
+            )
         }
         return response.results.associate { result ->
             val route = result.route
                 ?: throw IllegalStateException(
-                    "Backend sync applied without route: ${result.clientRouteId}"
+                    BackendSyncErrorMessages.appliedWithoutRoute(result.clientRouteId)
                 )
             route.id to result.clientRouteId
         }
