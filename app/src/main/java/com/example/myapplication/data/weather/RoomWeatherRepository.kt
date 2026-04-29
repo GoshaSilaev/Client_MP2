@@ -44,13 +44,26 @@ class RoomWeatherRepository(
         delay(380)
         val waypoint = waypointDao.getWaypointById(waypointId)
             ?: throw IllegalStateException("Точка маршрута не найдена")
+        val stored = loadStoredForecasts(waypointId)
+        if (shouldUseBackendForecasts()) {
+            return if (stored.isNotEmpty()) {
+                toBundle(waypointId = waypointId, items = stored)
+            } else {
+                WaypointForecastBundle(
+                    waypointId = waypointId,
+                    sourceForecasts = emptyList(),
+                    aggregatedForecast = null,
+                    message = "Прогноз еще не получен. Обнови прогноз маршрута."
+                )
+            }
+        }
+
         val routeType = resolveRouteType(waypoint.routeId)
         val timing = MockForecastTimeResolver.resolve(
             now = System.currentTimeMillis(),
             estimatedArrivalTime = waypoint.estimatedArrivalTime
         )
         val mockMode = currentMockMode()
-        val stored = loadStoredForecasts(waypointId)
         val scenario = resolveScenario(waypointId, mockMode)
         when (scenario) {
             MockForecastScenario.ERROR -> {
@@ -209,6 +222,11 @@ class RoomWeatherRepository(
                 )
             }
         }
+    }
+
+    private fun shouldUseBackendForecasts(): Boolean {
+        val currentUser = authRepository?.currentUser?.value ?: return false
+        return !GuestSession.isGuest(currentUser) && backendForecastDataSource != null
     }
 
     private suspend fun loadStoredBundleOrFallback(
