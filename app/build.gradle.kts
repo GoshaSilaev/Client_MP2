@@ -4,6 +4,14 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+fun String.toBuildConfigString(): String {
+    return "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
+
+val releaseBackendBaseUrl: String =
+    providers.gradleProperty("BACKEND_BASE_URL").orNull
+        ?: "https://backend.example.invalid/"
+
 android {
     namespace = "com.example.myapplication"
     compileSdk {
@@ -20,15 +28,22 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField(
-            "String",
-            "BACKEND_BASE_URL",
-            "\"http://10.0.2.2:8080/\""
-        )
     }
 
     buildTypes {
+        debug {
+            buildConfigField(
+                "String",
+                "BACKEND_BASE_URL",
+                "http://10.0.2.2:8080/".toBuildConfigString()
+            )
+        }
         release {
+            buildConfigField(
+                "String",
+                "BACKEND_BASE_URL",
+                releaseBackendBaseUrl.toBuildConfigString()
+            )
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
