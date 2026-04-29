@@ -1,0 +1,71 @@
+package com.example.myapplication.data.sync
+
+import com.example.myapplication.data.backup.RouteBackupRoute
+import com.example.myapplication.data.remote.BackendGeometryMapper
+import com.example.myapplication.data.remote.BackendTime
+import com.example.myapplication.data.remote.dto.RouteResponseDto
+import com.example.myapplication.data.remote.dto.SyncRouteUpsertRequestDto
+import com.example.myapplication.data.remote.dto.WaypointRequestDto
+import com.example.myapplication.data.remote.dto.WaypointResponseDto
+import com.example.myapplication.model.Route
+import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.Waypoint
+
+fun RouteBackupRoute.toSyncUpsertRequestDto(): SyncRouteUpsertRequestDto {
+    return SyncRouteUpsertRequestDto(
+        clientRouteId = route.id,
+        routeId = route.remoteId,
+        baseUpdatedAt = route.remoteUpdatedAt?.let(BackendTime::formatMillis),
+        routeName = route.routeName,
+        geometry = BackendGeometryMapper.encode(route.geometry),
+        totalDistance = route.totalDistance,
+        waypoints = waypoints
+            .sortedBy { item -> item.waypoint.orderIndex }
+            .map { item -> item.waypoint.toWaypointRequestDto() }
+    )
+}
+
+private fun Waypoint.toWaypointRequestDto(): WaypointRequestDto {
+    return WaypointRequestDto(
+        id = id,
+        latitude = latitude,
+        longitude = longitude,
+        pointName = pointName,
+        estimatedArrivalTime = BackendTime.formatMillis(
+            estimatedArrivalTime ?: System.currentTimeMillis()
+        ),
+        orderIndex = orderIndex
+    )
+}
+
+fun RouteResponseDto.toSyncedRoute(
+    userId: String,
+    localRouteId: String = id,
+    routeType: RouteType = RouteType.HIKING
+): Route {
+    val remoteUpdated = BackendTime.parseMillis(updatedAt)
+    return Route(
+        id = localRouteId,
+        userId = userId,
+        routeName = routeName,
+        geometry = BackendGeometryMapper.decode(geometry),
+        totalDistance = totalDistance ?: 0.0,
+        routeType = routeType,
+        createdAt = BackendTime.parseMillis(createdAt),
+        updatedAt = remoteUpdated,
+        remoteId = id,
+        remoteUpdatedAt = remoteUpdated
+    )
+}
+
+fun WaypointResponseDto.toLocalWaypoint(localRouteId: String): Waypoint {
+    return Waypoint(
+        id = id,
+        routeId = localRouteId,
+        latitude = latitude,
+        longitude = longitude,
+        pointName = pointName,
+        estimatedArrivalTime = BackendTime.parseMillis(estimatedArrivalTime),
+        orderIndex = orderIndex
+    )
+}

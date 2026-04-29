@@ -18,5 +18,7 @@ data class Route(
     val totalDistance: Double = 0.0,
     val routeType: RouteType = RouteType.HIKING,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val remoteId: String? = null,
+    val remoteUpdatedAt: Long? = null
 )

@@ -14,6 +14,9 @@ interface RouteDao {
     @Query("SELECT * FROM routes WHERE userId = :userId AND id = :routeId LIMIT 1")
     suspend fun getRouteById(userId: String, routeId: String): RouteEntity?
 
+    @Query("SELECT * FROM routes WHERE userId = :userId AND remoteId = :remoteId LIMIT 1")
+    suspend fun getRouteByRemoteId(userId: String, remoteId: String): RouteEntity?
+
     @Query("SELECT routeType FROM routes WHERE id = :routeId LIMIT 1")
     suspend fun getRouteTypeById(routeId: String): String?
 

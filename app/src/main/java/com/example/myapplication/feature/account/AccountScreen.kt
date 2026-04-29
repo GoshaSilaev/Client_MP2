@@ -212,24 +212,24 @@ fun AccountScreen(
 
                     if (!uiState.isGuestMode) {
                         item {
-                            AppSectionCard(
-                                title = "Состояние синхронизации",
-                                subtitle = "Экран сравнивает локальные данные и сохраненный cloud snapshot."
-                            ) {
+                        AppSectionCard(
+                            title = "Состояние синхронизации",
+                            subtitle = "Экран сравнивает локальные маршруты с данными backend."
+                        ) {
                                 ProfileField(
                                     "Следующее действие",
                                     describeNextSyncAction(uiState.nextSyncAction)
                                 )
                                 ProfileField(
-                                    "Маршрутов в cloud",
+                                    "Маршрутов на backend",
                                     uiState.mockCloudRouteCount.toString()
                                 )
                                 ProfileField(
-                                    "Точек в cloud",
+                                    "Точек на backend",
                                     uiState.mockCloudWaypointCount.toString()
                                 )
                                 ProfileField(
-                                    "Прогнозов в cloud",
+                                    "Прогнозов на backend",
                                     uiState.mockCloudForecastCount.toString()
                                 )
                                 ProfileField(
@@ -239,7 +239,7 @@ fun AccountScreen(
                                 )
                                 Text(
                                     text = uiState.mockCloudFilePath
-                                        ?: "Файл mock cloud будет создан после первой sync",
+                                        ?: "Backend snapshot появится после первой синхронизации",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 8.dp)
@@ -282,7 +282,7 @@ fun AccountScreen(
                     item {
                         AppSectionCard(
                             title = "JSON backup",
-                            subtitle = "Local export/import поверх mock API контура. Полезно для восстановления и ручной проверки данных."
+                            subtitle = "Local export/import для восстановления и ручной проверки данных."
                         ) {
                             ProfileField(
                                 "Последний export",
@@ -360,7 +360,7 @@ fun AccountScreen(
                             message = if (uiState.isGuestMode) {
                                 "Гость может работать с локальными маршрутами, прогнозами и backup. Для sync нужен вход в учетную запись."
                             } else {
-                                "Профиль уже хранит локальные данные, backup и состояние синхронизации. Следующий шаг потом можно связать с backend без смены экрана."
+                                "Профиль хранит локальные данные, backup и состояние синхронизации с backend."
                             },
                             tone = MessageTone.Neutral
                         )

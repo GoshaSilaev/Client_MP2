@@ -16,7 +16,7 @@ import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.remote.BackendApiFactory
 import com.example.myapplication.data.settings.DataStoreSettingsRepository
 import com.example.myapplication.data.settings.SettingsRepository
-import com.example.myapplication.data.sync.FakeSyncRepository
+import com.example.myapplication.data.sync.BackendSyncRepository
 import com.example.myapplication.data.sync.SyncRepository
 import com.example.myapplication.data.userprofile.RoomUserProfilesRepository
 import com.example.myapplication.data.userprofile.UserProfilesRepository
@@ -136,11 +136,13 @@ object AppContainer {
     }
 
     val syncRepository: SyncRepository by lazy {
-        FakeSyncRepository(
-            context = requireContext(),
+        BackendSyncRepository(
+            syncApi = backendApiFactory.syncApi,
             authRepository = authRepository,
             userProfilesRepository = userProfilesRepository,
-            routeSnapshotStore = routeSnapshotStore
+            routeSnapshotStore = routeSnapshotStore,
+            routeDao = database.routeDao(),
+            waypointDao = database.waypointDao()
         )
     }
 

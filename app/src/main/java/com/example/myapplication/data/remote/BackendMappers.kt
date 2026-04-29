@@ -39,7 +39,9 @@ fun RouteResponseDto.toDomain(
         totalDistance = totalDistance ?: 0.0,
         routeType = routeType,
         createdAt = BackendTime.parseMillis(createdAt),
-        updatedAt = BackendTime.parseMillis(updatedAt)
+        updatedAt = BackendTime.parseMillis(updatedAt),
+        remoteId = id,
+        remoteUpdatedAt = BackendTime.parseMillis(updatedAt)
     )
 }
 

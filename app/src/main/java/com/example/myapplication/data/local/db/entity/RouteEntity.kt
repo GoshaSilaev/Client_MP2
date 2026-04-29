@@ -7,7 +7,10 @@ import com.example.myapplication.model.GeoPoint
 
 @Entity(
     tableName = "routes",
-    indices = [Index(value = ["userId"])]
+    indices = [
+        Index(value = ["userId"]),
+        Index(value = ["remoteId"])
+    ]
 )
 data class RouteEntity(
     @PrimaryKey val id: String,
@@ -17,5 +20,7 @@ data class RouteEntity(
     val totalDistance: Double,
     val routeType: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val remoteId: String? = null,
+    val remoteUpdatedAt: Long? = null
 )

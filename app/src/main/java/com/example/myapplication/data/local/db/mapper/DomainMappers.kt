@@ -36,7 +36,9 @@ fun RouteEntity.toDomain(): Route {
         totalDistance = totalDistance,
         routeType = runCatching { RouteType.valueOf(routeType) }.getOrDefault(RouteType.HIKING),
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        remoteId = remoteId,
+        remoteUpdatedAt = remoteUpdatedAt
     )
 }
 
@@ -49,7 +51,9 @@ fun Route.toEntity(): RouteEntity {
         totalDistance = totalDistance,
         routeType = routeType.name,
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        remoteId = remoteId,
+        remoteUpdatedAt = remoteUpdatedAt
     )
 }
 

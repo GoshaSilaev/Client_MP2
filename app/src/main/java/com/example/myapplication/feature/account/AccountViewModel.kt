@@ -199,7 +199,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isSyncing = false,
-                        errorMessage = error.message ?: "Не удалось выполнить mock API sync"
+                        errorMessage = error.message ?: "Не удалось выполнить синхронизацию"
                     )
                 }
             }
@@ -558,9 +558,9 @@ class AccountViewModel(
     private fun buildSyncMessage(result: SyncResult): String {
         val summary = "маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}"
         return when (result.action) {
-            SyncAction.UPLOAD -> "Mock cloud sync: локальные данные выгружены, $summary"
-            SyncAction.DOWNLOAD -> "Mock cloud sync: данные восстановлены из mock cloud, $summary"
-            SyncAction.NO_CHANGES -> "Mock cloud sync: изменений нет, $summary"
+            SyncAction.UPLOAD -> "Синхронизация: локальные данные отправлены на backend, $summary"
+            SyncAction.DOWNLOAD -> "Синхронизация: данные восстановлены с backend, $summary"
+            SyncAction.NO_CHANGES -> "Синхронизация: изменений нет, $summary"
         }
     }
 }
