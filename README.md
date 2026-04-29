@@ -6,8 +6,8 @@ Android-приложение для построения туристическ�
 
 - Проект развивается как одно мобильное Android-приложение.
 - Backend находится рядом в `../diplom2-back` и уже предоставляет REST API.
-- Контуры `auth` и обновления прогноза для account mode подключены к backend.
-- Guest mode, demo-прогноз и sync пока сохраняют локальный fallback-контур, чтобы не ломать offline-first сценарии.
+- Контуры `auth`, обновления прогноза и route/sync для account mode подключены к backend.
+- Guest mode и demo-прогноз сохраняют локальный fallback-контур, чтобы не ломать offline-first сценарии.
 
 ## Аудит текущего состояния
 
@@ -19,6 +19,7 @@ Android-приложение для построения туристическ�
 - DataStore для настроек и служебных флагов.
 - Защищенное хранение активной сессии и backend access token через `EncryptedSharedPreferences`.
 - Retrofit/OkHttp REST слой для backend: auth, routes, forecast, sync DTO/API.
+- Backend sync для account mode: preview, upload/download маршрутов и точек, remote id metadata, tombstone sync для удаленных маршрутов.
 - Интерактивная карта на `osmdroid` с полилинией маршрута, маркерами ключевых точек, фокусом на точку и попыткой показать текущее местоположение при выданных разрешениях.
 - Создание, редактирование, удаление маршрутов.
 - Редактирование геометрии маршрута на карте: добавление точки, drag-to-move, ручная коррекция координат, очистка, изменение порядка.
@@ -35,15 +36,15 @@ Android-приложение для построения туристическ�
 - Гостевой режим остается локальным.
 - Demo-прогноз используется для guest/debug сценариев и как fallback, если backend недоступен.
 - Account mode при обновлении прогноза вызывает backend `/api/forecast/by-waypoints`; при ошибке сохраняет последний локальный прогноз.
-- Sync реализован как локальный mock cloud: preview, upload, download и bootstrap-восстановление через файлы приложения.
-- Экран аккаунта сейчас совмещает профиль, backup и mock sync и по UX ближе к техническому центру состояния приложения, чем к финальному production-профилю.
+- Backend sync не синхронизирует прогнозы: backend возвращает `forecastStrategy = recalculate-on-demand`, Android хранит последний прогноз локально.
+- Экран аккаунта сейчас совмещает профиль, backup и sync и по UX ближе к техническому центру состояния приложения, чем к финальному production-профилю.
 - Демо-данные автоматически сидируются при первом открытии, если включен флаг `demoDataEnabled`.
 
 ### Что еще не закрыто до полного соответствия ТЗ
 
-- Route/sync контур еще не подключен к backend полностью.
-- Нет восстановления данных пользователя на другом устройстве через настоящий серверный sync-контур.
-- Backend forecast DTO допускает nullable погодные поля; Android пока маппит их в partial-data состояние без полного nullable-refactor domain/Room модели.
+- Sync конфликтам пока соответствует техническое сообщение без ручного merge UI.
+- История прогнозов и сравнение источников не вынесены в отдельные пользовательские сценарии.
+- Backend forecast DTO допускает nullable погодные поля; Android показывает partial-data состояние и не падает на отсутствующих параметрах.
 - Не закрыт полный набор обязательных тестовых сценариев из раздела 17 ТЗ.
 - Нефункциональные требования пока не подтверждены измерениями: время запуска, время открытия экранов, release-ready логирование.
 - В `AppDatabase` все еще включен `fallbackToDestructiveMigration`, что подходит для текущего этапа разработки, но не для финальной защищенной версии.
@@ -59,7 +60,7 @@ Android-приложение для построения туристическ�
 | Итоговый погодный статус | Частично | Статусы backend маппятся в UI, nullable поля требуют следующего refactor |
 | Offline-first | В основном готово | Локальные данные и fallback работают |
 | Авторизация и профиль | Частично | Login/register/me подключены к backend, guest локальный |
-| Синхронизация между устройствами | Не готово | Сейчас только single-device mock cloud |
+| Синхронизация между устройствами | Частично | Backend sync маршрутов/точек и delete tombstones есть, без ручного merge UI |
 | Тестирование и приемка | Частично | Есть база тестов, нет полного покрытия по ТЗ |
 
 ## Технологический стек
@@ -92,8 +93,7 @@ app/src/androidTest/ - Room/migration/integration-проверки
 ## Основные технические ограничения текущего этапа
 
 - Backend base URL по умолчанию: `http://10.0.2.2:8080/` через `BuildConfig.BACKEND_BASE_URL`.
-- Sync не выходит за пределы файлов приложения, поэтому восстановление на другом устройстве пока не реализовано.
-- Route/sync backend-интеграция еще не завершена.
+- Backend sync не переносит прогнозы между устройствами: прогнозы пересчитываются по требованию и кэшируются локально.
 - Экран аккаунта и часть настроек еще отражают техническое состояние проекта, а не финальный пользовательский UX.
 
 ## Сборка и проверка
@@ -101,9 +101,9 @@ app/src/androidTest/ - Room/migration/integration-проверки
 Локальная WSL-сборка настроена на Android SDK в `/home/peamp/Android/Sdk`.
 
 ```bash
-./gradlew test
-./gradlew assembleDebug
-./gradlew assembleDebugAndroidTest
+./gradlew -Pkotlin.compiler.execution.strategy=in-process test
+./gradlew -Pkotlin.compiler.execution.strategy=in-process assembleDebug
+./gradlew -Pkotlin.compiler.execution.strategy=in-process assembleDebugAndroidTest
 ```
 
 Для runtime-проверки с backend запустить `../diplom2-back` на `localhost:8080`; Android emulator обращается к нему через `10.0.2.2:8080`.
