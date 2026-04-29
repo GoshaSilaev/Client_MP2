@@ -50,8 +50,8 @@ fun RegisterScreen(
             style = MaterialTheme.typography.headlineMedium
         )
         AppSectionCard(
-            title = "Mock-регистрация",
-            subtitle = "Создается локальный профиль. Внешняя авторизация пока не подключена.",
+            title = "Аккаунт",
+            subtitle = "Создается профиль на backend. Маршруты остаются доступны локально и могут синхронизироваться после входа.",
             modifier = Modifier.padding(top = 16.dp)
         ) {
             OutlinedTextField(

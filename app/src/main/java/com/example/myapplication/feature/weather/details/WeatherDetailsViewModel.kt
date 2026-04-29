@@ -71,7 +71,7 @@ class WeatherDetailsViewModel(
                             ?: "Недостаточно данных для объяснения статуса",
                         hasPartialData = data.bundle?.hasPartialData() == true,
                         partialDataMessage = data.bundle?.partialDataExplanation(),
-                        isMockData = true,
+                        isMockData = statusSource?.isMockForecast() == true,
                         useImperialUnits = data.useImperialUnits,
                         isStale = data.bundle?.isStale == true,
                         message = data.bundle?.message
@@ -104,6 +104,11 @@ class WeatherDetailsViewModel(
                     WeatherConditionStatus.DANGEROUS -> 2
                 }
             }
+    }
+
+    private fun WeatherForecast.isMockForecast(): Boolean {
+        return sourceName?.contains("Mock", ignoreCase = true) == true ||
+            statusExplanation?.contains("Mock", ignoreCase = true) == true
     }
 
     companion object {

@@ -51,8 +51,8 @@ fun LoginScreen(
             style = MaterialTheme.typography.headlineMedium
         )
         AppSectionCard(
-            title = "Локальный доступ",
-            subtitle = "Demo аккаунт: demo@route.app / 123456",
+            title = "Аккаунт",
+            subtitle = "Войди для синхронизации маршрутов. Без аккаунта доступен гостевой режим.",
             modifier = Modifier.padding(top = 16.dp)
         ) {
             OutlinedTextField(
@@ -113,7 +113,7 @@ private fun LoginScreenPreview() {
     MyApplicationTheme {
         LoginScreen(
             uiState = LoginUiState(
-                email = "demo@route.app",
+                email = "user@example.com",
                 password = "123456"
             ),
             onEmailChange = {},

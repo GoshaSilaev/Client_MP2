@@ -13,7 +13,7 @@ sealed interface WeatherDetailsUiState {
         val statusExplanation: String,
         val hasPartialData: Boolean = false,
         val partialDataMessage: String? = null,
-        val isMockData: Boolean = true,
+        val isMockData: Boolean = false,
         val useImperialUnits: Boolean = false,
         val isStale: Boolean = false,
         val message: String? = null
