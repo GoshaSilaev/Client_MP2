@@ -3,11 +3,11 @@ package com.example.myapplication.data.sync
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class MockSyncPlanResolverTest {
+class SyncPlanResolverTest {
 
     @Test
     fun `returns upload when remote snapshot missing`() {
-        val action = MockSyncPlanResolver.resolve(
+        val action = SyncPlanResolver.resolve(
             local = summary(routeCount = 2, waypointCount = 4, latest = 20L),
             remote = null
         )
@@ -17,7 +17,7 @@ class MockSyncPlanResolverTest {
 
     @Test
     fun `returns download when remote snapshot newer`() {
-        val action = MockSyncPlanResolver.resolve(
+        val action = SyncPlanResolver.resolve(
             local = summary(routeCount = 1, waypointCount = 2, latest = 20L),
             remote = summary(routeCount = 1, waypointCount = 2, latest = 30L)
         )
@@ -27,7 +27,7 @@ class MockSyncPlanResolverTest {
 
     @Test
     fun `returns no changes when summaries equal`() {
-        val action = MockSyncPlanResolver.resolve(
+        val action = SyncPlanResolver.resolve(
             local = summary(routeCount = 1, waypointCount = 2, latest = 30L),
             remote = summary(routeCount = 1, waypointCount = 2, latest = 30L)
         )
@@ -37,7 +37,7 @@ class MockSyncPlanResolverTest {
 
     @Test
     fun `returns upload when forecast count is higher locally with same timestamps`() {
-        val action = MockSyncPlanResolver.resolve(
+        val action = SyncPlanResolver.resolve(
             local = summary(routeCount = 1, waypointCount = 2, forecastCount = 3, latest = 30L),
             remote = summary(routeCount = 1, waypointCount = 2, forecastCount = 1, latest = 30L)
         )

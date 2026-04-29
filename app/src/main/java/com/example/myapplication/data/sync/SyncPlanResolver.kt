@@ -1,6 +1,6 @@
 package com.example.myapplication.data.sync
 
-object MockSyncPlanResolver {
+object SyncPlanResolver {
 
     fun resolve(
         local: SyncSnapshotSummary,

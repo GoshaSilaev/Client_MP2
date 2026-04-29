@@ -44,7 +44,7 @@ class FakeSyncRepository(
             }
 
             val remoteSummary = remoteSnapshot?.let(routeSnapshotStore::summarize)
-            val action = MockSyncPlanResolver.resolve(
+            val action = SyncPlanResolver.resolve(
                 local = localSummary,
                 remote = remoteSummary
             )
@@ -74,7 +74,7 @@ class FakeSyncRepository(
 
             val localSummary = routeSnapshotStore.summarize(localSnapshot)
             val remoteSummary = remoteSnapshot?.let(routeSnapshotStore::summarize)
-            val action = MockSyncPlanResolver.resolve(
+            val action = SyncPlanResolver.resolve(
                 local = localSummary,
                 remote = remoteSummary
             )

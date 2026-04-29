@@ -56,7 +56,7 @@ class BackendSyncRepository(
                 suggestedAction = if (pendingDeletes.isNotEmpty()) {
                     SyncAction.UPLOAD
                 } else {
-                    MockSyncPlanResolver.resolve(
+                    SyncPlanResolver.resolve(
                         local = localSummary,
                         remote = remoteSummary
                     )
@@ -82,7 +82,7 @@ class BackendSyncRepository(
             val action = if (pendingDeletes.isNotEmpty()) {
                 SyncAction.UPLOAD
             } else {
-                MockSyncPlanResolver.resolve(local = localSummary, remote = remoteSummary)
+                SyncPlanResolver.resolve(local = localSummary, remote = remoteSummary)
             }
 
             val localRouteIdsByRemoteId = mutableMapOf<String, String>()
