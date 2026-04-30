@@ -13,7 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.delay
 import org.osmdroid.views.MapView
 
 @SuppressLint("ClickableViewAccessibility")
@@ -44,7 +44,7 @@ private fun View.requestParentTouchInterception(disallow: Boolean) {
 internal fun rememberDeferredOsmMapCreation(): Boolean {
     val shouldCreateMap = remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        yield()
+        delay(350)
         shouldCreateMap.value = true
     }
     return shouldCreateMap.value

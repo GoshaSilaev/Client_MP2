@@ -108,6 +108,44 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `starts with current profile visible before snapshot load`() = runTest {
+        val currentUser = UserProfile(
+            id = "user-1",
+            email = "demo@route.app",
+            lastSyncTimestamp = 120L
+        )
+
+        val viewModel = AccountViewModel(
+            authRepository = FakeAuthRepository(currentUser),
+            routeBackupRepository = FakeRouteBackupRepository(),
+            userProfilesRepository = FakeUserProfilesRepository(currentUser),
+            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(),
+                waypointsRepository = FakeWaypointsRepository(emptyMap())
+            ),
+            syncRepository = FakeSyncRepository(
+                preview = SyncPreview(
+                    localSummary = SyncSnapshotSummary(
+                        routeCount = 0,
+                        waypointCount = 0,
+                        forecastCount = 0,
+                        latestContentTimestamp = null
+                    ),
+                    remoteSummary = null,
+                    suggestedAction = SyncAction.NO_CHANGES,
+                    remoteFilePath = "/tmp/mock-cloud/user-1-sync.json"
+                )
+            ),
+            weatherRepository = FakeWeatherRepository()
+        )
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertTrue(state.isAuthorized)
+        assertEquals("demo@route.app", state.email)
+    }
+
+    @Test
     fun `reload keeps loaded profile visible`() = runTest {
         val currentUser = UserProfile(
             id = "user-1",

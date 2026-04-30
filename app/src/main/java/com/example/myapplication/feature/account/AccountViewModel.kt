@@ -14,15 +14,15 @@ import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.sync.RouteSyncPendingResolver
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 class AccountViewModel(
@@ -45,7 +45,7 @@ class AccountViewModel(
         weatherRepository = AppContainer.weatherRepository
     )
 
-    private val _uiState = MutableStateFlow(AccountUiState())
+    private val _uiState = MutableStateFlow(initialUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
     private var snapshotJob: Job? = null
 
@@ -448,6 +448,22 @@ class AccountViewModel(
                 loadAccountSnapshot(user, showLoading = isNewUser)
             }
         }
+    }
+
+    private fun initialUiState(): AccountUiState {
+        val user = authRepository.currentUser.value ?: return AccountUiState(
+            isLoading = false,
+            isAuthorized = false
+        )
+        return AccountUiState(
+            isLoading = false,
+            isAuthorized = true,
+            isGuestMode = GuestSession.isGuest(user),
+            userId = user.id,
+            email = GuestSession.displayEmail(user),
+            editableEmail = if (GuestSession.isGuest(user)) "" else user.email,
+            lastSyncTimestamp = if (GuestSession.isGuest(user)) null else user.lastSyncTimestamp
+        )
     }
 
     private fun loadAccountSnapshot(
