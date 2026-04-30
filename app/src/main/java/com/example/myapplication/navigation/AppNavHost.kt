@@ -123,6 +123,9 @@ fun RoutePlannerApp() {
                     val focusedWaypointId = backStackEntry.savedStateHandle.remove<String>(
                         AppDestinations.MAP_HOME_FOCUSED_WAYPOINT_RESULT
                     )
+                    if (selectedRouteId == null && focusedWaypointId == null) {
+                        return@OnResumeEffect
+                    }
                     viewModel.loadHome(
                         selectedRouteId = selectedRouteId,
                         focusedWaypointId = focusedWaypointId,
