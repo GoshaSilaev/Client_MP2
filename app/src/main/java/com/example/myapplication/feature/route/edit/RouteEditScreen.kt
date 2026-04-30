@@ -1,6 +1,7 @@
 package com.example.myapplication.feature.route.edit
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,216 +96,219 @@ fun RouteEditScreen(
             return@Scaffold
         }
 
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(innerPadding)
         ) {
-            item {
-                AppSectionCard(
-                    title = "Основные параметры",
-                    subtitle = "Название маршрута и тип прохождения."
-                ) {
-                    OutlinedTextField(
-                        value = uiState.routeName,
-                        onValueChange = onRouteNameChange,
-                        label = { Text("Название маршрута") },
-                        supportingText = {
-                            Text(uiState.routeNameError ?: "Короткое рабочее название для списка и прогноза.")
-                        },
-                        isError = uiState.routeNameError != null,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            item {
+            AppSectionCard(
+                title = "Карта редактирования",
+                subtitle = uiState.routeType.displayLabel(),
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
+            ) {
+                EditableRouteMap(
+                    geoPoints = uiState.geometryPoints,
+                    selectedIndex = uiState.selectedGeometryPointIndex,
+                    onAddPoint = onAddGeometryPointFromMap,
+                    onMovePoint = onUpdateGeometryPointFromMap,
+                    onSelectPoint = onSelectGeometryPoint
+                )
                 Text(
-                    text = "Тип маршрута",
-                    style = MaterialTheme.typography.titleSmall
+                    text = "Тап по карте добавляет новую точку. Перетаскивание маркера меняет координаты. Длина: ${formatDistanceKm(uiState.totalDistanceKm, digits = 2)}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TypeButton(
-                        label = "Пеший / автономный",
-                        selected = uiState.routeType == RouteType.HIKING,
-                        onClick = { onRouteTypeChange(RouteType.HIKING) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    TypeButton(
-                        label = "Водный",
-                        selected = uiState.routeType == RouteType.WATER,
-                        onClick = { onRouteTypeChange(RouteType.WATER) },
-                        modifier = Modifier.weight(1f)
-                    )
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    AppSectionCard(
+                        title = "Основные параметры",
+                        subtitle = "Название маршрута и тип прохождения."
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.routeName,
+                            onValueChange = onRouteNameChange,
+                            label = { Text("Название маршрута") },
+                            supportingText = {
+                                Text(uiState.routeNameError ?: "Короткое рабочее название для списка и прогноза.")
+                            },
+                            isError = uiState.routeNameError != null,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
-            }
 
-            item {
-                AppSectionCard(
-                    title = "Карта редактирования",
-                    subtitle = uiState.routeType.displayLabel()
-                ) {
-                    EditableRouteMap(
-                        geoPoints = uiState.geometryPoints,
-                        selectedIndex = uiState.selectedGeometryPointIndex,
-                        onAddPoint = onAddGeometryPointFromMap,
-                        onMovePoint = onUpdateGeometryPointFromMap,
-                        onSelectPoint = onSelectGeometryPoint
-                    )
+                item {
                     Text(
-                        text = "Тап по карте добавляет новую точку. Перетаскивание маркера меняет координаты. Длина: ${formatDistanceKm(uiState.totalDistanceKm, digits = 2)}.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Тип маршрута",
+                        style = MaterialTheme.typography.titleSmall
                     )
                 }
-            }
 
-            item {
-                AppSectionCard(
-                    title = "Добавить или править точку",
-                    subtitle = "Координаты WGS84. Широта: -90..90, долгота: -180..180."
-                ) {
-                    if (uiState.selectedGeometryPointIndex != null) {
-                        Text(
-                            text = "Выбрана точка ${uiState.selectedGeometryPointIndex + 1}. Можно двигать маркер на карте или обновить координаты вручную.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedTextField(
-                            value = uiState.newPointLatitudeText,
-                            onValueChange = onNewLatitudeChange,
-                            label = { Text("Широта") },
-                            supportingText = {
-                                Text(uiState.newPointLatitudeError ?: "Например, 61.7865")
-                            },
-                            isError = uiState.newPointLatitudeError != null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
+                        TypeButton(
+                            label = "Пеший / автономный",
+                            selected = uiState.routeType == RouteType.HIKING,
+                            onClick = { onRouteTypeChange(RouteType.HIKING) },
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedTextField(
-                            value = uiState.newPointLongitudeText,
-                            onValueChange = onNewLongitudeChange,
-                            label = { Text("Долгота") },
-                            supportingText = {
-                                Text(uiState.newPointLongitudeError ?: "Например, 34.3469")
-                            },
-                            isError = uiState.newPointLongitudeError != null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
+                        TypeButton(
+                            label = "Водный",
+                            selected = uiState.routeType == RouteType.WATER,
+                            onClick = { onRouteTypeChange(RouteType.WATER) },
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                }
+
+                item {
+                    AppSectionCard(
+                        title = "Добавить или править точку",
+                        subtitle = "Координаты WGS84. Широта: -90..90, долгота: -180..180."
                     ) {
-                        Button(
-                            onClick = onAddGeometryPoint,
-                            modifier = Modifier.weight(1f)
+                        if (uiState.selectedGeometryPointIndex != null) {
+                            Text(
+                                text = "Выбрана точка ${uiState.selectedGeometryPointIndex + 1}. Можно двигать маркер на карте или обновить координаты вручную.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Добавить точку")
+                            OutlinedTextField(
+                                value = uiState.newPointLatitudeText,
+                                onValueChange = onNewLatitudeChange,
+                                label = { Text("Широта") },
+                                supportingText = {
+                                    Text(uiState.newPointLatitudeError ?: "Например, 61.7865")
+                                },
+                                isError = uiState.newPointLatitudeError != null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = uiState.newPointLongitudeText,
+                                onValueChange = onNewLongitudeChange,
+                                label = { Text("Долгота") },
+                                supportingText = {
+                                    Text(uiState.newPointLongitudeError ?: "Например, 34.3469")
+                                },
+                                isError = uiState.newPointLongitudeError != null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onAddGeometryPoint,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Добавить точку")
+                            }
+                            OutlinedButton(
+                                onClick = onUpdateSelectedGeometryPoint,
+                                enabled = uiState.selectedGeometryPointIndex != null,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Обновить выбранную")
+                            }
                         }
                         OutlinedButton(
-                            onClick = onUpdateSelectedGeometryPoint,
-                            enabled = uiState.selectedGeometryPointIndex != null,
-                            modifier = Modifier.weight(1f)
+                            onClick = onClearGeometry,
+                            enabled = uiState.geometryPoints.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Обновить выбранную")
+                            Text("Очистить геометрию")
                         }
                     }
-                    OutlinedButton(
-                        onClick = onClearGeometry,
-                        enabled = uiState.geometryPoints.isNotEmpty(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Очистить геометрию")
+                }
+
+                if (uiState.geometryPoints.isEmpty()) {
+                    item {
+                        AppMessageCard(
+                            message = "Геометрия еще не задана. Добавь несколько опорных точек, чтобы видеть длину и схему маршрута.",
+                            tone = MessageTone.Info
+                        )
+                    }
+                } else {
+                    itemsIndexed(
+                        items = uiState.geometryPoints,
+                        key = { index, _ -> "${uiState.routeId}-gp-$index" }
+                    ) { index, point ->
+                        GeometryPointCard(
+                            index = index,
+                            point = point,
+                            isSelected = uiState.selectedGeometryPointIndex == index,
+                            onSelect = { onSelectGeometryPoint(index) },
+                            canMoveUp = index > 0,
+                            canMoveDown = index < uiState.geometryPoints.lastIndex,
+                            onMoveUp = { onMoveGeometryPointUp(index) },
+                            onMoveDown = { onMoveGeometryPointDown(index) },
+                            onRemove = { onRemoveGeometryPoint(index) }
+                        )
                     }
                 }
-            }
 
-            if (uiState.geometryPoints.isEmpty()) {
                 item {
-                    AppMessageCard(
-                        message = "Геометрия еще не задана. Добавь несколько опорных точек, чтобы видеть длину и схему маршрута.",
-                        tone = MessageTone.Info
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SecondaryActionButton(
+                            text = "Ключевые точки",
+                            onClick = { onOpenWaypoints(uiState.routeId) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SecondaryActionButton(
+                            text = "Прогноз",
+                            onClick = { onOpenRouteForecast(uiState.routeId) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
-            } else {
-                itemsIndexed(
-                    items = uiState.geometryPoints,
-                    key = { index, _ -> "${uiState.routeId}-gp-$index" }
-                ) { index, point ->
-                    GeometryPointCard(
-                        index = index,
-                        point = point,
-                        isSelected = uiState.selectedGeometryPointIndex == index,
-                        onSelect = { onSelectGeometryPoint(index) },
-                        canMoveUp = index > 0,
-                        canMoveDown = index < uiState.geometryPoints.lastIndex,
-                        onMoveUp = { onMoveGeometryPointUp(index) },
-                        onMoveDown = { onMoveGeometryPointDown(index) },
-                        onRemove = { onRemoveGeometryPoint(index) }
-                    )
-                }
-            }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SecondaryActionButton(
-                        text = "Ключевые точки",
-                        onClick = { onOpenWaypoints(uiState.routeId) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SecondaryActionButton(
-                        text = "Прогноз",
-                        onClick = { onOpenRouteForecast(uiState.routeId) },
-                        modifier = Modifier.weight(1f)
-                    )
+                if (!uiState.infoMessage.isNullOrBlank()) {
+                    item {
+                        AppMessageCard(
+                            message = uiState.infoMessage,
+                            tone = MessageTone.Success
+                        )
+                    }
                 }
-            }
+                if (!uiState.errorMessage.isNullOrBlank()) {
+                    item {
+                        AppMessageCard(
+                            message = uiState.errorMessage,
+                            tone = MessageTone.Error
+                        )
+                    }
+                }
 
-            if (!uiState.infoMessage.isNullOrBlank()) {
                 item {
-                    AppMessageCard(
-                        message = uiState.infoMessage,
-                        tone = MessageTone.Success
-                    )
-                }
-            }
-            if (!uiState.errorMessage.isNullOrBlank()) {
-                item {
-                    AppMessageCard(
-                        message = uiState.errorMessage,
-                        tone = MessageTone.Error
-                    )
-                }
-            }
-
-            item {
-                Button(
-                    onClick = onSave,
-                    enabled = !uiState.isSaving,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (uiState.isSaving) "Сохранение..." else "Сохранить маршрут")
+                    Button(
+                        onClick = onSave,
+                        enabled = !uiState.isSaving,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (uiState.isSaving) "Сохранение..." else "Сохранить маршрут")
+                    }
                 }
             }
         }
