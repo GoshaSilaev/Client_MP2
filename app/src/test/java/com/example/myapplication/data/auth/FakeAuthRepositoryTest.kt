@@ -9,11 +9,47 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FakeAuthRepositoryTest {
+
+    @Test
+    fun `constructor does not synchronously restore active session`() = runTest {
+        val restored = UserProfile("user-1", "restored@test.app")
+        val sessionStore = InMemoryAuthSessionStore(currentUser = restored, token = "fake_jwt_token_123")
+        val repository = FakeAuthRepository(
+            sessionStore = sessionStore,
+            mockAccountStore = InMemoryMockAccountStore(),
+            userProfilesRepository = InMemoryUserProfilesRepository()
+        )
+
+        assertEquals(0, sessionStore.loadCalls)
+        assertNull(repository.currentUser.value)
+
+        assertTrue(repository.hasActiveSession())
+        assertEquals(1, sessionStore.loadCalls)
+        assertEquals(restored, repository.currentUser.value)
+    }
+
+    @Test
+    fun `demo account login is available after lazy seed`() = runTest {
+        val repository = FakeAuthRepository(
+            sessionStore = InMemoryAuthSessionStore(),
+            mockAccountStore = InMemoryMockAccountStore(),
+            userProfilesRepository = InMemoryUserProfilesRepository()
+        )
+
+        val user = repository.login(
+            email = "demo@route.app",
+            password = "123456"
+        ).getOrThrow()
+
+        assertEquals("demo-user-1", user.id)
+        assertEquals("demo@route.app", user.email)
+    }
 
     @Test
     fun `register persists mock account and login survives repository recreation`() = runTest {
@@ -100,11 +136,17 @@ class FakeAuthRepositoryTest {
         assertFalse(repository.hasActiveSession())
     }
 
-    private class InMemoryAuthSessionStore : AuthSessionStore {
-        private var currentUser: UserProfile? = null
+    private class InMemoryAuthSessionStore(
+        private var currentUser: UserProfile? = null,
         private var token: String? = null
+    ) : AuthSessionStore {
+        var loadCalls = 0
+            private set
 
-        override suspend fun loadActiveSession(): UserProfile? = currentUser
+        override suspend fun loadActiveSession(): UserProfile? {
+            loadCalls += 1
+            return currentUser
+        }
 
         override suspend fun saveActiveSession(user: UserProfile, token: String) {
             currentUser = user

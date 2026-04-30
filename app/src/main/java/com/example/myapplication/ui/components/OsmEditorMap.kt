@@ -7,6 +7,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -44,6 +46,11 @@ fun OsmRoutePreviewMap(
 
     val mapView = rememberEditorMapView(context)
     bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
+    val viewportPoints = geoPoints + markers.map(RouteSketchMarker::point)
+    val viewportKey = remember(viewportPoints, focusedPoint) {
+        viewportKeyForPoints(viewportPoints, focusedPoint)
+    }
+    val lastViewportKey = remember { mutableStateOf<String?>(null) }
 
     AndroidView(
         factory = { mapView },
@@ -86,8 +93,10 @@ fun OsmRoutePreviewMap(
 
             fitMapToPoints(
                 view = view,
-                geoPoints = geoPoints + markers.map(RouteSketchMarker::point),
-                focusedPoint = focusedPoint
+                geoPoints = viewportPoints,
+                focusedPoint = focusedPoint,
+                viewportKey = viewportKey,
+                lastViewportKey = lastViewportKey
             )
         }
     )
@@ -133,6 +142,10 @@ fun RouteGeometryEditorMap(
 
     val mapView = rememberEditorMapView(context)
     bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
+    val viewportKey = remember(geoPoints) {
+        viewportKeyForPoints(geoPoints)
+    }
+    val lastViewportKey = remember { mutableStateOf<String?>(null) }
 
     AndroidView(
         factory = { mapView },
@@ -207,7 +220,9 @@ fun RouteGeometryEditorMap(
 
             fitMapToPoints(
                 view = view,
-                geoPoints = geoPoints
+                geoPoints = geoPoints,
+                viewportKey = viewportKey,
+                lastViewportKey = lastViewportKey
             )
         }
     )
@@ -231,6 +246,11 @@ fun WaypointPickerMap(
 
     val mapView = rememberEditorMapView(context)
     bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
+    val viewportPoints = routeGeometry + referencePoints + listOfNotNull(point)
+    val viewportKey = remember(viewportPoints, point) {
+        viewportKeyForPoints(viewportPoints, point)
+    }
+    val lastViewportKey = remember { mutableStateOf<String?>(null) }
 
     AndroidView(
         factory = { mapView },
@@ -304,8 +324,10 @@ fun WaypointPickerMap(
 
             fitMapToPoints(
                 view = view,
-                geoPoints = routeGeometry + referencePoints + listOfNotNull(point),
-                focusedPoint = point
+                geoPoints = viewportPoints,
+                focusedPoint = point,
+                viewportKey = viewportKey,
+                lastViewportKey = lastViewportKey
             )
         }
     )
@@ -327,6 +349,9 @@ private fun bindMapLifecycle(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.overlays.clear()
+            mapView.invalidate()
             mapView.onDetach()
         }
     }
@@ -348,8 +373,13 @@ private fun rememberEditorMapView(
 private fun fitMapToPoints(
     view: MapView,
     geoPoints: List<GeoPoint>,
-    focusedPoint: GeoPoint? = null
+    focusedPoint: GeoPoint? = null,
+    viewportKey: String,
+    lastViewportKey: MutableState<String?>
 ) {
+    if (lastViewportKey.value == viewportKey) return
+    lastViewportKey.value = viewportKey
+
     if (focusedPoint != null) {
         view.controller.setZoom(14.5)
         view.controller.setCenter(OsmGeoPoint(focusedPoint.latitude, focusedPoint.longitude))
@@ -375,8 +405,29 @@ private fun fitMapToPoints(
             val maxLon = geoPoints.maxOf { point -> point.longitude }
             val boundingBox = BoundingBox(maxLat, maxLon, minLat, minLon)
             view.post {
-                view.zoomToBoundingBox(boundingBox, true, 120)
+                if (view.isAttachedToWindow) {
+                    view.zoomToBoundingBox(boundingBox, false, 120)
+                }
             }
         }
+    }
+}
+
+private fun viewportKeyForPoints(
+    geoPoints: List<GeoPoint>,
+    focusedPoint: GeoPoint? = null
+): String = buildString {
+    focusedPoint?.let { point ->
+        append("focus=")
+            .append(point.latitude)
+            .append(',')
+            .append(point.longitude)
+            .append(';')
+    }
+    geoPoints.forEach { point ->
+        append(point.latitude)
+            .append(',')
+            .append(point.longitude)
+            .append(';')
     }
 }

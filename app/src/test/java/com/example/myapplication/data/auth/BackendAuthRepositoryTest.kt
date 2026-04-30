@@ -9,10 +9,29 @@ import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.UserProfile
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BackendAuthRepositoryTest {
+
+    @Test
+    fun `constructor does not synchronously load active session`() = runTest {
+        val restored = UserProfile("user-1", "demo@route.app", lastSyncTimestamp = 100L)
+        val sessionStore = FakeSessionStore(user = restored, storedToken = "jwt-1")
+        val repository = BackendAuthRepository(
+            authApi = FakeAuthApi(profileError = IllegalStateException("offline")),
+            sessionStore = sessionStore,
+            userProfilesRepository = FakeUserProfilesRepository()
+        )
+
+        assertEquals(0, sessionStore.loadCalls)
+        assertNull(repository.currentUser.value)
+
+        assertTrue(repository.hasActiveSession())
+        assertEquals(1, sessionStore.loadCalls)
+        assertEquals(restored, repository.currentUser.value)
+    }
 
     @Test
     fun `login stores backend token and profile`() = runTest {
@@ -77,7 +96,13 @@ class BackendAuthRepositoryTest {
         private var user: UserProfile? = null,
         var storedToken: String? = null
     ) : AuthSessionStore {
-        override suspend fun loadActiveSession(): UserProfile? = user
+        var loadCalls = 0
+            private set
+
+        override suspend fun loadActiveSession(): UserProfile? {
+            loadCalls += 1
+            return user
+        }
 
         override suspend fun saveActiveSession(user: UserProfile, token: String) {
             this.user = user

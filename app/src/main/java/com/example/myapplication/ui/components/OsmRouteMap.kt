@@ -1,14 +1,12 @@
 package com.example.myapplication.ui.components
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,11 +21,10 @@ import com.example.myapplication.model.WeatherConditionStatus
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
-import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 data class OsmRouteMarker(
     val id: String,
@@ -51,30 +48,17 @@ fun OsmRouteMap(
         Configuration.getInstance().userAgentValue = context.packageName
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
-
-    LaunchedEffect(Unit) {
-        permissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        )
-    }
-
     val mapView = remember(context) {
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             controller.setZoom(12.0)
-
-            val myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(context), this)
-            myLocationOverlay.enableMyLocation()
-            overlays.add(myLocationOverlay)
         }
     }
+    val viewportKey = remember(route, markers, focusedMarkerId) {
+        routeViewportKey(route = route, markers = markers, focusedMarkerId = focusedMarkerId)
+    }
+    val lastViewportKey = remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -87,6 +71,9 @@ fun OsmRouteMap(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.overlays.clear()
+            mapView.invalidate()
             mapView.onDetach()
         }
     }
@@ -98,11 +85,7 @@ fun OsmRouteMap(
             .height(300.dp)
             .clip(RoundedCornerShape(12.dp)),
         update = { view ->
-            val locationOverlay = view.overlays.filterIsInstance<MyLocationNewOverlay>().firstOrNull()
             view.overlays.clear()
-            if (locationOverlay != null) {
-                view.overlays.add(locationOverlay)
-            }
 
             var minLat = 90.0
             var maxLat = -90.0
@@ -112,7 +95,7 @@ fun OsmRouteMap(
 
             if (route != null && route.geometry.isNotEmpty()) {
                 val polyline = Polyline().apply {
-                    setPoints(route.geometry.map { org.osmdroid.util.GeoPoint(it.latitude, it.longitude) })
+                    setPoints(route.geometry.map { OsmGeoPoint(it.latitude, it.longitude) })
                     outlinePaint.color = android.graphics.Color.BLUE
                     outlinePaint.strokeWidth = 8f
                 }
@@ -129,7 +112,7 @@ fun OsmRouteMap(
 
             markers.forEach { markerData ->
                 val marker = Marker(view).apply {
-                    position = org.osmdroid.util.GeoPoint(markerData.latitude, markerData.longitude)
+                    position = OsmGeoPoint(markerData.latitude, markerData.longitude)
                     title = markerData.title
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     val color = when (markerData.status) {
@@ -149,23 +132,49 @@ fun OsmRouteMap(
                 hasPoints = true
             }
 
-            val focusedMarker = markers.firstOrNull { marker -> marker.id == focusedMarkerId }
-            if (focusedMarker != null) {
-                view.controller.setZoom(15.5)
-                view.controller.animateTo(
-                    org.osmdroid.util.GeoPoint(
-                        focusedMarker.latitude,
-                        focusedMarker.longitude
+            if (lastViewportKey.value != viewportKey) {
+                lastViewportKey.value = viewportKey
+                val focusedMarker = markers.firstOrNull { marker -> marker.id == focusedMarkerId }
+                if (focusedMarker != null) {
+                    view.controller.setZoom(15.5)
+                    view.controller.setCenter(
+                        OsmGeoPoint(
+                            focusedMarker.latitude,
+                            focusedMarker.longitude
+                        )
                     )
-                )
-            } else if (hasPoints) {
-                val boundingBox = BoundingBox(maxLat, maxLon, minLat, minLon)
-                view.post {
-                    view.zoomToBoundingBox(boundingBox, true, 100)
+                } else if (hasPoints) {
+                    val boundingBox = BoundingBox(maxLat, maxLon, minLat, minLon)
+                    view.post {
+                        if (view.isAttachedToWindow) {
+                            view.zoomToBoundingBox(boundingBox, false, 100)
+                        }
+                    }
+                } else {
+                    view.controller.setZoom(12.0)
+                    view.controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
                 }
-            } else {
-                view.controller.setCenter(org.osmdroid.util.GeoPoint(59.9386, 30.3141))
             }
         }
     )
+}
+
+private fun routeViewportKey(
+    route: Route?,
+    markers: List<OsmRouteMarker>,
+    focusedMarkerId: String?
+): String = buildString {
+    append("route=").append(route?.id).append(';')
+    append("focus=").append(focusedMarkerId).append(';')
+    route?.geometry.orEmpty().forEach { point ->
+        append(point.latitude).append(',').append(point.longitude).append(';')
+    }
+    markers.forEach { marker ->
+        append(marker.id).append(':')
+            .append(marker.latitude).append(',')
+            .append(marker.longitude).append(':')
+            .append(marker.status?.name).append(':')
+            .append(marker.title)
+            .append(';')
+    }
 }

@@ -5,7 +5,6 @@ import com.example.myapplication.model.UserProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.runBlocking
 
 class FakeAuthRepository(
     private val sessionStore: AuthSessionStore,
@@ -16,38 +15,11 @@ class FakeAuthRepository(
     private val _currentUser = MutableStateFlow<UserProfile?>(null)
     override val currentUser: StateFlow<UserProfile?> = _currentUser
 
-    init {
-        val demoUser = UserProfile(
-            id = "demo-user-1",
-            email = "demo@route.app",
-            lastSyncTimestamp = null
-        )
-        runBlocking {
-            runCatching {
-                mockAccountStore.saveAccount(
-                    MockAuthAccount(
-                        userId = demoUser.id,
-                        email = demoUser.email,
-                        password = "123456"
-                    )
-                )
-            }
-            runCatching { userProfilesRepository.upsertProfile(demoUser) }
-        }
-
-        val restoredUser = runBlocking {
-            runCatching { sessionStore.loadActiveSession() }.getOrNull()
-        }
-        if (restoredUser != null) {
-            runBlocking {
-                runCatching { userProfilesRepository.upsertProfile(restoredUser) }
-            }
-            _currentUser.value = restoredUser
-        }
-    }
+    private var demoAccountSeeded = false
 
     override suspend fun hasActiveSession(): Boolean {
         delay(450)
+        ensureDemoAccountSeeded()
         val existing = _currentUser.value
         if (existing != null) return true
 
@@ -71,6 +43,7 @@ class FakeAuthRepository(
 
     override suspend fun login(email: String, password: String): Result<UserProfile> {
         delay(800)
+        ensureDemoAccountSeeded()
 
         val normalizedEmail = email.trim().lowercase()
         val storedAccount = mockAccountStore.getAccount(normalizedEmail)
@@ -102,6 +75,7 @@ class FakeAuthRepository(
 
     override suspend fun register(email: String, password: String): Result<UserProfile> {
         delay(900)
+        ensureDemoAccountSeeded()
 
         val normalizedEmail = email.trim().lowercase()
 
@@ -164,5 +138,26 @@ class FakeAuthRepository(
         delay(300)
         sessionStore.clearActiveSession()
         _currentUser.value = null
+    }
+
+    private suspend fun ensureDemoAccountSeeded() {
+        if (demoAccountSeeded) return
+
+        val demoUser = UserProfile(
+            id = "demo-user-1",
+            email = "demo@route.app",
+            lastSyncTimestamp = null
+        )
+        runCatching {
+            mockAccountStore.saveAccount(
+                MockAuthAccount(
+                    userId = demoUser.id,
+                    email = demoUser.email,
+                    password = "123456"
+                )
+            )
+        }
+        runCatching { userProfilesRepository.upsertProfile(demoUser) }
+        demoAccountSeeded = true
     }
 }
