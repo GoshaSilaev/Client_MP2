@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.GuestSession
+import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.sync.SyncRepository
-import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +17,7 @@ class SplashViewModel(
     private val authRepository: AuthRepository = AppContainer.authRepository,
     private val settingsRepository: SettingsRepository = AppContainer.settingsRepository,
     private val syncRepository: SyncRepository = AppContainer.syncRepository,
-    private val getRoutesWithWaypointCountUseCase: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase
+    private val routesRepository: RoutesRepository = AppContainer.routesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SplashUiState())
@@ -79,6 +79,6 @@ class SplashViewModel(
         lastSyncTimestamp: Long?
     ): Boolean {
         if (lastSyncTimestamp == null) return true
-        return getRoutesWithWaypointCountUseCase(userId).isEmpty()
+        return routesRepository.getRoutes(userId).isEmpty()
     }
 }

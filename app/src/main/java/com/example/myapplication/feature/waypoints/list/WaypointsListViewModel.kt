@@ -8,8 +8,6 @@ import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,19 +44,19 @@ class WaypointsListViewModel(
                     throw IllegalStateException("Маршрут не найден")
                 }
                 val waypoints = waypointsRepository.getWaypoints(routeId)
-                val items = coroutineScope {
-                    waypoints.map { waypoint ->
-                        async {
-                            val bundleResult = runCatching {
-                                weatherRepository.getForecastBundleByWaypointId(waypoint.id)
-                            }
-                            WaypointListItem(
-                                waypoint = waypoint,
-                                quickStatus = bundleResult.getOrNull()?.aggregatedForecast?.conditionStatus,
-                                statusErrorMessage = bundleResult.exceptionOrNull()?.message
-                            )
-                        }
-                    }.map { deferred -> deferred.await() }
+                val bundlesResult = runCatching {
+                    weatherRepository.getForecastBundlesByRouteId(routeId)
+                        .associateBy { bundle -> bundle.waypointId }
+                }
+                val bundlesByWaypointId = bundlesResult.getOrDefault(emptyMap())
+                val statusErrorMessage = bundlesResult.exceptionOrNull()?.message
+                val items = waypoints.map { waypoint ->
+                    val bundle = bundlesByWaypointId[waypoint.id]
+                    WaypointListItem(
+                        waypoint = waypoint,
+                        quickStatus = bundle?.aggregatedForecast?.conditionStatus,
+                        statusErrorMessage = statusErrorMessage
+                    )
                 }
                 route to items
             }.onSuccess { (route, items) ->

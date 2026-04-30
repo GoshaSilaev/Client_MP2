@@ -11,12 +11,9 @@ import com.example.myapplication.data.sync.SyncPreview
 import com.example.myapplication.data.sync.SyncRepository
 import com.example.myapplication.data.sync.SyncResult
 import com.example.myapplication.data.sync.SyncSnapshotSummary
-import com.example.myapplication.data.waypoints.WaypointsRepository
-import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.UserProfile
-import com.example.myapplication.model.Waypoint
 import com.example.myapplication.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -43,10 +40,7 @@ class SplashViewModelTest {
             authRepository = FakeAuthRepository(currentUser = null),
             settingsRepository = FakeSettingsRepository(),
             syncRepository = syncRepository,
-            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
-                routesRepository = FakeRoutesRepository(),
-                waypointsRepository = FakeWaypointsRepository()
-            )
+            routesRepository = FakeRoutesRepository()
         )
 
         advanceUntilIdle()
@@ -62,10 +56,7 @@ class SplashViewModelTest {
             authRepository = FakeAuthRepository(currentUser = GuestSession.profile()),
             settingsRepository = FakeSettingsRepository(),
             syncRepository = syncRepository,
-            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
-                routesRepository = FakeRoutesRepository(),
-                waypointsRepository = FakeWaypointsRepository()
-            )
+            routesRepository = FakeRoutesRepository()
         )
 
         advanceUntilIdle()
@@ -87,10 +78,7 @@ class SplashViewModelTest {
             ),
             settingsRepository = FakeSettingsRepository(),
             syncRepository = syncRepository,
-            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
-                routesRepository = FakeRoutesRepository(),
-                waypointsRepository = FakeWaypointsRepository()
-            )
+            routesRepository = FakeRoutesRepository()
         )
 
         advanceUntilIdle()
@@ -114,20 +102,17 @@ class SplashViewModelTest {
             ),
             settingsRepository = FakeSettingsRepository(),
             syncRepository = syncRepository,
-            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
-                routesRepository = FakeRoutesRepository(
-                    Route(
-                        id = "route-1",
-                        userId = "user-1",
-                        routeName = "Локальный маршрут",
-                        geometry = emptyList(),
-                        totalDistance = 0.0,
-                        routeType = RouteType.HIKING,
-                        createdAt = 1L,
-                        updatedAt = 2L
-                    )
-                ),
-                waypointsRepository = FakeWaypointsRepository()
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = "route-1",
+                    userId = "user-1",
+                    routeName = "Локальный маршрут",
+                    geometry = emptyList(),
+                    totalDistance = 0.0,
+                    routeType = RouteType.HIKING,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
             )
         )
 
@@ -151,20 +136,17 @@ class SplashViewModelTest {
             ),
             settingsRepository = FakeSettingsRepository(),
             syncRepository = syncRepository,
-            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
-                routesRepository = FakeRoutesRepository(
-                    Route(
-                        id = "route-1",
-                        userId = "user-1",
-                        routeName = "Тест",
-                        geometry = emptyList(),
-                        totalDistance = 0.0,
-                        routeType = RouteType.HIKING,
-                        createdAt = 1L,
-                        updatedAt = 2L
-                    )
-                ),
-                waypointsRepository = FakeWaypointsRepository()
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = "route-1",
+                    userId = "user-1",
+                    routeName = "Тест",
+                    geometry = emptyList(),
+                    totalDistance = 0.0,
+                    routeType = RouteType.HIKING,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
             )
         )
 
@@ -274,25 +256,5 @@ class SplashViewModelTest {
         override suspend fun updateRoute(route: Route): Route = route
 
         override suspend fun deleteRoute(userId: String, routeId: String) = Unit
-    }
-
-    private class FakeWaypointsRepository : WaypointsRepository {
-        override suspend fun getWaypoints(routeId: String): List<Waypoint> = emptyList()
-
-        override suspend fun getWaypointCount(routeId: String): Int = 0
-
-        override suspend fun getWaypointById(routeId: String, waypointId: String): Waypoint? = null
-
-        override suspend fun createWaypoint(routeId: String, pointName: String?): Waypoint {
-            throw UnsupportedOperationException()
-        }
-
-        override suspend fun upsertWaypoint(waypoint: Waypoint): Waypoint = waypoint
-
-        override suspend fun updateWaypoint(waypoint: Waypoint): Waypoint = waypoint
-
-        override suspend fun moveWaypoint(routeId: String, waypointId: String, newIndex: Int): Waypoint? = null
-
-        override suspend fun deleteWaypoint(routeId: String, waypointId: String) = Unit
     }
 }

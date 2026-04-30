@@ -14,6 +14,8 @@ import com.example.myapplication.domain.weather.partialDataExplanation
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WaypointForecastBundle
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,16 +47,25 @@ class RouteForecastViewModel(
             }
 
             runCatching {
-                val route = routesRepository.getRouteById(userId, routeId)
-                    ?: throw IllegalStateException("Маршрут не найден")
-                val waypoints = waypointsRepository.getWaypoints(routeId)
-                val bundles = weatherRepository.getForecastBundlesByRouteId(routeId)
-                ForecastScreenData(
-                    routeName = route.routeName,
-                    routeType = route.routeType,
-                    items = buildItems(waypoints, bundles),
-                    useImperialUnits = settingsRepository.getSettings().useImperialUnits
-                )
+                coroutineScope {
+                    val routeDeferred = async {
+                        routesRepository.getRouteById(userId, routeId)
+                            ?: throw IllegalStateException("Маршрут не найден")
+                    }
+                    val waypointsDeferred = async { waypointsRepository.getWaypoints(routeId) }
+                    val bundlesDeferred = async { weatherRepository.getForecastBundlesByRouteId(routeId) }
+                    val settingsDeferred = async { settingsRepository.getSettings() }
+                    val route = routeDeferred.await()
+                    ForecastScreenData(
+                        routeName = route.routeName,
+                        routeType = route.routeType,
+                        items = buildItems(
+                            waypoints = waypointsDeferred.await(),
+                            bundles = bundlesDeferred.await()
+                        ),
+                        useImperialUnits = settingsDeferred.await().useImperialUnits
+                    )
+                }
             }.onSuccess { data ->
                 _uiState.value = if (data.items.isEmpty()) {
                     RouteForecastUiState.Empty(routeId = routeId, routeName = data.routeName)
