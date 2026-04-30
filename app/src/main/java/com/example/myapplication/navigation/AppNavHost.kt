@@ -9,6 +9,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -81,7 +82,7 @@ fun RoutePlannerApp() {
                 onLoginClick = viewModel::login,
                 onContinueAsGuest = viewModel::continueAsGuest,
                 onNavigateToRegister = {
-                    navController.navigate(AppDestinations.REGISTER)
+                    navController.navigateSingleTop(AppDestinations.REGISTER)
                 },
                 onLoginSuccess = {
                     viewModel.onNavigationHandled()
@@ -139,33 +140,36 @@ fun RoutePlannerApp() {
                 onRetry = viewModel::loadHome,
                 onCreateRoute = viewModel::createRoute,
                 onOpenSavedRoutes = {
-                    navController.navigate(AppDestinations.ROUTES)
+                    navController.navigateSingleTop(AppDestinations.ROUTES)
                 },
                 onOpenSettings = {
-                    navController.navigate(AppDestinations.SETTINGS)
+                    navController.navigateSingleTop(AppDestinations.SETTINGS)
                 },
                 onOpenAccountStub = {
-                    navController.navigate(AppDestinations.ACCOUNT_STUB)
+                    navController.navigateSingleTop(AppDestinations.ACCOUNT_STUB)
                 },
                 onSelectRoute = viewModel::selectRoute,
                 onClearWaypointFocus = viewModel::clearWaypointFocus,
                 onOpenRouteDetails = { routeId ->
-                    navController.navigate(AppDestinations.routeDetails(routeId))
+                    navController.navigateSingleTop(AppDestinations.routeDetails(routeId))
                 },
                 onOpenRouteEdit = { routeId ->
-                    navController.navigate(AppDestinations.routeEdit(routeId))
+                    navController.navigateSingleTop(AppDestinations.routeEdit(routeId))
                 },
                 onOpenWaypoints = { routeId ->
-                    navController.navigate(AppDestinations.waypoints(routeId))
+                    navController.navigateSingleTop(AppDestinations.waypoints(routeId))
                 },
                 onOpenRouteForecast = { routeId ->
-                    navController.navigate(AppDestinations.routeForecast(routeId))
+                    navController.navigateSingleTop(AppDestinations.routeForecast(routeId))
                 },
                 onCreatedRouteNavigationHandled = viewModel::onCreatedRouteNavigationHandled
             )
         }
 
-        composable(AppDestinations.ROUTES) {
+        dialog(
+            route = AppDestinations.ROUTES,
+            dialogProperties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             val viewModel: RoutesListViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             OnResumeEffect(onResume = viewModel::loadRoutes)
@@ -176,12 +180,12 @@ fun RoutePlannerApp() {
                 onCreateRoute = viewModel::createRoute,
                 onDeleteRoute = viewModel::deleteRoute,
                 onOpenRoute = { routeId ->
-                    navController.navigate(AppDestinations.routeDetails(routeId))
+                    navController.navigateSingleTop(AppDestinations.routeDetails(routeId))
                 },
                 onRetry = viewModel::loadRoutes,
                 onBack = { navController.popBackStack() },
                 onOpenSettings = {
-                    navController.navigate(AppDestinations.SETTINGS)
+                    navController.navigateSingleTop(AppDestinations.SETTINGS)
                 }
             )
         }
@@ -207,13 +211,13 @@ fun RoutePlannerApp() {
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
                 onOpenRouteEdit = { currentRouteId ->
-                    navController.navigate(AppDestinations.routeEdit(currentRouteId))
+                    navController.navigateSingleTop(AppDestinations.routeEdit(currentRouteId))
                 },
                 onOpenWaypoints = { currentRouteId ->
-                    navController.navigate(AppDestinations.waypoints(currentRouteId))
+                    navController.navigateSingleTop(AppDestinations.waypoints(currentRouteId))
                 },
                 onOpenRouteForecast = { currentRouteId ->
-                    navController.navigate(AppDestinations.routeForecast(currentRouteId))
+                    navController.navigateSingleTop(AppDestinations.routeForecast(currentRouteId))
                 },
                 onRequestForecast = viewModel::requestForecast,
                 onRetry = viewModel::loadRoute
@@ -253,10 +257,10 @@ fun RoutePlannerApp() {
                 onMoveGeometryPointDown = viewModel::moveGeometryPointDown,
                 onClearGeometry = viewModel::clearGeometryPoints,
                 onOpenWaypoints = { currentRouteId ->
-                    navController.navigate(AppDestinations.waypoints(currentRouteId))
+                    navController.navigateSingleTop(AppDestinations.waypoints(currentRouteId))
                 },
                 onOpenRouteForecast = { currentRouteId ->
-                    navController.navigate(AppDestinations.routeForecast(currentRouteId))
+                    navController.navigateSingleTop(AppDestinations.routeForecast(currentRouteId))
                 },
                 onSave = viewModel::save,
                 onRetry = viewModel::loadRoute
@@ -284,7 +288,7 @@ fun RoutePlannerApp() {
                 onBack = { navController.popBackStack() },
                 onRefresh = viewModel::refreshForecast,
                 onOpenWaypointForecastDetails = { waypointId ->
-                    navController.navigate(AppDestinations.weatherDetails(routeId, waypointId))
+                    navController.navigateSingleTop(AppDestinations.weatherDetails(routeId, waypointId))
                 },
                 onRetry = viewModel::loadForecast
             )
@@ -311,7 +315,7 @@ fun RoutePlannerApp() {
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
                 onAddWaypoint = {
-                    navController.navigate(AppDestinations.newWaypointEdit(routeId))
+                    navController.navigateSingleTop(AppDestinations.newWaypointEdit(routeId))
                 },
                 onDeleteWaypoint = viewModel::deleteWaypoint,
                 onSelectWaypoint = viewModel::selectWaypoint,
@@ -329,10 +333,10 @@ fun RoutePlannerApp() {
                 onMoveWaypointUp = viewModel::moveWaypointUp,
                 onMoveWaypointDown = viewModel::moveWaypointDown,
                 onEditWaypoint = { waypointId ->
-                    navController.navigate(AppDestinations.waypointEdit(routeId, waypointId))
+                    navController.navigateSingleTop(AppDestinations.waypointEdit(routeId, waypointId))
                 },
                 onOpenWeather = { waypointId ->
-                    navController.navigate(AppDestinations.weatherDetails(routeId, waypointId))
+                    navController.navigateSingleTop(AppDestinations.weatherDetails(routeId, waypointId))
                 },
                 onRetry = viewModel::loadWaypoints
             )
@@ -452,7 +456,7 @@ fun RoutePlannerApp() {
                 onImportBackupFromDocument = viewModel::importBackupFromDocument,
                 onLogout = viewModel::logout,
                 onOpenSettings = {
-                    navController.navigate(AppDestinations.SETTINGS)
+                    navController.navigateSingleTop(AppDestinations.SETTINGS)
                 },
                 onLogoutSuccess = {
                     viewModel.onLogoutHandled()
@@ -479,5 +483,12 @@ private fun OnResumeEffect(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
+    }
+}
+
+private fun NavHostController.navigateSingleTop(route: String) {
+    if (currentBackStackEntry?.destination?.route == route) return
+    navigate(route) {
+        launchSingleTop = true
     }
 }
