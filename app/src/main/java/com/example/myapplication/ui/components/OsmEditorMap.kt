@@ -365,6 +365,7 @@ private fun rememberEditorMapView(
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
+            installMapGestureParentInterceptor()
             controller.setZoom(12.0)
         }
     }
