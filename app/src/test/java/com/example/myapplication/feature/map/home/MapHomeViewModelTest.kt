@@ -224,6 +224,9 @@ class MapHomeViewModelTest {
         viewModel.selectRoute(secondRoute.id)
 
         viewModel.loadHome()
+
+        assertTrue(viewModel.uiState.value is MapHomeUiState.Content)
+
         advanceUntilIdle()
 
         val state = viewModel.uiState.value as MapHomeUiState.Content

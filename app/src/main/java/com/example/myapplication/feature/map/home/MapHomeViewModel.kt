@@ -46,8 +46,11 @@ class MapHomeViewModel(
     ) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val previousContent = _uiState.value as? MapHomeUiState.Content
-            _uiState.value = MapHomeUiState.Loading
+            val previousState = _uiState.value
+            val previousContent = previousState as? MapHomeUiState.Content
+            if (previousState !is MapHomeUiState.Content && previousState !is MapHomeUiState.Empty) {
+                _uiState.value = MapHomeUiState.Loading
+            }
             val currentUser = authRepository.currentUser.value
             val userId = currentUser?.id
             val lastSyncTimestamp = currentUser?.lastSyncTimestamp
