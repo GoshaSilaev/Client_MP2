@@ -14,6 +14,7 @@ import com.example.myapplication.domain.weather.RouteWeatherSummary
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import com.example.myapplication.feature.routes.RouteListItem
 import com.example.myapplication.feature.routes.WaypointMapMarker
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,7 @@ class MapHomeViewModel(
 
     private val _uiState = MutableStateFlow<MapHomeUiState>(MapHomeUiState.Loading)
     val uiState: StateFlow<MapHomeUiState> = _uiState.asStateFlow()
+    private var loadJob: Job? = null
 
     init {
         loadHome()
@@ -42,7 +44,8 @@ class MapHomeViewModel(
         createdRouteId: String? = null,
         infoMessage: String? = null
     ) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val previousContent = _uiState.value as? MapHomeUiState.Content
             _uiState.value = MapHomeUiState.Loading
             val currentUser = authRepository.currentUser.value
