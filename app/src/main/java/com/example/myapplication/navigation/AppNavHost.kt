@@ -1,5 +1,6 @@
 package com.example.myapplication.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -209,10 +210,15 @@ fun RoutePlannerApp() {
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             OnResumeEffect(onResume = viewModel::loadRoute)
+            val onBack: () -> Unit = {
+                navController.markMapHomeRouteForRefresh(routeId)
+                navController.popBackStack()
+            }
+            BackHandler(onBack = onBack)
 
             RouteDetailsScreen(
                 uiState = uiState,
-                onBack = { navController.popBackStack() },
+                onBack = onBack,
                 onOpenRouteEdit = { currentRouteId ->
                     navController.navigateSingleTop(AppDestinations.routeEdit(currentRouteId))
                 },
@@ -242,10 +248,15 @@ fun RoutePlannerApp() {
                 factory = RouteEditViewModel.factory(routeId)
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val onBack: () -> Unit = {
+                navController.markMapHomeRouteForRefresh(routeId)
+                navController.popBackStack()
+            }
+            BackHandler(onBack = onBack)
 
             RouteEditScreen(
                 uiState = uiState,
-                onBack = { navController.popBackStack() },
+                onBack = onBack,
                 onRouteNameChange = viewModel::onRouteNameChange,
                 onRouteTypeChange = viewModel::onRouteTypeChange,
                 onNewLatitudeChange = viewModel::onNewLatitudeChange,
@@ -285,10 +296,15 @@ fun RoutePlannerApp() {
                 factory = RouteForecastViewModel.factory(routeId)
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val onBack: () -> Unit = {
+                navController.markMapHomeRouteForRefresh(routeId)
+                navController.popBackStack()
+            }
+            BackHandler(onBack = onBack)
 
             RouteForecastScreen(
                 uiState = uiState,
-                onBack = { navController.popBackStack() },
+                onBack = onBack,
                 onRefresh = viewModel::refreshForecast,
                 onOpenWaypointForecastDetails = { waypointId ->
                     navController.navigateSingleTop(AppDestinations.weatherDetails(routeId, waypointId))
@@ -313,10 +329,15 @@ fun RoutePlannerApp() {
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             OnResumeEffect(onResume = viewModel::loadWaypoints)
+            val onBack: () -> Unit = {
+                navController.markMapHomeRouteForRefresh(routeId)
+                navController.popBackStack()
+            }
+            BackHandler(onBack = onBack)
 
             WaypointsListScreen(
                 uiState = uiState,
-                onBack = { navController.popBackStack() },
+                onBack = onBack,
                 onAddWaypoint = {
                     navController.navigateSingleTop(AppDestinations.newWaypointEdit(routeId))
                 },
@@ -407,10 +428,15 @@ fun RoutePlannerApp() {
                 factory = WeatherDetailsViewModel.factory(routeId, waypointId)
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val onBack: () -> Unit = {
+                navController.markMapHomeRouteForRefresh(routeId)
+                navController.popBackStack()
+            }
+            BackHandler(onBack = onBack)
 
             WeatherDetailsScreen(
                 uiState = uiState,
-                onBack = { navController.popBackStack() },
+                onBack = onBack,
                 onRetry = viewModel::loadForecast
             )
         }
@@ -493,5 +519,12 @@ private fun NavHostController.navigateSingleTop(route: String) {
     if (currentBackStackEntry?.destination?.route == route) return
     navigate(route) {
         launchSingleTop = true
+    }
+}
+
+private fun NavHostController.markMapHomeRouteForRefresh(routeId: String) {
+    runCatching {
+        getBackStackEntry(AppDestinations.MAP_HOME)
+            .savedStateHandle[AppDestinations.MAP_HOME_SELECTED_ROUTE_RESULT] = routeId
     }
 }
