@@ -5,7 +5,6 @@ import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
 import com.example.myapplication.model.Waypoint
-import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 class RoomWaypointsRepository(
@@ -14,24 +13,26 @@ class RoomWaypointsRepository(
 ) : WaypointsRepository {
 
     override suspend fun getWaypoints(routeId: String): List<Waypoint> {
-        delay(340)
         normalizeOrderIndexes(routeId)
         return waypointDao.getWaypointsByRouteId(routeId).map { entity -> entity.toDomain() }
     }
 
     override suspend fun getWaypointCount(routeId: String): Int {
-        normalizeOrderIndexes(routeId)
         return waypointDao.getWaypointCountByRouteId(routeId)
     }
 
+    override suspend fun getWaypointCounts(routeIds: List<String>): Map<String, Int> {
+        if (routeIds.isEmpty()) return emptyMap()
+        return waypointDao.getWaypointCountsByRouteIds(routeIds)
+            .associate { item -> item.routeId to item.count }
+    }
+
     override suspend fun getWaypointById(routeId: String, waypointId: String): Waypoint? {
-        delay(220)
         normalizeOrderIndexes(routeId)
         return waypointDao.getWaypointByRouteIdAndId(routeId, waypointId)?.toDomain()
     }
 
     override suspend fun createWaypoint(routeId: String, pointName: String?): Waypoint {
-        delay(280)
         val orderIndex = waypointDao.getWaypointCountByRouteId(routeId)
         val now = System.currentTimeMillis()
         val created = Waypoint(
@@ -49,7 +50,6 @@ class RoomWaypointsRepository(
     }
 
     override suspend fun upsertWaypoint(waypoint: Waypoint): Waypoint {
-        delay(260)
         waypointDao.upsert(waypoint.toEntity())
         normalizeOrderIndexes(waypoint.routeId)
         touchRoute(waypoint.routeId)
@@ -73,7 +73,6 @@ class RoomWaypointsRepository(
     }
 
     override suspend fun moveWaypoint(routeId: String, waypointId: String, newIndex: Int): Waypoint? {
-        delay(240)
         val sorted = waypointDao.getWaypointsByRouteId(routeId)
             .sortedBy { entity -> entity.orderIndex }
             .toMutableList()
@@ -99,7 +98,6 @@ class RoomWaypointsRepository(
     }
 
     override suspend fun deleteWaypoint(routeId: String, waypointId: String) {
-        delay(210)
         waypointDao.deleteByRouteIdAndWaypointId(routeId, waypointId)
         normalizeOrderIndexes(routeId)
         touchRoute(routeId)

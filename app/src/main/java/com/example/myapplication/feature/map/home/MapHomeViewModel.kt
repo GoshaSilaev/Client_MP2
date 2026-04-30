@@ -33,6 +33,7 @@ class MapHomeViewModel(
     private val _uiState = MutableStateFlow<MapHomeUiState>(MapHomeUiState.Loading)
     val uiState: StateFlow<MapHomeUiState> = _uiState.asStateFlow()
     private var loadJob: Job? = null
+    private var preferredRouteId: String? = null
 
     init {
         loadHome()
@@ -44,6 +45,9 @@ class MapHomeViewModel(
         createdRouteId: String? = null,
         infoMessage: String? = null
     ) {
+        selectedRouteId?.let { routeId ->
+            preferredRouteId = routeId
+        }
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val previousState = _uiState.value
@@ -61,32 +65,37 @@ class MapHomeViewModel(
 
             runCatching { getRoutesWithWaypointCount(userId) }
                 .onSuccess { routesWithCounts ->
-                    val routeItems = coroutineScope {
+                    val routeDrafts = coroutineScope {
                         routesWithCounts.map { item ->
                             async {
                                 val weatherState = loadWeatherSummary(
                                     routeId = item.route.id,
                                     waypointCount = item.waypointCount
                                 )
-                                RouteListItem(
-                                    route = item.route,
-                                    waypointCount = item.waypointCount,
-                                    isPendingSync = !GuestSession.isGuest(currentUser) &&
-                                        RouteSyncPendingResolver.isPendingSync(
-                                            lastSyncTimestamp = lastSyncTimestamp,
-                                            routeUpdatedAt = item.route.updatedAt,
-                                            bundles = weatherState.bundles
-                                        ),
-                                    weatherStatus = weatherState.summary.status,
-                                    weatherSummary = weatherState.summary.summaryText,
-                                    isWeatherStale = weatherState.summary.isStale,
-                                    waypoints = weatherState.markers
+                                RouteItemDraft(
+                                    item = RouteListItem(
+                                        route = item.route,
+                                        waypointCount = item.waypointCount,
+                                        isPendingSync = !GuestSession.isGuest(currentUser) &&
+                                            RouteSyncPendingResolver.isPendingSync(
+                                                lastSyncTimestamp = lastSyncTimestamp,
+                                                routeUpdatedAt = item.route.updatedAt,
+                                                bundles = weatherState.bundles
+                                            ),
+                                        weatherStatus = weatherState.summary.status,
+                                        weatherSummary = weatherState.summary.summaryText,
+                                        isWeatherStale = weatherState.summary.isStale,
+                                        waypoints = emptyList()
+                                    ),
+                                    bundles = weatherState.bundles
                                 )
                             }
                         }.map { deferred -> deferred.await() }
                     }
+                    val routeItemsWithoutMarkers = routeDrafts.map(RouteItemDraft::item)
 
-                    if (routeItems.isEmpty()) {
+                    if (routeItemsWithoutMarkers.isEmpty()) {
+                        preferredRouteId = null
                         _uiState.value = MapHomeUiState.Empty(
                             userEmail = GuestSession.displayEmail(currentUser),
                             createdRouteId = createdRouteId,
@@ -96,12 +105,28 @@ class MapHomeViewModel(
                     }
 
                     val targetRouteId = selectedRouteId
+                        ?: preferredRouteId
                         ?: previousContent?.selectedRouteId
                         ?: createdRouteId
-                        ?: routeItems.first().route.id
+                        ?: routeItemsWithoutMarkers.first().route.id
 
-                    val exists = routeItems.any { item -> item.route.id == targetRouteId }
-                    val resolvedRouteId = if (exists) targetRouteId else routeItems.first().route.id
+                    val exists = routeItemsWithoutMarkers.any { item -> item.route.id == targetRouteId }
+                    val resolvedRouteId = if (exists) targetRouteId else routeItemsWithoutMarkers.first().route.id
+                    val selectedDraft = routeDrafts.firstOrNull { draft ->
+                        draft.item.route.id == resolvedRouteId
+                    } ?: routeDrafts.first()
+                    val selectedMarkers = loadWaypointMarkers(
+                        routeId = selectedDraft.item.route.id,
+                        bundles = selectedDraft.bundles
+                    )
+                    val routeItems = routeItemsWithoutMarkers.map { item ->
+                        if (item.route.id == selectedDraft.item.route.id) {
+                            item.copy(waypoints = selectedMarkers)
+                        } else {
+                            item
+                        }
+                    }
+
                     val requestedFocusedWaypointId = focusedWaypointId
                         ?: previousContent?.focusedWaypointId?.takeIf {
                             selectedRouteId == null && createdRouteId == null
@@ -109,6 +134,7 @@ class MapHomeViewModel(
                     val selectedRoute = routeItems.firstOrNull { item ->
                         item.route.id == resolvedRouteId
                     } ?: routeItems.first()
+                    preferredRouteId = selectedRoute.route.id
                     val hasFocusedWaypoint = selectedRoute.waypoints.any { waypoint ->
                         waypoint.id == requestedFocusedWaypointId
                     }
@@ -138,11 +164,7 @@ class MapHomeViewModel(
     fun selectRoute(routeId: String) {
         val state = _uiState.value as? MapHomeUiState.Content ?: return
         if (state.selectedRouteId == routeId) return
-        _uiState.value = state.copy(
-            selectedRouteId = routeId,
-            focusedWaypointId = null,
-            infoMessage = null
-        )
+        loadHome(selectedRouteId = routeId)
     }
 
     fun clearWaypointFocus() {
@@ -222,28 +244,14 @@ class MapHomeViewModel(
                     isStale = false,
                     summaryText = "Нет ключевых точек"
                 ),
-                markers = emptyList(),
                 bundles = emptyList()
             )
         }
 
         return runCatching {
             val bundles = weatherRepository.getForecastBundlesByRouteId(routeId)
-            val waypoints = waypointsRepository.getWaypoints(routeId)
-
-            val markers = waypoints.map { wp ->
-                val bundle = bundles.find { it.waypointId == wp.id }
-                WaypointMapMarker(
-                    id = wp.id,
-                    latitude = wp.latitude,
-                    longitude = wp.longitude,
-                    title = wp.pointName,
-                    status = bundle?.aggregatedForecast?.conditionStatus
-                )
-            }
             LoadedRouteWeather(
                 summary = RouteWeatherSummaryBuilder.fromBundles(bundles),
-                markers = markers,
                 bundles = bundles
             )
         }.getOrElse { error ->
@@ -253,15 +261,39 @@ class MapHomeViewModel(
                     isStale = true,
                     summaryText = error.message ?: "Не удалось загрузить сводку прогноза"
                 ),
-                markers = emptyList(),
                 bundles = emptyList()
             )
         }
     }
 
+    private suspend fun loadWaypointMarkers(
+        routeId: String,
+        bundles: List<com.example.myapplication.model.WaypointForecastBundle>
+    ): List<WaypointMapMarker> {
+        val bundlesByWaypointId = bundles.associateBy { bundle -> bundle.waypointId }
+        return runCatching {
+            waypointsRepository.getWaypoints(routeId).map { waypoint ->
+                val bundle = bundlesByWaypointId[waypoint.id]
+                WaypointMapMarker(
+                    id = waypoint.id,
+                    latitude = waypoint.latitude,
+                    longitude = waypoint.longitude,
+                    title = waypoint.pointName,
+                    status = bundle?.aggregatedForecast?.conditionStatus
+                )
+            }
+        }.getOrElse {
+            emptyList()
+        }
+    }
+
+    private data class RouteItemDraft(
+        val item: RouteListItem,
+        val bundles: List<com.example.myapplication.model.WaypointForecastBundle>
+    )
+
     private data class LoadedRouteWeather(
         val summary: RouteWeatherSummary,
-        val markers: List<WaypointMapMarker>,
         val bundles: List<com.example.myapplication.model.WaypointForecastBundle>
     )
 }

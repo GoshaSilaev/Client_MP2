@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -80,6 +81,17 @@ fun RouteDetailsScreen(
             }
 
             is RouteDetailsUiState.Content -> {
+                val mapMarkers = remember(uiState.waypoints, uiState.waypointStatuses) {
+                    uiState.waypoints.map { waypoint ->
+                        OsmRouteMarker(
+                            id = waypoint.id,
+                            latitude = waypoint.latitude,
+                            longitude = waypoint.longitude,
+                            title = waypoint.pointName,
+                            status = uiState.waypointStatuses[waypoint.id]
+                        )
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -128,15 +140,7 @@ fun RouteDetailsScreen(
                         ) {
                             OsmRouteMap(
                                 route = uiState.route,
-                                markers = uiState.waypoints.map { waypoint ->
-                                    OsmRouteMarker(
-                                        id = waypoint.id,
-                                        latitude = waypoint.latitude,
-                                        longitude = waypoint.longitude,
-                                        title = waypoint.pointName,
-                                        status = uiState.waypointStatuses[waypoint.id]
-                                    )
-                                },
+                                markers = mapMarkers,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(

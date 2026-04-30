@@ -3,6 +3,7 @@ package com.example.myapplication.data.weather
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.local.db.dao.RouteDao
+import com.example.myapplication.data.local.db.dao.WaypointCountByRouteId
 import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.dao.WeatherForecastDao
 import com.example.myapplication.data.local.db.entity.RouteEntity
@@ -277,6 +278,13 @@ class RoomWeatherRepositoryTest {
                 .sortedBy { waypoint -> waypoint.orderIndex }
         override suspend fun getWaypointCountByRouteId(routeId: String): Int =
             waypoints.values.count { waypoint -> waypoint.routeId == routeId }
+        override suspend fun getWaypointCountsByRouteIds(routeIds: List<String>): List<WaypointCountByRouteId> =
+            routeIds.map { routeId ->
+                WaypointCountByRouteId(
+                    routeId = routeId,
+                    count = waypoints.values.count { waypoint -> waypoint.routeId == routeId }
+                )
+            }
         override suspend fun getWaypointByRouteIdAndId(
             routeId: String,
             waypointId: String

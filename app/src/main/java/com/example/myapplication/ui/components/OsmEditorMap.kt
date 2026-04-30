@@ -61,11 +61,21 @@ fun OsmRoutePreviewMap(
         viewportKeyForPoints(viewportPoints, focusedPoint)
     }
     val lastViewportKey = remember { mutableStateOf<String?>(null) }
+    val renderKey = remember(geoPoints, markers, focusedPoint) {
+        previewRenderKey(
+            geoPoints = geoPoints,
+            markers = markers,
+            focusedPoint = focusedPoint
+        )
+    }
+    val lastRenderKey = remember { mutableStateOf<String?>(null) }
 
     AndroidView(
         factory = { mapView },
         modifier = mapModifier,
         update = { view ->
+            if (lastRenderKey.value == renderKey) return@AndroidView
+            lastRenderKey.value = renderKey
             view.overlays.clear()
 
             if (geoPoints.size > 1) {
@@ -163,11 +173,20 @@ fun RouteGeometryEditorMap(
         viewportKeyForPoints(geoPoints)
     }
     val lastViewportKey = remember { mutableStateOf<String?>(null) }
+    val renderKey = remember(geoPoints, selectedIndex) {
+        editorRenderKey(
+            geoPoints = geoPoints,
+            selectedIndex = selectedIndex
+        )
+    }
+    val lastRenderKey = remember { mutableStateOf<String?>(null) }
 
     AndroidView(
         factory = { mapView },
         modifier = mapModifier,
         update = { view ->
+            if (lastRenderKey.value == renderKey) return@AndroidView
+            lastRenderKey.value = renderKey
             view.overlays.clear()
             val eventsOverlay = MapEventsOverlay(
                 object : MapEventsReceiver {
@@ -275,11 +294,14 @@ fun WaypointPickerMap(
         viewportKeyForPoints(viewportPoints, point)
     }
     val lastViewportKey = remember { mutableStateOf<String?>(null) }
+    val lastRenderKey = remember { mutableStateOf<String?>(null) }
 
     AndroidView(
         factory = { mapView },
         modifier = mapModifier,
         update = { view ->
+            if (lastRenderKey.value == viewportKey) return@AndroidView
+            lastRenderKey.value = viewportKey
             view.overlays.clear()
             val eventsOverlay = MapEventsOverlay(
                 object : MapEventsReceiver {
@@ -450,6 +472,33 @@ private fun viewportKeyForPoints(
         append(point.latitude)
             .append(',')
             .append(point.longitude)
+            .append(';')
+    }
+}
+
+private fun editorRenderKey(
+    geoPoints: List<GeoPoint>,
+    selectedIndex: Int?
+): String = buildString {
+    append("selected=").append(selectedIndex).append(';')
+    append(viewportKeyForPoints(geoPoints))
+}
+
+private fun previewRenderKey(
+    geoPoints: List<GeoPoint>,
+    markers: List<RouteSketchMarker>,
+    focusedPoint: GeoPoint?
+): String = buildString {
+    append(viewportKeyForPoints(geoPoints, focusedPoint))
+    markers.forEach { marker ->
+        append("marker=")
+            .append(marker.point.latitude)
+            .append(',')
+            .append(marker.point.longitude)
+            .append(':')
+            .append(marker.status?.name)
+            .append(':')
+            .append(marker.isSelected)
             .append(';')
     }
 }

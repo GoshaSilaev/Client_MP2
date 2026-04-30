@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -144,6 +145,17 @@ fun MapHomeScreen(
                 val focusedWaypoint = selected.waypoints.firstOrNull { waypoint ->
                     waypoint.id == uiState.focusedWaypointId
                 }
+                val selectedMarkers = remember(selected.waypoints) {
+                    selected.waypoints.map { waypoint ->
+                        OsmRouteMarker(
+                            id = waypoint.id,
+                            latitude = waypoint.latitude,
+                            longitude = waypoint.longitude,
+                            title = waypoint.title,
+                            status = waypoint.status
+                        )
+                    }
+                }
 
                 LazyColumn(
                     modifier = Modifier
@@ -155,15 +167,7 @@ fun MapHomeScreen(
                     item {
                         OsmRouteMap(
                             route = selected.route,
-                            markers = selected.waypoints.map { waypoint ->
-                                OsmRouteMarker(
-                                    id = waypoint.id,
-                                    latitude = waypoint.latitude,
-                                    longitude = waypoint.longitude,
-                                    title = waypoint.title,
-                                    status = waypoint.status
-                                )
-                            },
+                            markers = selectedMarkers,
                             focusedMarkerId = uiState.focusedWaypointId,
                             modifier = Modifier.fillMaxWidth()
                         )

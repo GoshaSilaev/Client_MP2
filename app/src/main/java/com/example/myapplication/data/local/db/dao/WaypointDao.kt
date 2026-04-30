@@ -6,6 +6,11 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.example.myapplication.data.local.db.entity.WaypointEntity
 
+data class WaypointCountByRouteId(
+    val routeId: String,
+    val count: Int
+)
+
 @Dao
 interface WaypointDao {
     @Query("SELECT * FROM waypoints WHERE routeId = :routeId ORDER BY orderIndex ASC")
@@ -13,6 +18,9 @@ interface WaypointDao {
 
     @Query("SELECT COUNT(*) FROM waypoints WHERE routeId = :routeId")
     suspend fun getWaypointCountByRouteId(routeId: String): Int
+
+    @Query("SELECT routeId, COUNT(*) AS count FROM waypoints WHERE routeId IN (:routeIds) GROUP BY routeId")
+    suspend fun getWaypointCountsByRouteIds(routeIds: List<String>): List<WaypointCountByRouteId>
 
     @Query("SELECT * FROM waypoints WHERE routeId = :routeId AND id = :waypointId LIMIT 1")
     suspend fun getWaypointByRouteIdAndId(routeId: String, waypointId: String): WaypointEntity?

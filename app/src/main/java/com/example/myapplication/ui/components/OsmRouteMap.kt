@@ -70,6 +70,7 @@ fun OsmRouteMap(
         routeViewportKey(route = route, markers = markers, focusedMarkerId = focusedMarkerId)
     }
     val lastViewportKey = remember { mutableStateOf<String?>(null) }
+    val lastRenderKey = remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -93,6 +94,8 @@ fun OsmRouteMap(
         factory = { mapView },
         modifier = mapModifier,
         update = { view ->
+            if (lastRenderKey.value == viewportKey) return@AndroidView
+            lastRenderKey.value = viewportKey
             view.overlays.clear()
 
             var minLat = 90.0

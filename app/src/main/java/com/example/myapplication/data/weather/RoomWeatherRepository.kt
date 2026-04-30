@@ -21,7 +21,6 @@ import com.example.myapplication.domain.weather.MockForecastTimeResolver
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherForecast
-import kotlinx.coroutines.delay
 
 class RoomWeatherRepository(
     private val routeDao: RouteDao,
@@ -36,12 +35,10 @@ class RoomWeatherRepository(
     private val refreshIterationByWaypointId = mutableMapOf<String, Int>()
 
     override suspend fun getForecastByWaypointId(waypointId: String): WeatherForecast? {
-        delay(250)
         return getForecastBundleByWaypointId(waypointId)?.aggregatedForecast
     }
 
     override suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle? {
-        delay(380)
         val waypoint = waypointDao.getWaypointById(waypointId)
             ?: throw IllegalStateException("Точка маршрута не найдена")
         val stored = loadStoredForecasts(waypointId)
@@ -110,9 +107,26 @@ class RoomWeatherRepository(
     }
 
     override suspend fun getForecastBundlesByRouteId(routeId: String): List<WaypointForecastBundle> {
-        delay(520)
         val waypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
         if (waypointIds.isEmpty()) return emptyList()
+        if (shouldUseBackendForecasts()) {
+            val storedForecastsByWaypointId = weatherForecastDao.getByRouteId(routeId)
+                .map { entity -> entity.toDomain() }
+                .groupBy { forecast -> forecast.waypointId }
+            return waypointIds.map { waypointId ->
+                val stored = storedForecastsByWaypointId[waypointId].orEmpty()
+                if (stored.isNotEmpty()) {
+                    toBundle(waypointId = waypointId, items = stored)
+                } else {
+                    WaypointForecastBundle(
+                        waypointId = waypointId,
+                        sourceForecasts = emptyList(),
+                        aggregatedForecast = null,
+                        message = "Прогноз еще не получен. Обнови прогноз маршрута."
+                    )
+                }
+            }
+        }
         return waypointIds.map { waypointId ->
             runCatching {
                 getForecastBundleByWaypointId(waypointId)
@@ -133,7 +147,6 @@ class RoomWeatherRepository(
     }
 
     override suspend fun refreshForecastByRouteId(routeId: String): List<WaypointForecastBundle> {
-        delay(760)
         val waypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
         if (waypointIds.isEmpty()) return emptyList()
 

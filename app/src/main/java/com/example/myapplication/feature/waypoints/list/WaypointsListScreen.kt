@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -127,6 +128,23 @@ fun WaypointsListScreen(
                 val selectedWaypoint = uiState.waypoints.firstOrNull {
                     it.waypoint.id == uiState.selectedWaypointId
                 }?.waypoint
+                val mapMarkers = remember(uiState.waypoints, uiState.selectedWaypointId) {
+                    uiState.waypoints.map { item ->
+                        RouteSketchMarker(
+                            point = GeoPoint(
+                                item.waypoint.latitude,
+                                item.waypoint.longitude
+                            ),
+                            status = item.quickStatus,
+                            isSelected = item.waypoint.id == uiState.selectedWaypointId
+                        )
+                    }
+                }
+                val focusedPoint = remember(selectedWaypoint, uiState.isFocusedOnSelection) {
+                    selectedWaypoint
+                        ?.takeIf { uiState.isFocusedOnSelection }
+                        ?.let { waypoint -> GeoPoint(waypoint.latitude, waypoint.longitude) }
+                }
 
                 Column(
                     modifier = Modifier
@@ -182,19 +200,8 @@ fun WaypointsListScreen(
                         }
                         OsmRoutePreviewMap(
                             geoPoints = uiState.routeGeometry,
-                            markers = uiState.waypoints.map { item ->
-                                RouteSketchMarker(
-                                    point = GeoPoint(
-                                        item.waypoint.latitude,
-                                        item.waypoint.longitude
-                                    ),
-                                    status = item.quickStatus,
-                                    isSelected = item.waypoint.id == uiState.selectedWaypointId
-                                )
-                            },
-                            focusedPoint = selectedWaypoint?.takeIf { uiState.isFocusedOnSelection }?.let {
-                                GeoPoint(it.latitude, it.longitude)
-                            }
+                            markers = mapMarkers,
+                            focusedPoint = focusedPoint
                         )
                     }
 
