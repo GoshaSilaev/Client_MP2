@@ -18,13 +18,15 @@ sealed interface WaypointsListUiState {
         val routeGeometry: List<GeoPoint>,
         val waypoints: List<WaypointListItem>,
         val selectedWaypointId: String? = null,
-        val isFocusedOnSelection: Boolean = false
+        val isFocusedOnSelection: Boolean = false,
+        val needsMapHomeRefresh: Boolean = false
     ) : WaypointsListUiState
 
     data class Empty(
         val routeId: String,
         val routeName: String,
-        val routeGeometry: List<GeoPoint>
+        val routeGeometry: List<GeoPoint>,
+        val needsMapHomeRefresh: Boolean = false
     ) : WaypointsListUiState
 
     data class Error(val message: String) : WaypointsListUiState

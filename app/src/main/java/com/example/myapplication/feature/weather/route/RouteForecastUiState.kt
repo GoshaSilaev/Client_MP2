@@ -31,6 +31,7 @@ sealed interface RouteForecastUiState {
         val items: List<RouteForecastItem>,
         val useImperialUnits: Boolean = false,
         val isRefreshing: Boolean = false,
+        val needsMapHomeRefresh: Boolean = false,
         val infoMessage: String? = null,
         val errorMessage: String? = null
     ) : RouteForecastUiState

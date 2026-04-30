@@ -14,6 +14,7 @@ sealed interface RouteDetailsUiState {
         val isWeatherStale: Boolean = false,
         val waypointStatuses: Map<String, WeatherConditionStatus?> = emptyMap(),
         val isForecastRequestInProgress: Boolean = false,
+        val needsMapHomeRefresh: Boolean = false,
         val infoMessage: String? = null
     ) : RouteDetailsUiState
 

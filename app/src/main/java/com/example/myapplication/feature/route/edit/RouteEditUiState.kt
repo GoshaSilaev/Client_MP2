@@ -18,6 +18,7 @@ data class RouteEditUiState(
     val geometryPointCount: Int = 0,
     val totalDistanceKm: Double = 0.0,
     val isSaving: Boolean = false,
+    val needsMapHomeRefresh: Boolean = false,
     val infoMessage: String? = null,
     val errorMessage: String? = null
 )

@@ -87,6 +87,7 @@ class RouteDetailsViewModel(
                         isWeatherStale = summary.isStale,
                         waypointStatuses = buildWaypointStatusMap(bundles),
                         isForecastRequestInProgress = false,
+                        needsMapHomeRefresh = state.needsMapHomeRefresh || bundles.isNotEmpty(),
                         infoMessage = if (bundles.isEmpty()) {
                             "Нет ключевых точек для запроса прогноза"
                         } else if (staleCount > 0) {

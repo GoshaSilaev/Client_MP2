@@ -67,6 +67,7 @@ class RouteEditViewModel(
                         selectedGeometryPointIndex = null,
                         geometryPointCount = route.geometry.size,
                         totalDistanceKm = recalculatedDistance,
+                        needsMapHomeRefresh = false,
                         errorMessage = null
                     )
                 }
@@ -307,6 +308,7 @@ class RouteEditViewModel(
                     totalDistanceKm = updated.totalDistance,
                     newPointLatitudeText = selectedIndex?.let { updated.geometry[it].latitude.toString() }.orEmpty(),
                     newPointLongitudeText = selectedIndex?.let { updated.geometry[it].longitude.toString() }.orEmpty(),
+                    needsMapHomeRefresh = true,
                     infoMessage = "Маршрут сохранен"
                 )
             }.onFailure { error ->

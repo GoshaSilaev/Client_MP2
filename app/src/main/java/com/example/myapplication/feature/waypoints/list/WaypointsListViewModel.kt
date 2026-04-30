@@ -25,6 +25,7 @@ class WaypointsListViewModel(
 
     private val _uiState = MutableStateFlow<WaypointsListUiState>(WaypointsListUiState.Loading)
     val uiState: StateFlow<WaypointsListUiState> = _uiState.asStateFlow()
+    private var needsMapHomeRefresh: Boolean = false
 
     fun loadWaypoints(
         selectedWaypointId: String? = null,
@@ -65,7 +66,8 @@ class WaypointsListViewModel(
                     _uiState.value = WaypointsListUiState.Empty(
                         routeId = route.id,
                         routeName = route.routeName,
-                        routeGeometry = route.geometry
+                        routeGeometry = route.geometry,
+                        needsMapHomeRefresh = needsMapHomeRefresh
                     )
                     return@onSuccess
                 }
@@ -81,7 +83,8 @@ class WaypointsListViewModel(
                     routeGeometry = route.geometry,
                     waypoints = items,
                     selectedWaypointId = if (hasTarget) targetId else items.first().waypoint.id,
-                    isFocusedOnSelection = hasTarget && preservedFocus
+                    isFocusedOnSelection = hasTarget && preservedFocus,
+                    needsMapHomeRefresh = needsMapHomeRefresh
                 )
             }.onFailure { error ->
                 _uiState.value = WaypointsListUiState.Error(
@@ -131,6 +134,7 @@ class WaypointsListViewModel(
                 )
                 return@launch
             }
+            needsMapHomeRefresh = true
             val nextSelected = if (previouslySelected == waypointId) null else previouslySelected
             loadWaypoints(selectedWaypointId = nextSelected)
         }
@@ -157,6 +161,7 @@ class WaypointsListViewModel(
                 )
                 return@launch
             }
+            needsMapHomeRefresh = true
             loadWaypoints(selectedWaypointId = waypointId, focusSelection = true)
         }
     }

@@ -211,7 +211,9 @@ fun RoutePlannerApp() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             OnResumeEffect(onResume = viewModel::loadRoute)
             val onBack: () -> Unit = {
-                navController.markMapHomeRouteForRefresh(routeId)
+                val shouldRefresh = (viewModel.uiState.value as? com.example.myapplication.feature.route.details.RouteDetailsUiState.Content)
+                    ?.needsMapHomeRefresh == true
+                if (shouldRefresh) navController.markMapHomeRouteForRefresh(routeId)
                 navController.popBackStack()
             }
             BackHandler(onBack = onBack)
@@ -249,7 +251,9 @@ fun RoutePlannerApp() {
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val onBack: () -> Unit = {
-                navController.markMapHomeRouteForRefresh(routeId)
+                if (viewModel.uiState.value.needsMapHomeRefresh) {
+                    navController.markMapHomeRouteForRefresh(routeId)
+                }
                 navController.popBackStack()
             }
             BackHandler(onBack = onBack)
@@ -297,7 +301,9 @@ fun RoutePlannerApp() {
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val onBack: () -> Unit = {
-                navController.markMapHomeRouteForRefresh(routeId)
+                val shouldRefresh = (viewModel.uiState.value as? com.example.myapplication.feature.weather.route.RouteForecastUiState.Content)
+                    ?.needsMapHomeRefresh == true
+                if (shouldRefresh) navController.markMapHomeRouteForRefresh(routeId)
                 navController.popBackStack()
             }
             BackHandler(onBack = onBack)
@@ -330,7 +336,15 @@ fun RoutePlannerApp() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             OnResumeEffect(onResume = viewModel::loadWaypoints)
             val onBack: () -> Unit = {
-                navController.markMapHomeRouteForRefresh(routeId)
+                val state = viewModel.uiState.value
+                val shouldRefresh = when (state) {
+                    is com.example.myapplication.feature.waypoints.list.WaypointsListUiState.Content ->
+                        state.needsMapHomeRefresh
+                    is com.example.myapplication.feature.waypoints.list.WaypointsListUiState.Empty ->
+                        state.needsMapHomeRefresh
+                    else -> false
+                }
+                if (shouldRefresh) navController.markMapHomeRouteForRefresh(routeId)
                 navController.popBackStack()
             }
             BackHandler(onBack = onBack)
@@ -400,6 +414,7 @@ fun RoutePlannerApp() {
                 onSave = viewModel::save,
                 onSaved = {
                     viewModel.onSavedHandled()
+                    navController.markMapHomeRouteForRefresh(routeId)
                     navController.popBackStack()
                 },
                 onRetry = viewModel::loadWaypoint
@@ -429,7 +444,6 @@ fun RoutePlannerApp() {
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val onBack: () -> Unit = {
-                navController.markMapHomeRouteForRefresh(routeId)
                 navController.popBackStack()
             }
             BackHandler(onBack = onBack)

@@ -92,6 +92,7 @@ class RouteForecastViewModel(
                     items = items,
                     useImperialUnits = useImperialUnits,
                     isRefreshing = false,
+                    needsMapHomeRefresh = current.needsMapHomeRefresh || items.isNotEmpty(),
                     infoMessage = buildRefreshMessage(items),
                     errorMessage = null
                 )
