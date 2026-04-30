@@ -30,65 +30,10 @@ class WaypointsListViewModel(
         focusSelection: Boolean? = null
     ) {
         viewModelScope.launch {
-            val previousContent = _uiState.value as? WaypointsListUiState.Content
-            _uiState.value = WaypointsListUiState.Loading
-            val userId = authRepository.currentUser.value?.id
-            if (userId == null) {
-                _uiState.value = WaypointsListUiState.Error("Сессия не найдена. Войдите снова.")
-                return@launch
-            }
-
-            runCatching {
-                val route = routesRepository.getRouteById(userId, routeId)
-                if (route == null) {
-                    throw IllegalStateException("Маршрут не найден")
-                }
-                val waypoints = waypointsRepository.getWaypoints(routeId)
-                val bundlesResult = runCatching {
-                    weatherRepository.getForecastBundlesByRouteId(routeId)
-                        .associateBy { bundle -> bundle.waypointId }
-                }
-                val bundlesByWaypointId = bundlesResult.getOrDefault(emptyMap())
-                val statusErrorMessage = bundlesResult.exceptionOrNull()?.message
-                val items = waypoints.map { waypoint ->
-                    val bundle = bundlesByWaypointId[waypoint.id]
-                    WaypointListItem(
-                        waypoint = waypoint,
-                        quickStatus = bundle?.aggregatedForecast?.conditionStatus,
-                        statusErrorMessage = statusErrorMessage
-                    )
-                }
-                route to items
-            }.onSuccess { (route, items) ->
-                if (items.isEmpty()) {
-                    _uiState.value = WaypointsListUiState.Empty(
-                        routeId = route.id,
-                        routeName = route.routeName,
-                        routeGeometry = route.geometry,
-                        needsMapHomeRefresh = needsMapHomeRefresh
-                    )
-                    return@onSuccess
-                }
-
-                val targetId = selectedWaypointId ?: items.first().waypoint.id
-                val hasTarget = items.any { it.waypoint.id == targetId }
-                val preservedFocus = focusSelection
-                    ?: previousContent?.isFocusedOnSelection
-                    ?: false
-                _uiState.value = WaypointsListUiState.Content(
-                    routeId = route.id,
-                    routeName = route.routeName,
-                    routeGeometry = route.geometry,
-                    waypoints = items,
-                    selectedWaypointId = if (hasTarget) targetId else items.first().waypoint.id,
-                    isFocusedOnSelection = hasTarget && preservedFocus,
-                    needsMapHomeRefresh = needsMapHomeRefresh
-                )
-            }.onFailure { error ->
-                _uiState.value = WaypointsListUiState.Error(
-                    error.message ?: "Не удалось загрузить ключевые точки"
-                )
-            }
+            loadWaypointsInternal(
+                selectedWaypointId = selectedWaypointId,
+                focusSelection = focusSelection
+            )
         }
     }
 
@@ -134,7 +79,7 @@ class WaypointsListViewModel(
             }
             needsMapHomeRefresh = true
             val nextSelected = if (previouslySelected == waypointId) null else previouslySelected
-            loadWaypoints(selectedWaypointId = nextSelected)
+            loadWaypointsInternal(selectedWaypointId = nextSelected)
         }
     }
 
@@ -160,7 +105,70 @@ class WaypointsListViewModel(
                 return@launch
             }
             needsMapHomeRefresh = true
-            loadWaypoints(selectedWaypointId = waypointId, focusSelection = true)
+            loadWaypointsInternal(selectedWaypointId = waypointId, focusSelection = true)
+        }
+    }
+
+    private suspend fun loadWaypointsInternal(
+        selectedWaypointId: String? = null,
+        focusSelection: Boolean? = null
+    ) {
+        val previousContent = _uiState.value as? WaypointsListUiState.Content
+        _uiState.value = WaypointsListUiState.Loading
+        val userId = authRepository.currentUser.value?.id
+        if (userId == null) {
+            _uiState.value = WaypointsListUiState.Error("Сессия не найдена. Войдите снова.")
+            return
+        }
+
+        runCatching {
+            val route = routesRepository.getRouteById(userId, routeId)
+                ?: throw IllegalStateException("Маршрут не найден")
+            val waypoints = waypointsRepository.getWaypoints(routeId)
+            val bundlesResult = runCatching {
+                weatherRepository.getForecastBundlesByRouteId(routeId)
+                    .associateBy { bundle -> bundle.waypointId }
+            }
+            val bundlesByWaypointId = bundlesResult.getOrDefault(emptyMap())
+            val statusErrorMessage = bundlesResult.exceptionOrNull()?.message
+            val items = waypoints.map { waypoint ->
+                val bundle = bundlesByWaypointId[waypoint.id]
+                WaypointListItem(
+                    waypoint = waypoint,
+                    quickStatus = bundle?.aggregatedForecast?.conditionStatus,
+                    statusErrorMessage = statusErrorMessage
+                )
+            }
+            route to items
+        }.onSuccess { (route, items) ->
+            if (items.isEmpty()) {
+                _uiState.value = WaypointsListUiState.Empty(
+                    routeId = route.id,
+                    routeName = route.routeName,
+                    routeGeometry = route.geometry,
+                    needsMapHomeRefresh = needsMapHomeRefresh
+                )
+                return@onSuccess
+            }
+
+            val targetId = selectedWaypointId ?: items.first().waypoint.id
+            val hasTarget = items.any { it.waypoint.id == targetId }
+            val preservedFocus = focusSelection
+                ?: previousContent?.isFocusedOnSelection
+                ?: false
+            _uiState.value = WaypointsListUiState.Content(
+                routeId = route.id,
+                routeName = route.routeName,
+                routeGeometry = route.geometry,
+                waypoints = items,
+                selectedWaypointId = if (hasTarget) targetId else items.first().waypoint.id,
+                isFocusedOnSelection = hasTarget && preservedFocus,
+                needsMapHomeRefresh = needsMapHomeRefresh
+            )
+        }.onFailure { error ->
+            _uiState.value = WaypointsListUiState.Error(
+                error.message ?: "Не удалось загрузить ключевые точки"
+            )
         }
     }
 

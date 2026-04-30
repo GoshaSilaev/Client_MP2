@@ -3,6 +3,7 @@ package com.example.myapplication.feature.routes
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.usecase.RouteWithWaypointCount
 import com.example.myapplication.model.Route
@@ -92,7 +93,7 @@ class RoutesListViewModelTest {
             authRepository = authRepo,
             routesRepository = routesRepo,
             getRoutesWithWaypointCount = useCase,
-            weatherRepository = weatherRepo
+            getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(weatherRepo)
         )
 
         // Act
@@ -118,7 +119,7 @@ class RoutesListViewModelTest {
             authRepository = authRepo,
             routesRepository = routesRepo,
             getRoutesWithWaypointCount = useCase,
-            weatherRepository = weatherRepo
+            getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(weatherRepo)
         )
 
         // Act
@@ -171,7 +172,7 @@ class RoutesListViewModelTest {
             authRepository = authRepo,
             routesRepository = routesRepo,
             getRoutesWithWaypointCount = useCase,
-            weatherRepository = weatherRepo
+            getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(weatherRepo)
         )
 
         viewModel.loadRoutes()

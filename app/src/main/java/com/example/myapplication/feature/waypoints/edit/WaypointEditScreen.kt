@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,6 +55,13 @@ fun WaypointEditScreen(
         uiState.latitudeText.isBlank() &&
         uiState.longitudeText.isBlank() &&
         !uiState.errorMessage.isNullOrBlank()
+    val currentPoint = remember(uiState.latitudeText, uiState.longitudeText) {
+        uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
+            uiState.longitudeText.toDoubleOrNull()?.let { longitude ->
+                GeoPoint(latitude, longitude)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -94,11 +102,7 @@ fun WaypointEditScreen(
                         subtitle = "Порядок в маршруте: ${uiState.orderIndex + 1}"
                     ) {
                         WaypointPickerMap(
-                            point = uiState.latitudeText.toDoubleOrNull()?.let { latitude ->
-                                uiState.longitudeText.toDoubleOrNull()?.let { longitude ->
-                                    GeoPoint(latitude, longitude)
-                                }
-                            },
+                            point = currentPoint,
                             routeGeometry = uiState.routeGeometry,
                             referencePoints = uiState.referencePoints,
                             onPickPoint = onPickPointFromMap

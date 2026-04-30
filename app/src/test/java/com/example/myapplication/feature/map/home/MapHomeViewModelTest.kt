@@ -4,6 +4,7 @@ import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
@@ -66,26 +67,28 @@ class MapHomeViewModelTest {
                     )
                 )
             ),
-            weatherRepository = FakeWeatherRepository(
-                bundlesByRouteId = mapOf(
-                    route.id to listOf(
-                        WaypointForecastBundle(
-                            waypointId = "wp-1",
-                            sourceForecasts = emptyList(),
-                            aggregatedForecast = WeatherForecast(
-                                id = "wf-1",
+            getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(
+                FakeWeatherRepository(
+                    bundlesByRouteId = mapOf(
+                        route.id to listOf(
+                            WaypointForecastBundle(
                                 waypointId = "wp-1",
-                                forecastTime = 200L,
-                                temperatureC = 10.0,
-                                windSpeedMs = 5.0,
-                                windDirectionDeg = 90,
-                                precipitationProbabilityPct = 20,
-                                precipitationIntensityMmH = null,
-                                pressureHpa = 1012.0,
-                                sourceType = "AGGREGATED",
-                                sourceName = "Демо-агрегатор",
-                                lastUpdated = 150L,
-                                conditionStatus = WeatherConditionStatus.FAVORABLE
+                                sourceForecasts = emptyList(),
+                                aggregatedForecast = WeatherForecast(
+                                    id = "wf-1",
+                                    waypointId = "wp-1",
+                                    forecastTime = 200L,
+                                    temperatureC = 10.0,
+                                    windSpeedMs = 5.0,
+                                    windDirectionDeg = 90,
+                                    precipitationProbabilityPct = 20,
+                                    precipitationIntensityMmH = null,
+                                    pressureHpa = 1012.0,
+                                    sourceType = "AGGREGATED",
+                                    sourceName = "Демо-агрегатор",
+                                    lastUpdated = 150L,
+                                    conditionStatus = WeatherConditionStatus.FAVORABLE
+                                )
                             )
                         )
                     )
@@ -162,8 +165,10 @@ class MapHomeViewModelTest {
                 routesRepository = FakeRoutesRepository(route),
                 waypointsRepository = waypointsRepository
             ),
-            weatherRepository = FakeWeatherRepository(
-                bundlesByRouteId = mapOf(route.id to emptyList())
+            getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(
+                FakeWeatherRepository(
+                    bundlesByRouteId = mapOf(route.id to emptyList())
+                )
             ),
             waypointsRepository = waypointsRepository
         )
@@ -211,8 +216,10 @@ class MapHomeViewModelTest {
                     waypointsByRouteId = emptyMap()
                 )
             ),
-            weatherRepository = FakeWeatherRepository(
-                bundlesByRouteId = emptyMap()
+            getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(
+                FakeWeatherRepository(
+                    bundlesByRouteId = emptyMap()
+                )
             ),
             waypointsRepository = FakeWaypointsRepository(
                 countsByRouteId = emptyMap(),

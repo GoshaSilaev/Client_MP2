@@ -7,11 +7,9 @@ import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
-import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.sync.RouteSyncPendingResolver
-import com.example.myapplication.domain.weather.RouteWeatherSummary
-import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import com.example.myapplication.feature.routes.RouteListItem
 import com.example.myapplication.feature.routes.WaypointMapMarker
 import kotlinx.coroutines.Job
@@ -26,7 +24,7 @@ class MapHomeViewModel(
     private val authRepository: AuthRepository = AppContainer.authRepository,
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
     private val getRoutesWithWaypointCount: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
-    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository,
+    private val getRouteWeatherSummary: GetRouteWeatherSummaryUseCase = AppContainer.getRouteWeatherSummaryUseCase,
     private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
 ) : ViewModel() {
 
@@ -68,7 +66,7 @@ class MapHomeViewModel(
                     val routeDrafts = coroutineScope {
                         routesWithCounts.map { item ->
                             async {
-                                val weatherState = loadWeatherSummary(
+                                val weatherState = getRouteWeatherSummary(
                                     routeId = item.route.id,
                                     waypointCount = item.waypointCount
                                 )
@@ -233,39 +231,6 @@ class MapHomeViewModel(
         }
     }
 
-    private suspend fun loadWeatherSummary(
-        routeId: String,
-        waypointCount: Int
-    ): LoadedRouteWeather {
-        if (waypointCount == 0) {
-            return LoadedRouteWeather(
-                summary = RouteWeatherSummary(
-                    status = null,
-                    isStale = false,
-                    summaryText = "Нет ключевых точек"
-                ),
-                bundles = emptyList()
-            )
-        }
-
-        return runCatching {
-            val bundles = weatherRepository.getForecastBundlesByRouteId(routeId)
-            LoadedRouteWeather(
-                summary = RouteWeatherSummaryBuilder.fromBundles(bundles),
-                bundles = bundles
-            )
-        }.getOrElse { error ->
-            LoadedRouteWeather(
-                summary = RouteWeatherSummary(
-                    status = null,
-                    isStale = true,
-                    summaryText = error.message ?: "Не удалось загрузить сводку прогноза"
-                ),
-                bundles = emptyList()
-            )
-        }
-    }
-
     private suspend fun loadWaypointMarkers(
         routeId: String,
         bundles: List<com.example.myapplication.model.WaypointForecastBundle>
@@ -289,11 +254,6 @@ class MapHomeViewModel(
 
     private data class RouteItemDraft(
         val item: RouteListItem,
-        val bundles: List<com.example.myapplication.model.WaypointForecastBundle>
-    )
-
-    private data class LoadedRouteWeather(
-        val summary: RouteWeatherSummary,
         val bundles: List<com.example.myapplication.model.WaypointForecastBundle>
     )
 }

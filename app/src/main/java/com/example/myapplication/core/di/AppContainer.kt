@@ -26,6 +26,7 @@ import com.example.myapplication.data.weather.RoomWeatherRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.data.weather.remote.BackendForecastDataSource
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
+import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
 import com.example.myapplication.domain.usecase.RefreshRouteForecastUseCase
 
@@ -134,6 +135,10 @@ object AppContainer {
             routesRepository = routesRepository,
             waypointsRepository = waypointsRepository
         )
+    }
+
+    val getRouteWeatherSummaryUseCase: GetRouteWeatherSummaryUseCase by lazy {
+        GetRouteWeatherSummaryUseCase(weatherRepository = weatherRepository)
     }
 
     val syncRepository: SyncRepository by lazy {

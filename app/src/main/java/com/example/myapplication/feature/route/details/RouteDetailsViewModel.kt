@@ -5,7 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
+import com.example.myapplication.model.Route
+import com.example.myapplication.model.Waypoint
 import com.example.myapplication.model.WaypointForecastBundle
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,33 +38,29 @@ class RouteDetailsViewModel(
             }
 
             runCatching {
-                val route = routesRepository.getRouteById(userId, routeId)
-                if (route == null) {
-                    null
-                } else {
-                    Triple(
-                        route,
-                        waypointsRepository.getWaypoints(routeId),
-                        weatherRepository.getForecastBundlesByRouteId(routeId)
+                coroutineScope {
+                    val routeDeferred = async {
+                        routesRepository.getRouteById(userId, routeId)
+                            ?: throw IllegalStateException("Маршрут не найден")
+                    }
+                    val waypointsDeferred = async { waypointsRepository.getWaypoints(routeId) }
+                    val bundlesDeferred = async { weatherRepository.getForecastBundlesByRouteId(routeId) }
+                    RouteDetailsData(
+                        route = routeDeferred.await(),
+                        waypoints = waypointsDeferred.await(),
+                        bundles = bundlesDeferred.await()
                     )
                 }
-            }.onSuccess { result ->
-                val route = result?.first
-                val waypoints = result?.second.orEmpty()
-                val bundles = result?.third.orEmpty()
-                if (route == null) {
-                    _uiState.value = RouteDetailsUiState.Error("Маршрут не найден")
-                } else {
-                    val summary = RouteWeatherSummaryBuilder.fromBundles(bundles)
-                    _uiState.value = RouteDetailsUiState.Content(
-                        route = route,
-                        waypoints = waypoints,
-                        weatherStatus = summary.status,
-                        weatherSummary = summary.summaryText,
-                        isWeatherStale = summary.isStale,
-                        waypointStatuses = buildWaypointStatusMap(bundles)
-                    )
-                }
+            }.onSuccess { data ->
+                val summary = RouteWeatherSummaryBuilder.fromBundles(data.bundles)
+                _uiState.value = RouteDetailsUiState.Content(
+                    route = data.route,
+                    waypoints = data.waypoints,
+                    weatherStatus = summary.status,
+                    weatherSummary = summary.summaryText,
+                    isWeatherStale = summary.isStale,
+                    waypointStatuses = buildWaypointStatusMap(data.bundles)
+                )
             }
                 .onFailure { error ->
                     _uiState.value = RouteDetailsUiState.Error(
@@ -112,6 +112,12 @@ class RouteDetailsViewModel(
             bundle.waypointId to bundle.aggregatedForecast?.conditionStatus
         }
     }
+
+    private data class RouteDetailsData(
+        val route: Route,
+        val waypoints: List<Waypoint>,
+        val bundles: List<WaypointForecastBundle>
+    )
 
     companion object {
         fun factory(routeId: String): ViewModelProvider.Factory {

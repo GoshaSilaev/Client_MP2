@@ -7,11 +7,9 @@ import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
-import com.example.myapplication.data.weather.WeatherRepository
+import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.sync.RouteSyncPendingResolver
-import com.example.myapplication.domain.weather.RouteWeatherSummary
-import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +21,7 @@ class RoutesListViewModel(
     private val authRepository: AuthRepository = AppContainer.authRepository,
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
     private val getRoutesWithWaypointCount: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
-    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository
+    private val getRouteWeatherSummary: GetRouteWeatherSummaryUseCase = AppContainer.getRouteWeatherSummaryUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RoutesUiState>(RoutesUiState.Loading)
@@ -31,52 +29,7 @@ class RoutesListViewModel(
 
     fun loadRoutes() {
         viewModelScope.launch {
-            _uiState.value = RoutesUiState.Loading
-            val currentUser = authRepository.currentUser.value
-            val userId = currentUser?.id
-            val lastSyncTimestamp = currentUser?.lastSyncTimestamp
-            if (userId == null) {
-                _uiState.value = RoutesUiState.Error("Сессия не найдена. Войдите снова.")
-                return@launch
-            }
-
-            runCatching { getRoutesWithWaypointCount(userId) }
-                .onSuccess { routesWithCounts ->
-                    val routeItems = coroutineScope {
-                        routesWithCounts.map { item ->
-                            async {
-                                val weatherState = loadWeatherSummary(
-                                    routeId = item.route.id,
-                                    waypointCount = item.waypointCount
-                                )
-                                RouteListItem(
-                                    route = item.route,
-                                    waypointCount = item.waypointCount,
-                                    isPendingSync = !GuestSession.isGuest(currentUser) &&
-                                        RouteSyncPendingResolver.isPendingSync(
-                                            lastSyncTimestamp = lastSyncTimestamp,
-                                            routeUpdatedAt = item.route.updatedAt,
-                                            bundles = weatherState.bundles
-                                        ),
-                                    weatherStatus = weatherState.summary.status,
-                                    weatherSummary = weatherState.summary.summaryText,
-                                    isWeatherStale = weatherState.summary.isStale
-                                )
-                            }
-                        }.map { deferred -> deferred.await() }
-                    }
-
-                    _uiState.value = if (routeItems.isEmpty()) {
-                        RoutesUiState.Empty
-                    } else {
-                        RoutesUiState.Content(routeItems)
-                    }
-                }
-                .onFailure { error ->
-                    _uiState.value = RoutesUiState.Error(
-                        error.message ?: "Не удалось загрузить маршруты"
-                    )
-                }
+            loadRoutesInternal()
         }
     }
 
@@ -106,7 +59,7 @@ class RoutesListViewModel(
                 return@launch
             }
 
-            loadRoutes()
+            loadRoutesInternal()
         }
     }
 
@@ -126,45 +79,57 @@ class RoutesListViewModel(
                     return@launch
                 }
 
-            loadRoutes()
+            loadRoutesInternal()
         }
     }
 
-    private suspend fun loadWeatherSummary(
-        routeId: String,
-        waypointCount: Int
-    ): LoadedRouteWeatherSummary {
-        if (waypointCount == 0) {
-            return LoadedRouteWeatherSummary(
-                summary = RouteWeatherSummary(
-                    status = null,
-                    isStale = false,
-                    summaryText = "Нет ключевых точек"
-                ),
-                bundles = emptyList()
-            )
+    private suspend fun loadRoutesInternal() {
+        _uiState.value = RoutesUiState.Loading
+        val currentUser = authRepository.currentUser.value
+        val userId = currentUser?.id
+        val lastSyncTimestamp = currentUser?.lastSyncTimestamp
+        if (userId == null) {
+            _uiState.value = RoutesUiState.Error("Сессия не найдена. Войдите снова.")
+            return
         }
 
-        return runCatching {
-            val bundles = weatherRepository.getForecastBundlesByRouteId(routeId)
-            LoadedRouteWeatherSummary(
-                summary = RouteWeatherSummaryBuilder.fromBundles(bundles),
-                bundles = bundles
-            )
-        }.getOrElse { error ->
-            LoadedRouteWeatherSummary(
-                summary = RouteWeatherSummary(
-                    status = null,
-                    isStale = true,
-                    summaryText = error.message ?: "Не удалось загрузить сводку прогноза"
-                ),
-                bundles = emptyList()
-            )
-        }
+        runCatching { getRoutesWithWaypointCount(userId) }
+            .onSuccess { routesWithCounts ->
+                val routeItems = coroutineScope {
+                    routesWithCounts.map { item ->
+                        async {
+                            val weatherState = getRouteWeatherSummary(
+                                routeId = item.route.id,
+                                waypointCount = item.waypointCount
+                            )
+                            RouteListItem(
+                                route = item.route,
+                                waypointCount = item.waypointCount,
+                                isPendingSync = !GuestSession.isGuest(currentUser) &&
+                                    RouteSyncPendingResolver.isPendingSync(
+                                        lastSyncTimestamp = lastSyncTimestamp,
+                                        routeUpdatedAt = item.route.updatedAt,
+                                        bundles = weatherState.bundles
+                                    ),
+                                weatherStatus = weatherState.summary.status,
+                                weatherSummary = weatherState.summary.summaryText,
+                                isWeatherStale = weatherState.summary.isStale
+                            )
+                        }
+                    }.map { deferred -> deferred.await() }
+                }
+
+                _uiState.value = if (routeItems.isEmpty()) {
+                    RoutesUiState.Empty
+                } else {
+                    RoutesUiState.Content(routeItems)
+                }
+            }
+            .onFailure { error ->
+                _uiState.value = RoutesUiState.Error(
+                    error.message ?: "Не удалось загрузить маршруты"
+                )
+            }
     }
 
-    private data class LoadedRouteWeatherSummary(
-        val summary: RouteWeatherSummary,
-        val bundles: List<com.example.myapplication.model.WaypointForecastBundle>
-    )
 }
