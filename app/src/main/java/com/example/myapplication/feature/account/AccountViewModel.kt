@@ -489,11 +489,11 @@ class AccountViewModel(
                     waypointCount = waypointCount,
                     forecastCount = syncPreview?.localSummary?.forecastCount ?: 0,
                     pendingSyncCount = pendingSyncCount,
-                    mockCloudRouteCount = syncPreview?.remoteSummary?.routeCount ?: 0,
-                    mockCloudWaypointCount = syncPreview?.remoteSummary?.waypointCount ?: 0,
-                    mockCloudForecastCount = syncPreview?.remoteSummary?.forecastCount ?: 0,
-                    mockCloudLatestContentTimestamp = syncPreview?.remoteSummary?.latestContentTimestamp,
-                    mockCloudFilePath = syncPreview?.remoteFilePath,
+                    remoteRouteCount = syncPreview?.remoteSummary?.routeCount ?: 0,
+                    remoteWaypointCount = syncPreview?.remoteSummary?.waypointCount ?: 0,
+                    remoteForecastCount = syncPreview?.remoteSummary?.forecastCount ?: 0,
+                    remoteLatestContentTimestamp = syncPreview?.remoteSummary?.latestContentTimestamp,
+                    remoteSyncPath = syncPreview?.remoteFilePath,
                     nextSyncAction = syncPreview?.suggestedAction?.takeIf { !GuestSession.isGuest(user) },
                     syncPreviewErrorMessage = if (GuestSession.isGuest(user)) {
                         null

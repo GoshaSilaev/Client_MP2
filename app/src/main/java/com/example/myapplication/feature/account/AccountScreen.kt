@@ -196,7 +196,7 @@ fun AccountScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatsCard(
-                                    title = "Ждут sync",
+                                    title = "Ждут синхронизации",
                                     value = if (uiState.isGuestMode) "—" else uiState.pendingSyncCount.toString(),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -212,34 +212,34 @@ fun AccountScreen(
 
                     if (!uiState.isGuestMode) {
                         item {
-                        AppSectionCard(
-                            title = "Состояние синхронизации",
-                            subtitle = "Экран сравнивает локальные маршруты с данными backend."
-                        ) {
+                            AppSectionCard(
+                                title = "Состояние синхронизации",
+                                subtitle = "Экран сравнивает локальные маршруты с данными backend."
+                            ) {
                                 ProfileField(
                                     "Следующее действие",
                                     describeNextSyncAction(uiState.nextSyncAction)
                                 )
                                 ProfileField(
                                     "Маршрутов на backend",
-                                    uiState.mockCloudRouteCount.toString()
+                                    uiState.remoteRouteCount.toString()
                                 )
                                 ProfileField(
                                     "Точек на backend",
-                                    uiState.mockCloudWaypointCount.toString()
+                                    uiState.remoteWaypointCount.toString()
                                 )
                                 ProfileField(
                                     "Прогнозов на backend",
-                                    uiState.mockCloudForecastCount.toString()
+                                    uiState.remoteForecastCount.toString()
                                 )
                                 ProfileField(
                                     "Последний контент",
-                                    uiState.mockCloudLatestContentTimestamp?.let(::formatTimestampOrDash)
+                                    uiState.remoteLatestContentTimestamp?.let(::formatTimestampOrDash)
                                         ?: "Снимок пока отсутствует"
                                 )
                                 Text(
-                                    text = uiState.mockCloudFilePath
-                                        ?: "Backend snapshot появится после первой синхронизации",
+                                    text = uiState.remoteSyncPath
+                                        ?: "Снимок backend появится после первой синхронизации",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 8.dp)

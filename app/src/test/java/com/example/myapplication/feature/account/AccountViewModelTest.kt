@@ -101,10 +101,10 @@ class AccountViewModelTest {
         assertEquals(5, state.forecastCount)
         assertEquals(1, state.pendingSyncCount)
         assertEquals(SyncAction.UPLOAD, state.nextSyncAction)
-        assertEquals(1, state.mockCloudRouteCount)
-        assertEquals(1, state.mockCloudWaypointCount)
-        assertEquals(2, state.mockCloudForecastCount)
-        assertEquals("/tmp/mock-cloud/user-1-sync.json", state.mockCloudFilePath)
+        assertEquals(1, state.remoteRouteCount)
+        assertEquals(1, state.remoteWaypointCount)
+        assertEquals(2, state.remoteForecastCount)
+        assertEquals("/tmp/mock-cloud/user-1-sync.json", state.remoteSyncPath)
     }
 
     @Test
@@ -154,7 +154,7 @@ class AccountViewModelTest {
         assertEquals(4, state.forecastCount)
         assertEquals(0, state.pendingSyncCount)
         assertEquals(null, state.nextSyncAction)
-        assertEquals(0, state.mockCloudRouteCount)
+        assertEquals(0, state.remoteRouteCount)
         assertEquals(null, state.syncPreviewErrorMessage)
     }
 
