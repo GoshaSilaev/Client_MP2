@@ -432,7 +432,10 @@ fun RoutePlannerApp() {
             )
         }
 
-        composable(AppDestinations.ACCOUNT_STUB) {
+        dialog(
+            route = AppDestinations.ACCOUNT_STUB,
+            dialogProperties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             val viewModel: AccountViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             OnResumeEffect(onResume = viewModel::reload)
