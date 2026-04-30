@@ -83,7 +83,7 @@ class MapHomeViewModelTest {
                                 precipitationIntensityMmH = null,
                                 pressureHpa = 1012.0,
                                 sourceType = "AGGREGATED",
-                                sourceName = "Mock Aggregator",
+                                sourceName = "Демо-агрегатор",
                                 lastUpdated = 150L,
                                 conditionStatus = WeatherConditionStatus.FAVORABLE
                             )

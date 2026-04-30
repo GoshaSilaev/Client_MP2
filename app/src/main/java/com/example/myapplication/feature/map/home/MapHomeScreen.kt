@@ -316,7 +316,7 @@ private fun RouteCompactCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetricBadge(if (isSelected) "Выбран на карте" else "Доступен")
-            MetricBadge(if (item.isPendingSync) "Ждет sync" else "Синхронизирован")
+            MetricBadge(if (item.isPendingSync) "Ждет синхронизации" else "Синхронизирован")
             MetricBadge("${item.route.geometry.size} гео")
             if (item.isWeatherStale) {
                 MetricBadge("Прогноз устарел")

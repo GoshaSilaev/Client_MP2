@@ -71,7 +71,7 @@ class BackendSyncRepository(
             val currentUser = authRepository.currentUser.value
                 ?: throw IllegalStateException("Активная сессия не найдена")
             check(!GuestSession.isGuest(currentUser)) {
-                "Гостевой режим не поддерживает sync"
+                "Гостевой режим не поддерживает синхронизацию"
             }
 
             val localSnapshot = routeSnapshotStore.buildSnapshot(currentUser.id).withoutForecasts()

@@ -108,7 +108,9 @@ class WeatherDetailsViewModel(
 
     private fun WeatherForecast.isMockForecast(): Boolean {
         return sourceName?.contains("Mock", ignoreCase = true) == true ||
-            statusExplanation?.contains("Mock", ignoreCase = true) == true
+            sourceName?.contains("Демо", ignoreCase = true) == true ||
+            statusExplanation?.contains("Mock", ignoreCase = true) == true ||
+            statusExplanation?.contains("Демо", ignoreCase = true) == true
     }
 
     companion object {

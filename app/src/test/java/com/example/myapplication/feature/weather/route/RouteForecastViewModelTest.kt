@@ -69,7 +69,7 @@ class RouteForecastViewModelTest {
             waveHeightM = 1.7,
             wavePeriodSeconds = 5.0,
             sourceType = "AGGREGATED",
-            sourceName = "Mock Aggregator",
+            sourceName = "Демо-агрегатор",
             lastUpdated = 90L,
             conditionStatus = WeatherConditionStatus.ATTENTION,
             statusExplanation = "Итоговый статус пришел из mock API."
@@ -144,7 +144,7 @@ class RouteForecastViewModelTest {
             waveHeightM = null,
             wavePeriodSeconds = null,
             sourceType = "AGGREGATED",
-            sourceName = "Mock Aggregator",
+            sourceName = "Демо-агрегатор",
             lastUpdated = 90L,
             conditionStatus = WeatherConditionStatus.ATTENTION,
             isPartialData = true,
@@ -213,7 +213,7 @@ class RouteForecastViewModelTest {
             waveHeightM = null,
             wavePeriodSeconds = null,
             sourceType = "AGGREGATED",
-            sourceName = "Mock Aggregator",
+            sourceName = "Демо-агрегатор",
             lastUpdated = 90L,
             conditionStatus = WeatherConditionStatus.ATTENTION
         )

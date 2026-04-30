@@ -157,7 +157,7 @@ class MockWeatherContractFactory {
                     null
                 },
                 sourceType = "AGGREGATED",
-                sourceName = "Mock Aggregator",
+                sourceName = "Демо-агрегатор",
                 lastUpdated = request.requestedAt,
                 conditionStatus = status,
                 isPartialData = missingFields.isNotEmpty(),

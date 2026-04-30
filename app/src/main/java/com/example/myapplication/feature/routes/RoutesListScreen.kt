@@ -157,7 +157,7 @@ private fun RouteCard(
         ) {
             MetricBadge(route.routeType.displayLabel())
             MetricBadge("$waypointCount точек")
-            MetricBadge(if (isPendingSync) "Ждет sync" else "Синхронизирован")
+            MetricBadge(if (isPendingSync) "Ждет синхронизации" else "Синхронизирован")
             if (isWeatherStale) {
                 MetricBadge("Прогноз устарел")
             }

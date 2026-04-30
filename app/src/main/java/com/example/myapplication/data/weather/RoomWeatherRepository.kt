@@ -75,7 +75,7 @@ class RoomWeatherRepository(
                         message = "Показан последний сохраненный прогноз. Обновление сейчас недоступно."
                     )
                 }
-                throw IllegalStateException("Mock ошибка загрузки прогноза")
+                throw IllegalStateException("Демо-ошибка загрузки прогноза")
             }
             MockForecastScenario.EMPTY -> {
                 weatherForecastDao.deleteByWaypointId(waypointId)

@@ -258,7 +258,7 @@ fun AccountScreen(
                     item {
                         AppSectionCard(
                             title = "Последние маршруты",
-                            subtitle = "Список поможет быстро проверить, что local-first данные действительно подхватились."
+                            subtitle = "Список поможет быстро проверить, что локальные данные действительно подхватились."
                         ) {
                             if (uiState.routeSummaries.isEmpty()) {
                                 Text(
@@ -358,7 +358,7 @@ fun AccountScreen(
                     item {
                         AppMessageCard(
                             message = if (uiState.isGuestMode) {
-                                "Гость может работать с локальными маршрутами, прогнозами и backup. Для sync нужен вход в учетную запись."
+                                "Гость может работать с локальными маршрутами, прогнозами и backup. Для синхронизации нужен вход в учетную запись."
                             } else {
                                 "Профиль хранит локальные данные, backup и состояние синхронизации с backend."
                             },
@@ -515,7 +515,7 @@ private fun syncButtonLabel(action: SyncAction?): String {
     return when (action) {
         SyncAction.UPLOAD -> "Отправить данные"
         SyncAction.DOWNLOAD -> "Восстановить данные"
-        SyncAction.NO_CHANGES -> "Проверить sync"
+        SyncAction.NO_CHANGES -> "Проверить синхронизацию"
         null -> "Синхронизация"
     }
 }

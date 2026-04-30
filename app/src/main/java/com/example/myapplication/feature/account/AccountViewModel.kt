@@ -169,7 +169,7 @@ class AccountViewModel(
             }
         if (GuestSession.isGuest(currentUser)) {
             _uiState.update { state ->
-                state.copy(errorMessage = "Гостевой режим не поддерживает sync. Войди в учетную запись.")
+                state.copy(errorMessage = "Гостевой режим не поддерживает синхронизацию. Войди в учетную запись.")
             }
             return
         }

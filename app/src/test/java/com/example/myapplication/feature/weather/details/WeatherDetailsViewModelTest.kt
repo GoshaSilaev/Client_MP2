@@ -57,10 +57,10 @@ class WeatherDetailsViewModelTest {
             waveHeightM = 2.4,
             wavePeriodSeconds = 5.9,
             sourceType = "AGGREGATED",
-            sourceName = "Mock Aggregator",
+            sourceName = "Демо-агрегатор",
             lastUpdated = 150L,
             conditionStatus = WeatherConditionStatus.DANGEROUS,
-            statusExplanation = "Mock API: Опасно из-за волн и периода.",
+            statusExplanation = "Демо API: Опасно из-за волн и периода.",
             isPartialData = true,
             partialDataExplanation = "Часть источников не вернула: интенсивность осадков."
         )
@@ -103,7 +103,7 @@ class WeatherDetailsViewModelTest {
         assertEquals(RouteType.WATER, state.routeType)
         assertTrue(state.isStale)
         assertTrue(state.message!!.contains("последний сохраненный прогноз"))
-        assertEquals("Mock API: Опасно из-за волн и периода.", state.statusExplanation)
+        assertEquals("Демо API: Опасно из-за волн и периода.", state.statusExplanation)
         assertTrue(state.isMockData)
         assertTrue(state.hasPartialData)
         assertTrue(state.partialDataMessage!!.contains("интенсивность осадков"))
@@ -180,7 +180,7 @@ class WeatherDetailsViewModelTest {
             waveHeightM = null,
             wavePeriodSeconds = null,
             sourceType = "AGGREGATED",
-            sourceName = "Mock Aggregator",
+            sourceName = "Демо-агрегатор",
             lastUpdated = 150L,
             conditionStatus = WeatherConditionStatus.FAVORABLE
         )

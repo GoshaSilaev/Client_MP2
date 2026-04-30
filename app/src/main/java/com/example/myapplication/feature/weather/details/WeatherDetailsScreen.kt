@@ -345,7 +345,7 @@ private fun WeatherDetailsPreview() {
                     waveHeightM = 1.5,
                     wavePeriodSeconds = 4.9,
                     sourceType = "AGGREGATED",
-                    sourceName = "Mock Aggregator",
+                    sourceName = "Демо-агрегатор",
                     lastUpdated = System.currentTimeMillis(),
                     conditionStatus = WeatherConditionStatus.ATTENTION
                 ),
