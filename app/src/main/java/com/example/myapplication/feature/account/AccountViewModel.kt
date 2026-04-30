@@ -236,7 +236,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Backup сохранен. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия сохранена. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -244,7 +244,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isExportingBackup = false,
-                        errorMessage = error.message ?: "Не удалось сохранить backup"
+                        errorMessage = error.message ?: "Не удалось сохранить резервную копию"
                     )
                 }
             }
@@ -281,7 +281,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Backup импортирован. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия импортирована. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -290,7 +290,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isImportingBackup = false,
-                        errorMessage = error.message ?: "Не удалось импортировать backup"
+                        errorMessage = error.message ?: "Не удалось импортировать резервную копию"
                     )
                 }
             }
@@ -327,7 +327,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Backup сохранен в документ и локально. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия сохранена в документ и локально. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -335,7 +335,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isExportingBackup = false,
-                        errorMessage = error.message ?: "Не удалось сохранить backup в документ"
+                        errorMessage = error.message ?: "Не удалось сохранить резервную копию в документ"
                     )
                 }
             }
@@ -372,7 +372,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Backup импортирован из документа. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия импортирована из документа. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -381,7 +381,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isImportingBackup = false,
-                        errorMessage = error.message ?: "Не удалось импортировать backup из документа"
+                        errorMessage = error.message ?: "Не удалось импортировать резервную копию из документа"
                     )
                 }
             }

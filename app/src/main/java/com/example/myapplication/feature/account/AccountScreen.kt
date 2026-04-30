@@ -281,27 +281,27 @@ fun AccountScreen(
 
                     item {
                         AppSectionCard(
-                            title = "JSON backup",
-                            subtitle = "Local export/import для восстановления и ручной проверки данных."
+                            title = "Резервная копия JSON",
+                            subtitle = "Локальный экспорт и импорт для восстановления и ручной проверки данных."
                         ) {
                             ProfileField(
-                                "Последний export",
+                                "Последний экспорт",
                                 uiState.backupExportedAt?.let(::formatTimestampOrDash) ?: "Еще не выполнялся"
                             )
                             ProfileField(
-                                "Маршрутов в backup",
+                                "Маршрутов в копии",
                                 uiState.backupRouteCount.toString()
                             )
                             ProfileField(
-                                "Точек в backup",
+                                "Точек в копии",
                                 uiState.backupWaypointCount.toString()
                             )
                             ProfileField(
-                                "Прогнозов в backup",
+                                "Прогнозов в копии",
                                 uiState.backupForecastCount.toString()
                             )
                             Text(
-                                text = uiState.backupFilePath ?: "Файл backup пока не создан",
+                                text = uiState.backupFilePath ?: "Файл резервной копии пока не создан",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 8.dp)
@@ -317,14 +317,14 @@ fun AccountScreen(
                                     enabled = !uiState.isExportingBackup && !uiState.isImportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isExportingBackup) "Экспорт..." else "Export JSON")
+                                    Text(if (uiState.isExportingBackup) "Экспорт..." else "Экспорт JSON")
                                 }
                                 OutlinedButton(
                                     onClick = onImportBackup,
                                     enabled = uiState.backupFilePath != null && !uiState.isImportingBackup && !uiState.isExportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isImportingBackup) "Импорт..." else "Import JSON")
+                                    Text(if (uiState.isImportingBackup) "Импорт..." else "Импорт JSON")
                                 }
                             }
                             Row(
@@ -340,7 +340,7 @@ fun AccountScreen(
                                     enabled = !uiState.isExportingBackup && !uiState.isImportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isExportingBackup) "Сохранение..." else "Save As")
+                                    Text(if (uiState.isExportingBackup) "Сохранение..." else "Сохранить как")
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -349,7 +349,7 @@ fun AccountScreen(
                                     enabled = !uiState.isImportingBackup && !uiState.isExportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isImportingBackup) "Открытие..." else "Open JSON")
+                                    Text(if (uiState.isImportingBackup) "Открытие..." else "Открыть JSON")
                                 }
                             }
                         }
@@ -358,9 +358,9 @@ fun AccountScreen(
                     item {
                         AppMessageCard(
                             message = if (uiState.isGuestMode) {
-                                "Гость может работать с локальными маршрутами, прогнозами и backup. Для синхронизации нужен вход в учетную запись."
+                                "Гость может работать с локальными маршрутами, прогнозами и резервными копиями. Для синхронизации нужен вход в учетную запись."
                             } else {
-                                "Профиль хранит локальные данные, backup и состояние синхронизации с backend."
+                                "Профиль хранит локальные данные, резервные копии и состояние синхронизации с backend."
                             },
                             tone = MessageTone.Neutral
                         )

@@ -92,7 +92,7 @@ class FakeSyncRepository(
 
                 SyncAction.DOWNLOAD -> {
                     val snapshot = remoteSnapshot
-                        ?: throw IllegalStateException("Mock cloud snapshot не найден")
+                        ?: throw IllegalStateException("Снимок синхронизации не найден")
                     routeSnapshotStore.importSnapshot(currentUser.id, snapshot)
                     routeSnapshotStore.summarize(snapshot)
                 }
@@ -136,7 +136,7 @@ class FakeSyncRepository(
         return runCatching {
             RouteBackupJsonCodec.decode(file.readText())
         }.getOrElse { error ->
-            throw IllegalStateException("Mock cloud snapshot поврежден: ${error.message}", error)
+            throw IllegalStateException("Снимок синхронизации поврежден: ${error.message}", error)
         }
     }
 

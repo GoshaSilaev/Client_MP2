@@ -22,7 +22,7 @@ class LocalRouteBackupRepository(
         val snapshot = runCatching {
             RouteBackupJsonCodec.decode(file.readText())
         }.getOrElse { error ->
-            throw IllegalStateException("Backup файл поврежден: ${error.message}", error)
+            throw IllegalStateException("Файл резервной копии поврежден: ${error.message}", error)
         }
         RouteBackupFileInfo(
             filePath = file.absolutePath,
@@ -55,7 +55,7 @@ class LocalRouteBackupRepository(
 
     override suspend fun importLatestBackup(userId: String): RouteBackupImportResult = withContext(Dispatchers.IO) {
         val file = latestBackupFile(userId)
-        check(file.exists()) { "Локальный backup не найден" }
+        check(file.exists()) { "Локальная резервная копия не найдена" }
 
         val snapshot = readSnapshotFromFile(file)
         snapshotStore.importSnapshot(userId, snapshot)
@@ -84,7 +84,7 @@ class LocalRouteBackupRepository(
         return runCatching {
             RouteBackupJsonCodec.decode(file.readText())
         }.getOrElse { error ->
-            throw IllegalStateException("Backup файл поврежден: ${error.message}", error)
+            throw IllegalStateException("Файл резервной копии поврежден: ${error.message}", error)
         }
     }
 
@@ -99,12 +99,12 @@ class LocalRouteBackupRepository(
     private fun readSnapshotFromUri(uri: Uri): RouteBackupSnapshot {
         val rawJson = contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
             reader.readText()
-        } ?: throw IllegalStateException("Не удалось открыть выбранный backup")
+        } ?: throw IllegalStateException("Не удалось открыть выбранную резервную копию")
 
         return runCatching {
             RouteBackupJsonCodec.decode(rawJson)
         }.getOrElse { error ->
-            throw IllegalStateException("Выбранный backup поврежден: ${error.message}", error)
+            throw IllegalStateException("Выбранная резервная копия повреждена: ${error.message}", error)
         }
     }
 
