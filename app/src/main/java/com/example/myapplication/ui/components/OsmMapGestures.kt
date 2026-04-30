@@ -3,6 +3,17 @@ package com.example.myapplication.ui.components
 import android.annotation.SuppressLint
 import android.view.MotionEvent
 import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.yield
 import org.osmdroid.views.MapView
 
 @SuppressLint("ClickableViewAccessibility")
@@ -26,5 +37,31 @@ private fun View.requestParentTouchInterception(disallow: Boolean) {
     while (currentParent != null) {
         currentParent.requestDisallowInterceptTouchEvent(disallow)
         currentParent = currentParent.parent
+    }
+}
+
+@Composable
+internal fun rememberDeferredOsmMapCreation(): Boolean {
+    val shouldCreateMap = remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        yield()
+        shouldCreateMap.value = true
+    }
+    return shouldCreateMap.value
+}
+
+@Composable
+internal fun OsmMapPlaceholder(
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "Карта загружается",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

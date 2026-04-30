@@ -44,6 +44,16 @@ fun OsmRoutePreviewMap(
         Configuration.getInstance().userAgentValue = context.packageName
     }
 
+    val mapModifier = modifier
+        .fillMaxWidth()
+        .height(260.dp)
+        .clip(RoundedCornerShape(16.dp))
+
+    if (!rememberDeferredOsmMapCreation()) {
+        OsmMapPlaceholder(modifier = mapModifier)
+        return
+    }
+
     val mapView = rememberEditorMapView(context)
     bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
     val viewportPoints = geoPoints + markers.map(RouteSketchMarker::point)
@@ -54,10 +64,7 @@ fun OsmRoutePreviewMap(
 
     AndroidView(
         factory = { mapView },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(260.dp)
-            .clip(RoundedCornerShape(16.dp)),
+        modifier = mapModifier,
         update = { view ->
             view.overlays.clear()
 
@@ -140,6 +147,16 @@ fun RouteGeometryEditorMap(
         Configuration.getInstance().userAgentValue = context.packageName
     }
 
+    val mapModifier = modifier
+        .fillMaxWidth()
+        .height(280.dp)
+        .clip(RoundedCornerShape(16.dp))
+
+    if (!rememberDeferredOsmMapCreation()) {
+        OsmMapPlaceholder(modifier = mapModifier)
+        return
+    }
+
     val mapView = rememberEditorMapView(context)
     bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
     val viewportKey = remember(geoPoints) {
@@ -149,10 +166,7 @@ fun RouteGeometryEditorMap(
 
     AndroidView(
         factory = { mapView },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(280.dp)
-            .clip(RoundedCornerShape(16.dp)),
+        modifier = mapModifier,
         update = { view ->
             view.overlays.clear()
             val eventsOverlay = MapEventsOverlay(
@@ -244,6 +258,16 @@ fun WaypointPickerMap(
         Configuration.getInstance().userAgentValue = context.packageName
     }
 
+    val mapModifier = modifier
+        .fillMaxWidth()
+        .height(260.dp)
+        .clip(RoundedCornerShape(16.dp))
+
+    if (!rememberDeferredOsmMapCreation()) {
+        OsmMapPlaceholder(modifier = mapModifier)
+        return
+    }
+
     val mapView = rememberEditorMapView(context)
     bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
     val viewportPoints = routeGeometry + referencePoints + listOfNotNull(point)
@@ -254,10 +278,7 @@ fun WaypointPickerMap(
 
     AndroidView(
         factory = { mapView },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(260.dp)
-            .clip(RoundedCornerShape(16.dp)),
+        modifier = mapModifier,
         update = { view ->
             view.overlays.clear()
             val eventsOverlay = MapEventsOverlay(

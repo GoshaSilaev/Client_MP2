@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -46,6 +47,7 @@ class AccountViewModel(
 
     private val _uiState = MutableStateFlow(AccountUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
+    private var snapshotJob: Job? = null
 
     init {
         observeCurrentUser()
@@ -53,7 +55,8 @@ class AccountViewModel(
 
     fun reload() {
         val currentUser = authRepository.currentUser.value ?: return
-        loadAccountSnapshot(currentUser)
+        val shouldShowLoading = !_uiState.value.isAuthorized
+        loadAccountSnapshot(currentUser, showLoading = shouldShowLoading)
     }
 
     fun onEditableEmailChange(value: String) {
@@ -440,15 +443,21 @@ class AccountViewModel(
                     return@collectLatest
                 }
 
-                loadAccountSnapshot(user)
+                val state = _uiState.value
+                val isNewUser = !state.isAuthorized || state.userId != user.id
+                loadAccountSnapshot(user, showLoading = isNewUser)
             }
         }
     }
 
-    private fun loadAccountSnapshot(user: com.example.myapplication.model.UserProfile) {
+    private fun loadAccountSnapshot(
+        user: com.example.myapplication.model.UserProfile,
+        showLoading: Boolean
+    ) {
+        snapshotJob?.cancel()
         _uiState.update { state ->
             state.copy(
-                isLoading = true,
+                isLoading = showLoading,
                 isAuthorized = true,
                 isGuestMode = GuestSession.isGuest(user),
                 userId = user.id,
@@ -458,7 +467,7 @@ class AccountViewModel(
             )
         }
 
-        viewModelScope.launch {
+        snapshotJob = viewModelScope.launch {
             runCatching {
                 val persistedProfile = userProfilesRepository.getById(user.id)
                 val routes = getRoutesWithWaypointCountUseCase(user.id)

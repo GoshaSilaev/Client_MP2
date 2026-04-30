@@ -48,6 +48,16 @@ fun OsmRouteMap(
         Configuration.getInstance().userAgentValue = context.packageName
     }
 
+    val mapModifier = modifier
+        .fillMaxWidth()
+        .height(300.dp)
+        .clip(RoundedCornerShape(12.dp))
+
+    if (!rememberDeferredOsmMapCreation()) {
+        OsmMapPlaceholder(modifier = mapModifier)
+        return
+    }
+
     val mapView = remember(context) {
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
@@ -81,10 +91,7 @@ fun OsmRouteMap(
 
     AndroidView(
         factory = { mapView },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(300.dp)
-            .clip(RoundedCornerShape(12.dp)),
+        modifier = mapModifier,
         update = { view ->
             view.overlays.clear()
 
