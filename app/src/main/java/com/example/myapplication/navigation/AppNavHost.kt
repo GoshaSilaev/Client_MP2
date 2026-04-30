@@ -3,6 +3,7 @@ package com.example.myapplication.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -11,6 +12,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.myapplication.feature.account.AccountScreen
@@ -406,7 +408,10 @@ fun RoutePlannerApp() {
             )
         }
 
-        composable(AppDestinations.SETTINGS) {
+        dialog(
+            route = AppDestinations.SETTINGS,
+            dialogProperties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             val viewModel: SettingsViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
