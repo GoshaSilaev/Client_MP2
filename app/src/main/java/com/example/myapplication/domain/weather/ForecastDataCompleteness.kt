@@ -8,15 +8,11 @@ fun WeatherForecast.hasPartialData(): Boolean {
 }
 
 fun WaypointForecastBundle.hasPartialData(): Boolean {
-    return listOfNotNull(aggregatedForecast)
-        .plus(sourceForecasts)
-        .any(WeatherForecast::hasPartialData)
+    return aggregatedForecast?.hasPartialData() == true ||
+        sourceForecasts.any(WeatherForecast::hasPartialData)
 }
 
 fun WaypointForecastBundle.partialDataExplanation(): String? {
-    val notes = buildList {
-        aggregatedForecast?.partialDataExplanation?.let(::add)
-        sourceForecasts.mapNotNullTo(this) { forecast -> forecast.partialDataExplanation }
-    }.distinct()
-    return notes.firstOrNull()
+    return aggregatedForecast?.partialDataExplanation
+        ?: sourceForecasts.firstNotNullOfOrNull { forecast -> forecast.partialDataExplanation }
 }

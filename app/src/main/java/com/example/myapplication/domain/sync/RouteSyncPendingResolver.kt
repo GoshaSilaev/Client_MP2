@@ -17,16 +17,15 @@ object RouteSyncPendingResolver {
         routeUpdatedAt: Long,
         bundles: List<WaypointForecastBundle>
     ): Long {
-        val latestForecastTimestamp = buildList {
-            bundles.forEach { bundle ->
-                bundle.aggregatedForecast?.lastUpdated?.let(::add)
-                bundle.sourceForecasts.mapTo(this) { forecast -> forecast.lastUpdated }
+        var latestTimestamp = routeUpdatedAt
+        bundles.forEach { bundle ->
+            bundle.aggregatedForecast?.lastUpdated?.let { timestamp ->
+                latestTimestamp = maxOf(latestTimestamp, timestamp)
             }
-        }.maxOrNull()
-
-        return maxOf(
-            routeUpdatedAt,
-            latestForecastTimestamp ?: routeUpdatedAt
-        )
+            bundle.sourceForecasts.forEach { forecast ->
+                latestTimestamp = maxOf(latestTimestamp, forecast.lastUpdated)
+            }
+        }
+        return latestTimestamp
     }
 }

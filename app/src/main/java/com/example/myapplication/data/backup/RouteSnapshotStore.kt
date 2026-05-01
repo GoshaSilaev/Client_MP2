@@ -66,8 +66,9 @@ class RouteSnapshotStore(
 
             routeDao.upsert(routeItem.route.copy(userId = userId).toEntity())
 
-            val normalizedWaypoints = routeItem.waypoints
+            val sortedWaypointItems = routeItem.waypoints
                 .sortedBy { item -> item.waypoint.orderIndex }
+            val normalizedWaypoints = sortedWaypointItems
                 .mapIndexed { index, item ->
                     item.waypoint.copy(
                         routeId = routeId,
@@ -76,7 +77,7 @@ class RouteSnapshotStore(
                 }
             waypointDao.upsertAll(normalizedWaypoints.map { waypoint -> waypoint.toEntity() })
 
-            routeItem.waypoints.forEachIndexed { index, item ->
+            sortedWaypointItems.forEachIndexed { index, item ->
                 val waypointId = item.waypoint.id
                 weatherForecastDao.deleteByWaypointId(waypointId)
                 val importedForecasts = item.forecasts.map { forecast ->
@@ -95,16 +96,17 @@ class RouteSnapshotStore(
         val forecastCount = snapshot.routes.sumOf { item ->
             item.waypoints.sumOf { waypointItem -> waypointItem.forecasts.size }
         }
-        val latestContentTimestamp = snapshot.routes
-            .flatMap { routeItem ->
-                buildList {
-                    add(routeItem.route.updatedAt)
-                    routeItem.waypoints.forEach { waypointItem ->
-                        waypointItem.forecasts.mapTo(this) { forecast -> forecast.lastUpdated }
-                    }
+        var latestContentTimestamp = snapshot.routes.maxOfOrNull { item -> item.route.updatedAt }
+        snapshot.routes.forEach { routeItem ->
+            routeItem.waypoints.forEach { waypointItem ->
+                waypointItem.forecasts.forEach { forecast ->
+                    latestContentTimestamp = maxOf(
+                        latestContentTimestamp ?: forecast.lastUpdated,
+                        forecast.lastUpdated
+                    )
                 }
             }
-            .maxOrNull()
+        }
         return SyncSnapshotSummary(
             routeCount = routeCount,
             waypointCount = waypointCount,

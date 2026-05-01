@@ -7,6 +7,7 @@ import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.domain.route.RouteDistanceCalculator
+import com.example.myapplication.domain.validation.CoordinateInputParser
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
@@ -117,21 +118,21 @@ class RouteEditViewModel(
 
     fun addGeometryPoint() {
         val state = _uiState.value
-        val latitudeResult = validateLatitude(state.newPointLatitudeText)
-        val longitudeResult = validateLongitude(state.newPointLongitudeText)
-        if (latitudeResult.error != null || longitudeResult.error != null) {
+        val pointResult = CoordinateInputParser.geoPoint(
+            latitudeRaw = state.newPointLatitudeText,
+            longitudeRaw = state.newPointLongitudeText
+        )
+        val point = pointResult.point
+        if (point == null) {
             _uiState.value = state.copy(
-                newPointLatitudeError = latitudeResult.error,
-                newPointLongitudeError = longitudeResult.error,
+                newPointLatitudeError = pointResult.latitudeError,
+                newPointLongitudeError = pointResult.longitudeError,
                 errorMessage = null
             )
             return
         }
 
-        val updatedPoints = state.geometryPoints + GeoPoint(
-            latitude = latitudeResult.value!!,
-            longitude = longitudeResult.value!!
-        )
+        val updatedPoints = state.geometryPoints + point
         updateGeometryState(
             points = updatedPoints,
             infoMessage = "Точка добавлена",
@@ -151,12 +152,15 @@ class RouteEditViewModel(
             return
         }
 
-        val latitudeResult = validateLatitude(state.newPointLatitudeText)
-        val longitudeResult = validateLongitude(state.newPointLongitudeText)
-        if (latitudeResult.error != null || longitudeResult.error != null) {
+        val pointResult = CoordinateInputParser.geoPoint(
+            latitudeRaw = state.newPointLatitudeText,
+            longitudeRaw = state.newPointLongitudeText
+        )
+        val point = pointResult.point
+        if (point == null) {
             _uiState.value = state.copy(
-                newPointLatitudeError = latitudeResult.error,
-                newPointLongitudeError = longitudeResult.error,
+                newPointLatitudeError = pointResult.latitudeError,
+                newPointLongitudeError = pointResult.longitudeError,
                 errorMessage = null
             )
             return
@@ -165,10 +169,7 @@ class RouteEditViewModel(
         val updatedPoints = state.geometryPoints.toMutableList().apply {
             set(
                 selectedIndex,
-                GeoPoint(
-                    latitude = latitudeResult.value!!,
-                    longitude = longitudeResult.value!!
-                )
+                point
             )
         }
         updateGeometryState(
@@ -371,29 +372,6 @@ class RouteEditViewModel(
             syncInputToSelected = true
         )
     }
-
-    private fun validateLatitude(raw: String): ValidationResult {
-        val value = raw.trim().toDoubleOrNull()
-            ?: return ValidationResult(error = "Введите число от -90 до 90")
-        if (value !in -90.0..90.0) {
-            return ValidationResult(error = "Широта должна быть в диапазоне -90..90")
-        }
-        return ValidationResult(value = value)
-    }
-
-    private fun validateLongitude(raw: String): ValidationResult {
-        val value = raw.trim().toDoubleOrNull()
-            ?: return ValidationResult(error = "Введите число от -180 до 180")
-        if (value !in -180.0..180.0) {
-            return ValidationResult(error = "Долгота должна быть в диапазоне -180..180")
-        }
-        return ValidationResult(value = value)
-    }
-
-    private data class ValidationResult(
-        val value: Double? = null,
-        val error: String? = null
-    )
 
     companion object {
         fun factory(routeId: String): ViewModelProvider.Factory {
