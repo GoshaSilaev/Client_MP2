@@ -4,6 +4,41 @@ Android-приложение для планирования туристиче�
 
 Проект учебный. Код специально держится проще production-уровня: ручной DI вместо Hilt, прямые repository-интерфейсы вместо сложной модульности, минимальный набор доменных use case. Цель - стабильная работа, понятная архитектура и возможность быстро защитить, доработать и протестировать проект.
 
+## Назначение документа
+
+Этот README выполняет роль технического отчета по мобильной части дипломного проекта. Документ описывает не только структуру каталогов, но и инженерные решения: почему выбран такой набор технологий, как устроены слои приложения, как данные проходят от пользовательского действия до локальной базы или backend, где находятся ключевые фрагменты реализации и какие ограничения осознанно оставлены для учебного проекта.
+
+Документ можно использовать как:
+
+- краткое описание разработанного приложения для руководителя;
+- техническую карту кодовой базы;
+- пояснительную часть к архитектуре;
+- чеклист для дальнейшей доработки;
+- основу для раздела диплома о реализации мобильного клиента.
+
+## Постановка задачи
+
+Цель мобильной части проекта - разработать Android-приложение, позволяющее пользователю планировать маршрут, фиксировать ключевые точки, получать прогноз погоды по маршруту и сохранять данные локально с возможностью синхронизации через backend.
+
+Объект разработки - мобильное приложение для планирования туристических маршрутов.
+
+Предмет разработки - архитектура Android-клиента, локальное хранение маршрутов/точек/прогнозов, интеграция с backend и пользовательские сценарии работы с картой.
+
+Основные задачи:
+
+1. Реализовать авторизацию и гостевой режим.
+2. Реализовать CRUD маршрутов.
+3. Реализовать CRUD ключевых точек.
+4. Реализовать редактирование маршрута на карте.
+5. Реализовать расчет длины маршрута.
+6. Реализовать отображение и обновление прогноза погоды.
+7. Реализовать offline-first хранение данных.
+8. Реализовать backup/import локальных данных.
+9. Реализовать синхронизацию маршрутов с backend.
+10. Покрыть ключевую доменную и ViewModel-логику тестами.
+
+Практический результат - работающее Android-приложение, которое можно запускать отдельно в guest mode или вместе с backend в account mode.
+
 ## Статус проекта
 
 Сейчас приложение умеет:
@@ -78,6 +113,626 @@ Activity/Application
 - Ручной `AppContainer` проще для учебного проекта, чем Hilt/Koin.
 - Offline-first поведение проще тестировать: Room остается основным локальным источником.
 - Backend используется как внешний источник аккаунта, прогноза и sync, но приложение не падает без него в guest/fallback сценариях.
+
+## Ключевые решения с фрагментами кода
+
+Ниже приведены фрагменты кода, важные для понимания реализации. Это не полный листинг файлов, а опорные части, показывающие архитектурные решения.
+
+### 1. Инициализация приложения
+
+Приложение имеет одну `Activity`. Все экраны строятся через Compose и Navigation Compose. Глобальные зависимости инициализируются в `Application`.
+
+Файл: `RoutePlannerApplication.kt`
+
+```kotlin
+class RoutePlannerApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Logger.isDebug = BuildConfig.DEBUG
+        AppContainer.init(this)
+    }
+}
+```
+
+Пояснение:
+
+- `Application` используется для одноразовой инициализации зависимостей;
+- `Logger.isDebug` зависит от типа сборки;
+- `AppContainer.init(this)` сохраняет application context, чтобы не держать ссылку на Activity.
+
+Файл: `MainActivity.kt`
+
+```kotlin
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MyApplicationTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    RoutePlannerApp()
+                }
+            }
+        }
+    }
+}
+```
+
+Пояснение:
+
+- `MainActivity` не содержит бизнес-логики;
+- вся навигация находится внутри `RoutePlannerApp`;
+- это снижает связанность и упрощает тестирование ViewModel отдельно от Activity.
+
+### 2. Ручной DI вместо DI-фреймворка
+
+Для учебного проекта выбран простой service locator. Это уменьшает количество инфраструктурного кода и делает зависимости явно видимыми.
+
+Файл: `core/di/AppContainer.kt`
+
+```kotlin
+object AppContainer {
+
+    private lateinit var appContext: Context
+
+    fun init(context: Context) {
+        if (!::appContext.isInitialized) {
+            appContext = context.applicationContext
+        }
+    }
+
+    private val database: AppDatabase by lazy {
+        AppDatabase.create(requireContext())
+    }
+
+    val authRepository: AuthRepository by lazy {
+        BackendAuthRepository(
+            authApi = backendApiFactory.authApi,
+            sessionStore = authSessionStore,
+            userProfilesRepository = userProfilesRepository
+        )
+    }
+
+    val routesRepository: RoutesRepository by lazy {
+        RoomRoutesRepository(
+            routeDao = database.routeDao(),
+            routeDeletionDao = database.routeDeletionDao(),
+            demoSeedInitializer = demoSeedInitializer
+        )
+    }
+}
+```
+
+Пояснение:
+
+- `by lazy` откладывает создание тяжелых объектов до первого использования;
+- ViewModel получают зависимости через factory или напрямую из `AppContainer`;
+- подход проще Hilt, но для текущего размера проекта достаточен;
+- минус подхода - глобальное состояние, поэтому для крупных production-проектов лучше DI-фреймворк.
+
+### 3. MVVM и однонаправленный поток действий
+
+Экран не меняет данные напрямую. Пользовательское действие уходит во ViewModel, ViewModel меняет `UiState`, экран перерисовывается.
+
+Общая схема:
+
+```text
+Button click
+  -> ViewModel method
+    -> Repository / UseCase
+      -> StateFlow<UiState>
+        -> Compose recomposition
+```
+
+Типичный ViewModel-подход:
+
+```kotlin
+private val _uiState = MutableStateFlow<RouteEditUiState>(RouteEditUiState.Loading)
+val uiState: StateFlow<RouteEditUiState> = _uiState
+```
+
+Пояснение:
+
+- наружу отдается только `StateFlow`, а не mutable state;
+- экран не может случайно изменить состояние;
+- обновление состояния централизовано во ViewModel.
+
+### 4. Навигация и обновление главной карты только при изменениях
+
+Ранее частое пересоздание карты приводило к зависаниям/белому экрану при быстрых переходах. Поэтому reload главной карты выполняется только когда дочерний экран реально изменил маршрут или точку.
+
+Файл: `navigation/AppNavHost.kt`
+
+```kotlin
+private fun NavHostController.markMapHomeRouteForRefresh(routeId: String) {
+    runCatching {
+        getBackStackEntry(AppDestinations.MAP_HOME)
+            .savedStateHandle[AppDestinations.MAP_HOME_SELECTED_ROUTE_RESULT] = routeId
+    }
+}
+
+private fun NavHostController.popBackStackWithMapHomeRefresh(
+    routeId: String,
+    shouldRefreshMapHome: Boolean
+) {
+    if (shouldRefreshMapHome) markMapHomeRouteForRefresh(routeId)
+    popBackStack()
+}
+```
+
+Пояснение:
+
+- `savedStateHandle` используется как канал результата между экранами;
+- `shouldRefreshMapHome` защищает от лишних reload;
+- `runCatching` нужен, чтобы back не падал, если `MAP_HOME` отсутствует в back stack.
+
+Файл: `navigation/AppNavHost.kt`
+
+```kotlin
+OnResumeEffect(
+    onResume = {
+        val selectedRouteId = backStackEntry.savedStateHandle.remove<String>(
+            AppDestinations.MAP_HOME_SELECTED_ROUTE_RESULT
+        )
+        val focusedWaypointId = backStackEntry.savedStateHandle.remove<String>(
+            AppDestinations.MAP_HOME_FOCUSED_WAYPOINT_RESULT
+        )
+        if (selectedRouteId == null && focusedWaypointId == null) {
+            return@OnResumeEffect
+        }
+        viewModel.loadHome(
+            selectedRouteId = selectedRouteId,
+            focusedWaypointId = focusedWaypointId
+        )
+    }
+)
+```
+
+Пояснение:
+
+- значения удаляются через `remove`, поэтому один result применяется один раз;
+- если result нет, карта не трогается;
+- это снижает нагрузку на osmdroid и уменьшает риск UI freeze.
+
+### 5. Локальная база данных и миграции
+
+Room используется как основной источник локального состояния. Даже при backend-интеграции приложение сначала сохраняет важные данные локально.
+
+Файл: `data/local/db/AppDatabase.kt`
+
+```kotlin
+@Database(
+    entities = [
+        UserProfileEntity::class,
+        RouteEntity::class,
+        RouteDeletionEntity::class,
+        WaypointEntity::class,
+        WeatherForecastEntity::class
+    ],
+    version = 8,
+    exportSchema = false
+)
+@TypeConverters(GeoPointListConverter::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun userProfileDao(): UserProfileDao
+    abstract fun routeDao(): RouteDao
+    abstract fun routeDeletionDao(): RouteDeletionDao
+    abstract fun waypointDao(): WaypointDao
+    abstract fun weatherForecastDao(): WeatherForecastDao
+}
+```
+
+Пояснение:
+
+- `RouteEntity` хранит маршрут;
+- `WaypointEntity` хранит ключевые точки;
+- `WeatherForecastEntity` хранит последний полученный прогноз;
+- `RouteDeletionEntity` хранит pending-delete события для backend sync;
+- `GeoPointListConverter` нужен, потому что Room не умеет хранить `List<GeoPoint>` напрямую.
+
+Пример миграции:
+
+```kotlin
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS route_deletions (
+                clientRouteId TEXT NOT NULL,
+                userId TEXT NOT NULL,
+                remoteRouteId TEXT NOT NULL,
+                baseUpdatedAt INTEGER NOT NULL,
+                deletedAt INTEGER NOT NULL,
+                PRIMARY KEY(clientRouteId)
+            )
+            """.trimIndent()
+        )
+    }
+}
+```
+
+Пояснение:
+
+- migration добавляет таблицу tombstones;
+- tombstone нужен, чтобы локальное удаление не потерялось до следующей sync;
+- без этой таблицы backend не узнал бы, что пользователь удалил маршрут offline.
+
+### 6. Защищенное хранение сессии
+
+Access token нельзя хранить в обычных preferences. Для этого используется `EncryptedSharedPreferences`.
+
+Файл: `data/auth/SecureSessionStore.kt`
+
+```kotlin
+class SecureSessionStore(context: Context) : AuthSessionStore {
+
+    private val masterKey = MasterKey.Builder(context)
+        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+        .build()
+
+    private val sharedPreferences = EncryptedSharedPreferences.create(
+        context,
+        "secure_session_prefs",
+        masterKey,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+}
+```
+
+Сохранение активной сессии:
+
+```kotlin
+override suspend fun saveActiveSession(user: UserProfile, token: String) {
+    sharedPreferences.edit(commit = true) {
+        putString("user_id", user.id)
+        putString("user_email", user.email)
+        putString("auth_token", token)
+    }
+}
+```
+
+Пояснение:
+
+- token нужен OkHttp interceptor для backend-запросов;
+- `commit = true` гарантирует запись до продолжения сценария;
+- user id/email сохраняются рядом, чтобы восстановить сессию после перезапуска.
+
+### 7. Backend API и token interceptor
+
+Retrofit API создается централизованно. Auth token добавляется в каждый запрос, если он есть.
+
+Файл: `data/remote/BackendApiFactory.kt`
+
+```kotlin
+private fun createHttpClient(): OkHttpClient {
+    val builder = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            val token = sessionStore.getToken()
+            val request = if (token.isNullOrBlank()) {
+                chain.request()
+            } else {
+                chain.request().newBuilder()
+                    .header("Authorization", "Bearer $token")
+                    .build()
+            }
+            chain.proceed(request)
+        }
+
+    if (BuildConfig.DEBUG) {
+        builder.addInterceptor(
+            HttpLoggingInterceptor().apply {
+                level = HttpLoggingInterceptor.Level.BASIC
+            }
+        )
+    }
+
+    return builder.build()
+}
+```
+
+Пояснение:
+
+- ViewModel не знает про token;
+- repository не дублируют auth header;
+- debug logging помогает видеть `/api/auth/me`, `/api/sync/routes`, `/api/forecast/by-waypoints`;
+- timeouts защищают UI от бесконечного ожидания backend.
+
+### 8. Валидация координат без дублей
+
+Ввод координат используется в редактировании маршрута и точки. Чтобы не копировать одну и ту же проверку в разные ViewModel, создан общий parser.
+
+Файл: `domain/validation/CoordinateInputParser.kt`
+
+```kotlin
+object CoordinateInputParser {
+
+    fun geoPoint(
+        latitudeRaw: String,
+        longitudeRaw: String
+    ): GeoPointValidationResult {
+        val latitude = coordinate(
+            raw = latitudeRaw,
+            range = -90.0..90.0,
+            numberError = "Введите число от -90 до 90",
+            rangeError = "Широта должна быть в диапазоне -90..90"
+        )
+        val longitude = coordinate(
+            raw = longitudeRaw,
+            range = -180.0..180.0,
+            numberError = "Введите число от -180 до 180",
+            rangeError = "Долгота должна быть в диапазоне -180..180"
+        )
+        return GeoPointValidationResult(
+            point = latitude.value?.let { lat ->
+                longitude.value?.let { lon -> GeoPoint(lat, lon) }
+            },
+            latitudeError = latitude.error,
+            longitudeError = longitude.error
+        )
+    }
+}
+```
+
+Использование во ViewModel:
+
+```kotlin
+val pointResult = CoordinateInputParser.geoPoint(
+    latitudeRaw = state.latitudeText,
+    longitudeRaw = state.longitudeText
+)
+val point = pointResult.point
+if (point == null) {
+    _uiState.value = state.copy(
+        latitudeError = pointResult.latitudeError,
+        longitudeError = pointResult.longitudeError,
+        errorMessage = null
+    )
+    return
+}
+```
+
+Пояснение:
+
+- одна реализация правил для широты и долготы;
+- нет `!!` после проверки;
+- ViewModel занимается сценарием, а не низкоуровневым парсингом.
+
+### 9. Расчет длины маршрута
+
+Длина маршрута считается в domain-слое, а не в UI. Это дает возможность тестировать расчет отдельно.
+
+Файл: `domain/route/RouteDistanceCalculator.kt`
+
+```kotlin
+object RouteDistanceCalculator {
+    private const val EARTH_RADIUS_KM = 6371.0
+
+    fun calculateTotalDistanceKm(points: List<GeoPoint>): Double {
+        if (points.size < 2) return 0.0
+
+        var distance = 0.0
+        for (index in 0 until points.lastIndex) {
+            distance += haversineKm(points[index], points[index + 1])
+        }
+        return distance
+    }
+}
+```
+
+Пояснение:
+
+- если точек меньше двух, длина равна нулю;
+- цикл проходит по соседним точкам маршрута;
+- каждый соседний отрезок считается по формуле haversine;
+- сумма отрезков дает общую длину маршрута;
+- экран получает уже готовое число.
+
+### 10. Offline-first прогноз и fallback
+
+Прогноз хранится локально. Если backend недоступен, приложение не должно очищать последний прогноз.
+
+Файл: `data/weather/RoomWeatherRepository.kt`
+
+```kotlin
+private suspend fun refreshFromBackendIfAvailable(routeId: String): List<WaypointForecastBundle>? {
+    val currentUser = authRepository?.currentUser?.value ?: return null
+    if (GuestSession.isGuest(currentUser)) return null
+    val dataSource = backendForecastDataSource ?: return null
+
+    val waypoints = waypointDao.getWaypointsByRouteId(routeId)
+        .sortedBy { waypoint -> waypoint.orderIndex }
+        .map { waypoint -> waypoint.toDomain() }
+    if (waypoints.isEmpty()) return emptyList()
+
+    return runCatching {
+        val remoteBundles = dataSource.requestForecastByWaypoints(waypoints)
+        remoteBundles
+            .filter { bundle -> bundle.hasForecastData() }
+            .forEach { bundle -> persistBundle(bundle) }
+        val bundlesByWaypointId = remoteBundles.associateBy { bundle -> bundle.waypointId }
+        waypoints.map { waypoint ->
+            val remoteBundle = bundlesByWaypointId[waypoint.id]
+            when {
+                remoteBundle == null -> loadStoredBundleOrFallback(
+                    waypointId = waypoint.id,
+                    message = "Backend не вернул прогноз для точки. Показана последняя сохраненная версия."
+                )
+
+                remoteBundle.hasForecastData() -> remoteBundle
+
+                else -> loadStoredBundleOrFallback(
+                    waypointId = waypoint.id,
+                    message = "Backend вернул пустой прогноз для точки. Показана последняя сохраненная версия."
+                )
+            }
+        }
+    }.getOrElse {
+        waypoints.map { waypoint ->
+            loadStoredBundleOrFallback(
+                waypointId = waypoint.id,
+                message = "Не удалось обновить прогноз через backend. Показана последняя сохраненная версия."
+            )
+        }
+    }
+}
+```
+
+Пояснение:
+
+- guest user не вызывает backend forecast;
+- backend вызывается только для account user;
+- удачный backend-ответ сохраняется в Room;
+- при ошибке возвращается последний сохраненный прогноз;
+- пользователь видит stale/message, но экран не ломается.
+
+### 11. Partial-data прогноз
+
+Backend может вернуть прогноз без части полей. Android не падает, а помечает forecast как неполный.
+
+Файл: `data/remote/BackendMappers.kt`
+
+```kotlin
+private fun BackendWeatherForecastDto.missingRequiredFields(): List<String> {
+    return buildList {
+        if (temperatureC == null) add("temperatureC")
+        if (windSpeedMs == null) add("windSpeedMs")
+        if (windDirectionDeg == null) add("windDirectionDeg")
+        if (precipitationProbabilityPct == null) add("precipitationProbabilityPct")
+        if (pressureHpa == null) add("pressureHpa")
+        if (status == null) add("status")
+    }
+}
+```
+
+Файл: `domain/weather/ForecastDataCompleteness.kt`
+
+```kotlin
+fun WaypointForecastBundle.hasPartialData(): Boolean {
+    return aggregatedForecast?.hasPartialData() == true ||
+        sourceForecasts.any(WeatherForecast::hasPartialData)
+}
+```
+
+Пояснение:
+
+- nullable weather fields - осознанная защита от неполного backend DTO;
+- UI может показать предупреждение вместо crash;
+- важная стабильность для интеграционного этапа.
+
+### 12. Sync snapshot без прогнозов
+
+Синхронизация переносит маршруты и точки. Прогнозы не синхронизируются, потому что они быстро устаревают и пересчитываются по требованию.
+
+Файл: `data/sync/BackendSyncRepository.kt`
+
+```kotlin
+private fun RouteBackupSnapshot.withoutForecasts(): RouteBackupSnapshot {
+    return copy(
+        routes = routes.map { routeItem ->
+            RouteBackupRoute(
+                route = routeItem.route,
+                waypoints = routeItem.waypoints.map { waypointItem ->
+                    RouteBackupWaypoint(
+                        waypoint = waypointItem.waypoint,
+                        forecasts = emptyList()
+                    )
+                }
+            )
+        }
+    )
+}
+```
+
+Пояснение:
+
+- local backup хранит forecast;
+- backend sync forecast не хранит;
+- это уменьшает payload и исключает перенос устаревшей погоды между устройствами.
+
+### 13. Выбор sync-действия
+
+Перед sync приложение сравнивает локальный и удаленный snapshot summary.
+
+Файл: `data/sync/BackendSyncRepository.kt`
+
+```kotlin
+val action = if (pendingDeletes.isNotEmpty()) {
+    SyncAction.UPLOAD
+} else {
+    SyncPlanResolver.resolve(local = localSummary, remote = remoteSummary)
+}
+```
+
+Пояснение:
+
+- pending deletes имеют приоритет, иначе удаление может потеряться;
+- если удалений нет, решение принимает `SyncPlanResolver`;
+- для учебного проекта конфликтный merge UI не реализован, конфликт показывается сообщением.
+
+### 14. Backup import и сохранение порядка точек
+
+При импорте backup точки сортируются по `orderIndex`, затем индексы нормализуются. Это защищает UI от поврежденного или старого JSON.
+
+Файл: `data/backup/RouteSnapshotStore.kt`
+
+```kotlin
+val sortedWaypointItems = routeItem.waypoints
+    .sortedBy { item -> item.waypoint.orderIndex }
+val normalizedWaypoints = sortedWaypointItems
+    .mapIndexed { index, item ->
+        item.waypoint.copy(
+            routeId = routeId,
+            orderIndex = index
+        )
+    }
+waypointDao.upsertAll(normalizedWaypoints.map { waypoint -> waypoint.toEntity() })
+```
+
+Пояснение:
+
+- импорт не доверяет порядку элементов в JSON;
+- после импорта порядок всегда становится `0, 1, 2...`;
+- forecast сохраняется после нормализации, чтобы не привязаться к неправильной точке.
+
+### 15. BuildConfig для backend URL
+
+Debug-сборка использует emulator alias `10.0.2.2`. Release-сборка получает URL через Gradle property.
+
+Файл: `app/build.gradle.kts`
+
+```kotlin
+buildTypes {
+    debug {
+        buildConfigField(
+            "String",
+            "BACKEND_BASE_URL",
+            "http://10.0.2.2:8080/".toBuildConfigString()
+        )
+    }
+    release {
+        buildConfigField(
+            "String",
+            "BACKEND_BASE_URL",
+            releaseBackendBaseUrl.toBuildConfigString()
+        )
+        isMinifyEnabled = true
+        isShrinkResources = true
+    }
+}
+```
+
+Пояснение:
+
+- debug работает с backend в Docker/WSL на host machine;
+- release не зашивает локальный адрес;
+- minify/shrink уменьшают размер release APK.
 
 ## Главные пользовательские потоки
 
