@@ -3,6 +3,7 @@ package com.example.myapplication.feature.splash
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.routes.RoutesRepository
@@ -49,11 +50,11 @@ class SplashViewModel(
                 if (!GuestSession.isGuest(currentUser) && shouldBootstrapSync(currentUser.id, currentUser.lastSyncTimestamp)) {
                     _uiState.value = SplashUiState(
                         isLoading = true,
-                        statusMessage = "Восстанавливаем маршруты и точки из синхронизации..."
+                        statusMessage = "Восстанавливаем маршруты и остановки..."
                     )
                     syncRepository.syncAll()
                         .onFailure { error ->
-                            syncErrorMessage = error.message ?: "Не удалось выполнить синхронизацию"
+                            syncErrorMessage = error.toUserMessage("Не удалось выполнить синхронизацию")
                         }
                 }
 
@@ -68,7 +69,7 @@ class SplashViewModel(
                 .onFailure { error ->
                     _uiState.value = SplashUiState(
                         isLoading = false,
-                        errorMessage = error.message ?: "Не удалось проверить сессию"
+                        errorMessage = error.toUserMessage("Не удалось проверить сессию")
                     )
                 }
         }

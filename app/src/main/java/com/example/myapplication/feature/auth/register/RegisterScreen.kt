@@ -51,7 +51,7 @@ fun RegisterScreen(
         )
         AppSectionCard(
             title = "Аккаунт",
-            subtitle = "Создается профиль на backend. Маршруты остаются доступны локально и могут синхронизироваться после входа.",
+            subtitle = "Создай аккаунт для синхронизации маршрутов и прогноза.",
             modifier = Modifier.padding(top = 16.dp)
         ) {
             OutlinedTextField(

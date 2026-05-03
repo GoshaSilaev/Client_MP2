@@ -59,7 +59,7 @@ class WaypointEditViewModelTest {
         assertEquals("30.44", state.longitudeText)
         assertEquals(2, state.routeGeometry.size)
         assertTrue(state.referencePoints.isEmpty())
-        assertTrue(state.infoMessage!!.contains("маршрута"))
+        assertTrue(state.infoMessage!!.contains("Остановка"))
         assertTrue(state.etaForecastHint!!.contains("доступное окно"))
     }
 
@@ -149,6 +149,40 @@ class WaypointEditViewModelTest {
         assertEquals("62.01", state.latitudeText)
         assertEquals("31.02", state.longitudeText)
         assertTrue(state.infoMessage!!.contains("карте"))
+    }
+
+    @Test
+    fun `map pick snaps stop to nearest route point`() = runTest {
+        val viewModel = WaypointEditViewModel(
+            routeId = "route-1",
+            waypointId = AppDestinations.NEW_WAYPOINT_ID,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = "route-1",
+                    userId = "user-1",
+                    routeName = "Маршрут",
+                    geometry = listOf(
+                        GeoPoint(61.00, 30.00),
+                        GeoPoint(62.00, 31.00)
+                    ),
+                    totalDistance = 0.0,
+                    routeType = RouteType.HIKING,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
+            ),
+            waypointsRepository = FakeWaypointsRepository(),
+            nowProvider = { 1_700_000_000_000L }
+        )
+
+        advanceUntilIdle()
+        viewModel.onMapPointPicked(GeoPoint(61.92, 30.95))
+
+        val state = viewModel.uiState.value
+        assertEquals("62.0", state.latitudeText)
+        assertEquals("31.0", state.longitudeText)
+        assertTrue(state.infoMessage!!.contains("опорной"))
     }
 
     @Test

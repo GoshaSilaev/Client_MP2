@@ -65,7 +65,7 @@ fun RoutesListScreen(
             RoutesUiState.Loading -> {
                 AppEmptyState(
                     title = "Маршруты загружаются",
-                    message = "Восстанавливаем сохраненные маршруты и ключевые точки.",
+                    message = "Открываем сохраненные маршруты и остановки.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -73,7 +73,7 @@ fun RoutesListScreen(
             RoutesUiState.Empty -> {
                 AppEmptyState(
                     title = "Маршрутов пока нет",
-                    message = "Создай первый маршрут, затем добавь геометрию, точки и прогноз.",
+                    message = "Создай первый маршрут, задай линию, добавь остановки и прогноз.",
                     actionText = "Создать маршрут",
                     onAction = onCreateRoute,
                     modifier = Modifier.padding(innerPadding)
@@ -156,7 +156,7 @@ private fun RouteCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetricBadge(route.routeType.displayLabel())
-            MetricBadge("$waypointCount точек")
+            MetricBadge("$waypointCount остановок")
             MetricBadge(if (isPendingSync) "Ждет синхронизации" else "Синхронизирован")
             if (isWeatherStale) {
                 MetricBadge("Прогноз устарел")
@@ -173,7 +173,7 @@ private fun RouteCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = "Геометрия: ${route.geometry.size} опорных точек",
+            text = "Линия маршрута: ${route.geometry.size} опорных точек",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -219,7 +219,7 @@ private fun RoutesListScreenContentPreview() {
                         waypointCount = 3,
                         isPendingSync = true,
                         weatherStatus = WeatherConditionStatus.ATTENTION,
-                        weatherSummary = "Часть точек с устаревшим прогнозом",
+                        weatherSummary = "Часть остановок с устаревшим прогнозом",
                         isWeatherStale = true
                     )
                 )

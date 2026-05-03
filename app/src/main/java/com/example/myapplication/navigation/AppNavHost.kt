@@ -42,6 +42,7 @@ import com.example.myapplication.feature.waypoints.list.WaypointsListScreen
 import com.example.myapplication.feature.waypoints.list.WaypointsListUiState
 import com.example.myapplication.feature.waypoints.list.WaypointsListViewModel
 import com.example.myapplication.feature.weather.details.WeatherDetailsScreen
+import com.example.myapplication.feature.weather.details.WeatherDetailsUiState
 import com.example.myapplication.feature.weather.details.WeatherDetailsViewModel
 import com.example.myapplication.feature.weather.route.RouteForecastScreen
 import com.example.myapplication.feature.weather.route.RouteForecastUiState
@@ -134,7 +135,7 @@ fun RoutePlannerApp() {
                         selectedRouteId = selectedRouteId,
                         focusedWaypointId = focusedWaypointId,
                         infoMessage = if (focusedWaypointId != null) {
-                            "Карта открыта с фокусом на выбранной ключевой точке."
+                            "Карта открыта с фокусом на выбранной остановке."
                         } else {
                             null
                         }
@@ -405,8 +406,6 @@ fun RoutePlannerApp() {
                 onBack = { navController.popBackStack() },
                 onPointNameChange = viewModel::onPointNameChange,
                 onEstimatedArrivalChange = viewModel::onEstimatedArrivalChange,
-                onLatitudeChange = viewModel::onLatitudeChange,
-                onLongitudeChange = viewModel::onLongitudeChange,
                 onPickPointFromMap = viewModel::onMapPointPicked,
                 onSave = viewModel::save,
                 onSaved = {
@@ -443,14 +442,18 @@ fun RoutePlannerApp() {
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val onBack: () -> Unit = {
-                navController.popBackStack()
+                navController.popBackStackWithMapHomeRefresh(
+                    routeId = routeId,
+                    shouldRefreshMapHome = viewModel.uiState.value.needsMapHomeRefreshOnBack
+                )
             }
             BackHandler(onBack = onBack)
 
             WeatherDetailsScreen(
                 uiState = uiState,
                 onBack = onBack,
-                onRetry = viewModel::loadForecast
+                onRetry = viewModel::loadForecast,
+                onRefresh = viewModel::refreshForecast
             )
         }
 
@@ -467,7 +470,6 @@ fun RoutePlannerApp() {
                 onLogout = viewModel::logout,
                 onDemoDataEnabledChange = viewModel::onDemoDataEnabledChange,
                 onUseImperialUnitsChange = viewModel::onUseImperialUnitsChange,
-                onMockForecastModeChange = viewModel::onMockForecastModeChange,
                 onLogoutSuccess = {
                     viewModel.onLogoutHandled()
                     navController.navigate(AppDestinations.LOGIN) {
@@ -555,6 +557,9 @@ private val RouteDetailsUiState.needsMapHomeRefreshOnBack: Boolean
 
 private val RouteForecastUiState.needsMapHomeRefreshOnBack: Boolean
     get() = (this as? RouteForecastUiState.Content)?.needsMapHomeRefresh == true
+
+private val WeatherDetailsUiState.needsMapHomeRefreshOnBack: Boolean
+    get() = (this as? WeatherDetailsUiState.Content)?.needsMapHomeRefresh == true
 
 private val WaypointsListUiState.needsMapHomeRefreshOnBack: Boolean
     get() = when (this) {

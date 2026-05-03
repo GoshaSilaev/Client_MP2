@@ -18,7 +18,7 @@ class GetRouteWeatherSummaryUseCase(
                 summary = RouteWeatherSummary(
                     status = null,
                     isStale = false,
-                    summaryText = "Нет ключевых точек"
+                    summaryText = "Нет остановок"
                 ),
                 bundles = emptyList()
             )

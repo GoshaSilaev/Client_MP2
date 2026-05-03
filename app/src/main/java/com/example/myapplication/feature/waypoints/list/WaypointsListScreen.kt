@@ -63,7 +63,7 @@ fun WaypointsListScreen(
                     val title = when (uiState) {
                         is WaypointsListUiState.Content -> uiState.routeName
                         is WaypointsListUiState.Empty -> uiState.routeName
-                        else -> "Ключевые точки"
+                        else -> "Остановки"
                     }
                     Text(title)
                 },
@@ -76,15 +76,15 @@ fun WaypointsListScreen(
         when (uiState) {
             WaypointsListUiState.Loading -> {
                 AppEmptyState(
-                    title = "Точки загружаются",
-                    message = "Читаем список waypoint-ов и быстрый погодный статус.",
+                    title = "Остановки загружаются",
+                    message = "Открываем места прогноза на маршруте.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
 
             is WaypointsListUiState.Error -> {
                 RetryState(
-                    title = "Не удалось открыть точки",
+                    title = "Не удалось открыть остановки",
                     message = uiState.message,
                     actionText = "Повторить",
                     onAction = onRetry,
@@ -93,6 +93,7 @@ fun WaypointsListScreen(
             }
 
             is WaypointsListUiState.Empty -> {
+                val canAddStop = uiState.routeGeometry.isNotEmpty()
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -100,12 +101,16 @@ fun WaypointsListScreen(
                         .padding(16.dp)
                 ) {
                     AppSectionCard(
-                        title = "Карта маршрута",
+                        title = "Линия маршрута",
                         subtitle = uiState.routeName,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Маршрут готов, но ключевые точки еще не добавлены.",
+                            text = if (canAddStop) {
+                                "Линия готова. Теперь добавь остановки для времени прохождения и прогноза."
+                            } else {
+                                "Сначала задай линию маршрута в редакторе, затем добавь остановки."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -115,10 +120,10 @@ fun WaypointsListScreen(
                         )
                     }
                     AppEmptyState(
-                        title = "Ключевых точек пока нет",
-                        message = "Добавь опорные точки маршрута, затем создай точки контроля и ETA.",
-                        actionText = "Добавить точку",
-                        onAction = onAddWaypoint,
+                        title = "Остановок пока нет",
+                        message = "Остановка — место на линии маршрута, для которого задается время и строится прогноз.",
+                        actionText = if (canAddStop) "Добавить остановку" else null,
+                        onAction = if (canAddStop) onAddWaypoint else null,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -146,98 +151,101 @@ fun WaypointsListScreen(
                         ?.let { waypoint -> GeoPoint(waypoint.latitude, waypoint.longitude) }
                 }
 
-                Column(
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
+                        .padding(innerPadding),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    AppSectionCard(
-                        title = "Карта маршрута",
-                        subtitle = uiState.routeName,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                    ) {
-                        Text(
-                            text = selectedWaypoint?.let {
-                                if (uiState.isFocusedOnSelection) {
-                                    "Фокус на точке: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
-                                } else {
-                                    "Выбрана точка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
-                                }
-                            } ?: "Выбери точку, чтобы быстро проверить координаты и статус.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (selectedWaypoint != null) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = onShowRouteOverview,
-                                    enabled = uiState.isFocusedOnSelection,
-                                    modifier = Modifier.weight(1f)
+                    item {
+                        AppSectionCard(
+                            title = "Линия и остановки",
+                            subtitle = uiState.routeName,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = selectedWaypoint?.let {
+                                    if (uiState.isFocusedOnSelection) {
+                                        "Фокус на остановке: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
+                                    } else {
+                                        "Выбрана остановка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
+                                    }
+                                } ?: "Выбери остановку, чтобы проверить место и прогноз.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (selectedWaypoint != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("Маршрут")
+                                    OutlinedButton(
+                                        onClick = onShowRouteOverview,
+                                        enabled = uiState.isFocusedOnSelection,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Маршрут")
+                                    }
+                                    OutlinedButton(
+                                        onClick = onFocusSelectedWaypoint,
+                                        enabled = !uiState.isFocusedOnSelection,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("К остановке")
+                                    }
                                 }
-                                OutlinedButton(
-                                    onClick = onFocusSelectedWaypoint,
-                                    enabled = !uiState.isFocusedOnSelection,
-                                    modifier = Modifier.weight(1f)
+                                TextButton(
+                                    onClick = onOpenSelectedWaypointOnMap,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("К точке")
+                                    Text("Показать на главной карте")
                                 }
                             }
-                            TextButton(
-                                onClick = onOpenSelectedWaypointOnMap,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Открыть точку на большой карте")
-                            }
-                        }
-                        OsmRoutePreviewMap(
-                            geoPoints = uiState.routeGeometry,
-                            markers = mapMarkers,
-                            focusedPoint = focusedPoint
-                        )
-                    }
-
-                    Button(
-                        onClick = onAddWaypoint,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                    ) {
-                        Text("Добавить точку")
-                    }
-
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(
-                            items = uiState.waypoints,
-                            key = { item -> item.waypoint.id }
-                        ) { item ->
-                            WaypointCard(
-                                item = item,
-                                isSelected = item.waypoint.id == uiState.selectedWaypointId,
-                                canMoveUp = item.waypoint.orderIndex > 0,
-                                canMoveDown = item.waypoint.orderIndex < uiState.waypoints.lastIndex,
-                                onSelect = {
-                                    onSelectWaypoint(item.waypoint.id)
-                                },
-                                onMoveUp = { onMoveWaypointUp(item.waypoint.id) },
-                                onMoveDown = { onMoveWaypointDown(item.waypoint.id) },
-                                onEdit = { onEditWaypoint(item.waypoint.id) },
-                                onWeather = { onOpenWeather(item.waypoint.id) },
-                                onDelete = { onDeleteWaypoint(item.waypoint.id) }
+                            OsmRoutePreviewMap(
+                                geoPoints = uiState.routeGeometry,
+                                markers = mapMarkers,
+                                focusedPoint = focusedPoint
                             )
                         }
+                    }
+                    item {
+                        Button(
+                            onClick = onAddWaypoint,
+                            enabled = uiState.routeGeometry.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Добавить остановку")
+                        }
+                    }
+                    if (uiState.routeGeometry.isEmpty()) {
+                        item {
+                            AppMessageCard(
+                                message = "Чтобы добавить остановку, сначала задай линию маршрута.",
+                                tone = MessageTone.Info
+                            )
+                        }
+                    }
+                    items(
+                        items = uiState.waypoints,
+                        key = { item -> item.waypoint.id }
+                    ) { item ->
+                        WaypointCard(
+                            item = item,
+                            isSelected = item.waypoint.id == uiState.selectedWaypointId,
+                            canMoveUp = item.waypoint.orderIndex > 0,
+                            canMoveDown = item.waypoint.orderIndex < uiState.waypoints.lastIndex,
+                            onSelect = {
+                                onSelectWaypoint(item.waypoint.id)
+                            },
+                            onMoveUp = { onMoveWaypointUp(item.waypoint.id) },
+                            onMoveDown = { onMoveWaypointDown(item.waypoint.id) },
+                            onEdit = { onEditWaypoint(item.waypoint.id) },
+                            onWeather = { onOpenWeather(item.waypoint.id) },
+                            onDelete = { onDeleteWaypoint(item.waypoint.id) }
+                        )
                     }
                 }
             }
@@ -274,12 +282,12 @@ private fun WaypointCard(
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                text = "Координаты: ${formatGeoPoint(GeoPoint(item.waypoint.latitude, item.waypoint.longitude))}",
+                text = "Место: ${formatGeoPoint(GeoPoint(item.waypoint.latitude, item.waypoint.longitude))}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "ETA: ${formatTimestampOrDash(item.waypoint.estimatedArrivalTime)}",
+                text = "Время прохождения: ${formatTimestampOrDash(item.waypoint.estimatedArrivalTime)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -317,7 +325,7 @@ private fun WaypointCard(
             ) {
                 TextButton(onClick = onSelect) { Text(if (isSelected) "На карте" else "Показать") }
                 TextButton(onClick = onEdit) { Text("Редактировать") }
-                TextButton(onClick = onWeather) { Text("Погода") }
+                TextButton(onClick = onWeather) { Text("Прогноз") }
                 TextButton(onClick = onDelete) { Text("Удалить") }
             }
         }

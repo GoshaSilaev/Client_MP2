@@ -65,7 +65,7 @@ fun RouteForecastScreen(
             RouteForecastUiState.Loading -> {
                 AppEmptyState(
                     title = "Прогноз загружается",
-                    message = "Собираем прогноз по всем ключевым точкам.",
+                    message = "Собираем прогноз по остановкам маршрута.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -83,7 +83,7 @@ fun RouteForecastScreen(
             is RouteForecastUiState.Empty -> {
                 AppEmptyState(
                     title = "Прогноз пока пуст",
-                    message = "Для маршрута \"${uiState.routeName}\" еще нет ключевых точек с указанным временем прохождения.",
+                    message = "Для маршрута \"${uiState.routeName}\" еще нет остановок с временем прохождения.",
                     actionText = "Обновить",
                     onAction = onRetry,
                     modifier = Modifier.padding(innerPadding)
@@ -116,31 +116,11 @@ fun RouteForecastScreen(
                             Text(if (uiState.isRefreshing) "Обновление..." else "Обновить прогноз")
                         }
                         SecondaryActionButton(
-                            text = "Перезагрузить",
+                            text = "Обновить экран",
                             onClick = onRetry,
                             modifier = Modifier.weight(1f)
                         )
                     }
-
-                    AppMessageCard(
-                        message = if (uiState.useImperialUnits) {
-                            "Погодные значения показаны в mph / °F согласно локальным настройкам."
-                        } else {
-                            "Погодные значения показаны в м/с / °C. Переключатель лежит в настройках."
-                        },
-                        tone = MessageTone.Neutral,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
-                    AppMessageCard(
-                        message = when (uiState.routeType) {
-                            RouteType.WATER ->
-                                "Тип маршрута: водный. Карточки показывают и параметры волн. Если данных нет, увидишь \"Нет данных\"."
-                            RouteType.HIKING ->
-                                "Тип маршрута: пеший / автономный. Волновые параметры для такого маршрута не показываются."
-                        },
-                        tone = MessageTone.Info,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
 
                     if (!uiState.infoMessage.isNullOrBlank()) {
                         AppMessageCard(
@@ -189,7 +169,7 @@ private fun RouteForecastCard(
 ) {
     AppSectionCard(
         title = item.pointName,
-        subtitle = "ETA: ${formatTimestampOrDash(item.estimatedArrivalTime)} · источников: ${item.sourceCount}"
+        subtitle = "Время прохождения: ${formatTimestampOrDash(item.estimatedArrivalTime)}"
     ) {
         if (item.isStale && !item.message.isNullOrBlank()) {
             AppMessageCard(
@@ -205,7 +185,7 @@ private fun RouteForecastCard(
         if (item.hasPartialData) {
             AppMessageCard(
                 message = item.partialDataMessage
-                    ?: "Часть параметров прогноза недоступна. Карточка показывает только полученные значения.",
+                    ?: "Часть погодных данных недоступна. Показываем то, что удалось получить.",
                 tone = MessageTone.Warning
             )
         }
@@ -213,7 +193,7 @@ private fun RouteForecastCard(
         val aggregated = item.aggregatedForecast
         if (aggregated == null) {
             AppMessageCard(
-                message = "Агрегированный прогноз пока отсутствует. Можно открыть точку и проверить отдельные источники.",
+                message = "Прогноз для этой остановки пока недоступен. Попробуй обновить позже.",
                 tone = MessageTone.Warning
             )
         } else {
@@ -230,12 +210,10 @@ private fun RouteForecastCard(
                 ForecastRow("Высота волн", formatWaveHeight(aggregated.waveHeightM, useImperialUnits))
                 ForecastRow("Период волнения", formatWavePeriod(aggregated.wavePeriodSeconds))
             }
-            ForecastRow("Источник", aggregated.sourceName ?: "—")
-            ForecastRow("Тип результата", aggregated.sourceType)
             ForecastRow("Время прогноза", formatTimestamp(aggregated.forecastTime))
             ForecastRow("Обновлено", formatTimestamp(aggregated.lastUpdated))
             Text(
-                text = item.statusExplanation ?: "Пояснение статуса пока не получено",
+                text = item.statusExplanation ?: "Статус рассчитан по доступным погодным данным.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -245,7 +223,7 @@ private fun RouteForecastCard(
             onClick = onOpenDetails,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Подробно по точке")
+            Text("Открыть остановку")
         }
     }
 }

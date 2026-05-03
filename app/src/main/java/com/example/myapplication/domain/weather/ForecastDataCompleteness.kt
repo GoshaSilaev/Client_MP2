@@ -8,8 +8,12 @@ fun WeatherForecast.hasPartialData(): Boolean {
 }
 
 fun WaypointForecastBundle.hasPartialData(): Boolean {
-    return aggregatedForecast?.hasPartialData() == true ||
+    val aggregated = aggregatedForecast
+    return if (aggregated != null) {
+        aggregated.hasPartialData()
+    } else {
         sourceForecasts.any(WeatherForecast::hasPartialData)
+    }
 }
 
 fun WaypointForecastBundle.partialDataExplanation(): String? {

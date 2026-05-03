@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
@@ -54,7 +55,7 @@ class RoutesListViewModel(
                 )
             }.onFailure { error ->
                 _uiState.value = RoutesUiState.Error(
-                    error.message ?: "Не удалось создать маршрут"
+                    error.toUserMessage("Не удалось создать маршрут")
                 )
                 return@launch
             }
@@ -74,7 +75,7 @@ class RoutesListViewModel(
             runCatching { routesRepository.deleteRoute(userId, routeId) }
                 .onFailure { error ->
                     _uiState.value = RoutesUiState.Error(
-                        error.message ?: "Не удалось удалить маршрут"
+                        error.toUserMessage("Не удалось удалить маршрут")
                     )
                     return@launch
                 }
@@ -127,7 +128,7 @@ class RoutesListViewModel(
             }
             .onFailure { error ->
                 _uiState.value = RoutesUiState.Error(
-                    error.message ?: "Не удалось загрузить маршруты"
+                    error.toUserMessage("Не удалось загрузить маршруты")
                 )
             }
     }

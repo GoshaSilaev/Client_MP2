@@ -22,11 +22,11 @@ object RouteWeatherSummaryBuilder {
             .reduceOrNull(WeatherConditionEvaluator::maxSeverity)
 
         val summaryText = when {
-            emptyCount == bundles.size && staleCount == 0 -> "Прогноз по точкам еще не получен"
-            staleCount > 0 && emptyCount > 0 -> "Часть точек устарела, часть без прогноза"
-            staleCount > 0 -> "Часть точек с устаревшим прогнозом"
-            emptyCount > 0 -> "Часть точек без агрегированного прогноза"
-            else -> "Прогноз доступен по всем точкам"
+            emptyCount == bundles.size && staleCount == 0 -> "Прогноз по остановкам еще не получен"
+            staleCount > 0 && emptyCount > 0 -> "Часть остановок устарела, часть без прогноза"
+            staleCount > 0 -> "Часть остановок с устаревшим прогнозом"
+            emptyCount > 0 -> "Часть остановок без прогноза"
+            else -> "Прогноз доступен по всем остановкам"
         }
 
         return RouteWeatherSummary(

@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.backup.RouteBackupRepository
@@ -155,7 +156,7 @@ class AccountViewModel(
                 _uiState.update { current ->
                     current.copy(
                         isUpdatingProfile = false,
-                        errorMessage = error.message ?: "Не удалось обновить профиль"
+                        errorMessage = error.toUserMessage("Не удалось обновить профиль")
                     )
                 }
             }
@@ -202,7 +203,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isSyncing = false,
-                        errorMessage = error.message ?: "Не удалось выполнить синхронизацию"
+                        errorMessage = error.toUserMessage("Не удалось выполнить синхронизацию")
                     )
                 }
             }
@@ -239,7 +240,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Резервная копия сохранена. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия сохранена. Маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -247,7 +248,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isExportingBackup = false,
-                        errorMessage = error.message ?: "Не удалось сохранить резервную копию"
+                        errorMessage = error.toUserMessage("Не удалось сохранить резервную копию")
                     )
                 }
             }
@@ -284,7 +285,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Резервная копия импортирована. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия восстановлена. Маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -293,7 +294,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isImportingBackup = false,
-                        errorMessage = error.message ?: "Не удалось импортировать резервную копию"
+                        errorMessage = error.toUserMessage("Не удалось восстановить резервную копию")
                     )
                 }
             }
@@ -330,7 +331,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Резервная копия сохранена в документ и локально. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия сохранена. Маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -338,7 +339,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isExportingBackup = false,
-                        errorMessage = error.message ?: "Не удалось сохранить резервную копию в документ"
+                        errorMessage = error.toUserMessage("Не удалось сохранить резервную копию в файл")
                     )
                 }
             }
@@ -375,7 +376,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Резервная копия импортирована из документа. Маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия восстановлена из файла. Маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -384,7 +385,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isImportingBackup = false,
-                        errorMessage = error.message ?: "Не удалось импортировать резервную копию из документа"
+                        errorMessage = error.toUserMessage("Не удалось восстановить резервную копию из файла")
                     )
                 }
             }
@@ -416,7 +417,7 @@ class AccountViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isLoggingOut = false,
-                            errorMessage = error.message ?: "Ошибка выхода из аккаунта"
+                            errorMessage = error.toUserMessage("Не удалось выйти из аккаунта")
                         )
                     }
                 }
@@ -523,7 +524,9 @@ class AccountViewModel(
                     syncPreviewErrorMessage = if (GuestSession.isGuest(user)) {
                         null
                     } else {
-                        syncPreviewResult.exceptionOrNull()?.message
+                        syncPreviewResult.exceptionOrNull()?.toUserMessage(
+                            "Не удалось проверить синхронизацию"
+                        )
                     },
                     backupFilePath = backupInfo?.filePath,
                     backupExportedAt = backupInfo?.exportedAt,
@@ -534,7 +537,7 @@ class AccountViewModel(
                         .sortedByDescending { item -> item.route.updatedAt }
                         .take(3)
                         .map { item ->
-                            "${item.route.routeName} · точек ${item.waypointCount}"
+                            "${item.route.routeName} · остановок ${item.waypointCount}"
                         }
                 )
             }.onSuccess { loadedState ->
@@ -552,7 +555,7 @@ class AccountViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
-                        errorMessage = error.message ?: "Не удалось загрузить профиль"
+                        errorMessage = error.toUserMessage("Не удалось загрузить профиль")
                     )
                 }
             }
@@ -581,10 +584,10 @@ class AccountViewModel(
     }
 
     private fun buildSyncMessage(result: SyncResult): String {
-        val summary = "маршрутов: ${result.routeCount}, точек: ${result.waypointCount}, прогнозов: ${result.forecastCount}"
+        val summary = "маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}"
         return when (result.action) {
-            SyncAction.UPLOAD -> "Синхронизация: локальные данные отправлены на backend, $summary"
-            SyncAction.DOWNLOAD -> "Синхронизация: данные восстановлены с backend, $summary"
+            SyncAction.UPLOAD -> "Синхронизация: данные отправлены в облако, $summary"
+            SyncAction.DOWNLOAD -> "Синхронизация: данные восстановлены из облака, $summary"
             SyncAction.NO_CHANGES -> "Синхронизация: изменений нет, $summary"
         }
     }

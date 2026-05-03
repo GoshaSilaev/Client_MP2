@@ -38,8 +38,6 @@ fun WaypointEditScreen(
     onBack: () -> Unit,
     onPointNameChange: (String) -> Unit,
     onEstimatedArrivalChange: (String) -> Unit,
-    onLatitudeChange: (String) -> Unit,
-    onLongitudeChange: (String) -> Unit,
     onPickPointFromMap: (GeoPoint) -> Unit,
     onSave: () -> Unit,
     onSaved: () -> Unit,
@@ -62,6 +60,8 @@ fun WaypointEditScreen(
             }
         }
     }
+    val canSave = !uiState.isSaving &&
+        (!uiState.isCreateMode || uiState.routeGeometry.isNotEmpty())
 
     Scaffold(
         topBar = {
@@ -75,14 +75,14 @@ fun WaypointEditScreen(
     ) { innerPadding ->
         if (uiState.isLoading) {
             AppEmptyState(
-                title = "Форма точки загружается",
-                message = "Подтягиваем координаты, время прохождения и порядок в маршруте.",
+                title = "Остановка загружается",
+                message = "Открываем место, время прохождения и порядок на маршруте.",
                 modifier = Modifier
                     .padding(innerPadding)
             )
         } else if (showInitializationError) {
             RetryState(
-                title = "Не удалось открыть точку",
+                title = "Не удалось открыть остановку",
                 message = uiState.errorMessage.orEmpty(),
                 actionText = "Повторить",
                 onAction = onRetry,
@@ -98,8 +98,8 @@ fun WaypointEditScreen(
             ) {
                 item {
                     AppSectionCard(
-                        title = "Карта точки",
-                        subtitle = "Порядок в маршруте: ${uiState.orderIndex + 1}"
+                        title = "Место остановки",
+                        subtitle = "Порядок на маршруте: ${uiState.orderIndex + 1}"
                     ) {
                         WaypointPickerMap(
                             point = currentPoint,
@@ -109,9 +109,9 @@ fun WaypointEditScreen(
                         )
                         Text(
                             text = if (uiState.routeGeometry.isNotEmpty() || uiState.referencePoints.isNotEmpty()) {
-                                "Линия маршрута и серые маркеры помогают поставить waypoint в контекст пути. Тап ставит точку, маркер можно перетаскивать."
+                                "Тап по карте выбирает ближайшую опорную точку линии маршрута."
                             } else {
-                                "Тап по карте ставит точку. Маркер можно перетаскивать для точной коррекции координат."
+                                "Сначала задай линию маршрута, потом добавь остановку на ней."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -122,9 +122,9 @@ fun WaypointEditScreen(
                     OutlinedTextField(
                         value = uiState.pointName,
                         onValueChange = onPointNameChange,
-                        label = { Text("Название точки") },
+                        label = { Text("Название остановки") },
                         supportingText = {
-                            Text(uiState.pointNameError ?: "Короткое имя для списка точек и прогноза.")
+                            Text(uiState.pointNameError ?: "Короткое имя для списка и прогноза.")
                         },
                         isError = uiState.pointNameError != null,
                         modifier = Modifier.fillMaxWidth(),
@@ -150,34 +150,6 @@ fun WaypointEditScreen(
                         singleLine = true
                     )
                 }
-                item {
-                    OutlinedTextField(
-                        value = uiState.latitudeText,
-                        onValueChange = onLatitudeChange,
-                        label = { Text("Широта") },
-                        supportingText = {
-                            Text(uiState.latitudeError ?: "Диапазон: -90..90")
-                        },
-                        isError = uiState.latitudeError != null,
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true
-                    )
-                }
-                item {
-                    OutlinedTextField(
-                        value = uiState.longitudeText,
-                        onValueChange = onLongitudeChange,
-                        label = { Text("Долгота") },
-                        supportingText = {
-                            Text(uiState.longitudeError ?: "Диапазон: -180..180")
-                        },
-                        isError = uiState.longitudeError != null,
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true
-                    )
-                }
 
                 if (!uiState.infoMessage.isNullOrBlank()) {
                     item {
@@ -199,14 +171,14 @@ fun WaypointEditScreen(
                 item {
                     Button(
                         onClick = onSave,
-                        enabled = !uiState.isSaving,
+                        enabled = canSave,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             if (uiState.isSaving) {
                                 "Сохранение..."
                             } else if (uiState.isCreateMode) {
-                                "Создать точку"
+                                "Создать остановку"
                             } else {
                                 "Сохранить изменения"
                             }
@@ -235,7 +207,7 @@ private fun WaypointEditPreview() {
             uiState = WaypointEditUiState(
                 isCreateMode = true,
                 isLoading = false,
-                screenTitle = "Создание точки",
+                screenTitle = "Создание остановки",
                 orderIndex = 2,
                 pointName = "Смотровая площадка",
                 estimatedArrivalText = "10.04.2026 18:30",
@@ -254,8 +226,6 @@ private fun WaypointEditPreview() {
             onBack = {},
             onPointNameChange = {},
             onEstimatedArrivalChange = {},
-            onLatitudeChange = {},
-            onLongitudeChange = {},
             onPickPointFromMap = {},
             onSave = {},
             onSaved = {},

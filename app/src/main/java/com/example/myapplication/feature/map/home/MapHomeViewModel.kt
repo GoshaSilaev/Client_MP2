@@ -3,6 +3,7 @@ package com.example.myapplication.feature.map.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
@@ -138,7 +139,7 @@ class MapHomeViewModel(
                     }
                     val resolvedInfoMessage = when {
                         requestedFocusedWaypointId != null && hasFocusedWaypoint -> infoMessage
-                        requestedFocusedWaypointId != null -> "Выбранная точка не найдена на маршруте."
+                        requestedFocusedWaypointId != null -> "Выбранная остановка не найдена на маршруте."
                         else -> infoMessage
                     }
 
@@ -153,7 +154,7 @@ class MapHomeViewModel(
                 }
                 .onFailure { error ->
                     _uiState.value = MapHomeUiState.Error(
-                        error.message ?: "Не удалось загрузить главный экран"
+                        error.toUserMessage("Не удалось загрузить главный экран")
                     )
                 }
         }
@@ -207,7 +208,7 @@ class MapHomeViewModel(
             }.onFailure { error ->
                 markCreating(false)
                 _uiState.value = MapHomeUiState.Error(
-                    error.message ?: "Не удалось создать маршрут"
+                    error.toUserMessage("Не удалось создать маршрут")
                 )
             }
         }

@@ -5,7 +5,7 @@ import com.example.myapplication.model.GeoPoint
 data class WaypointEditUiState(
     val isCreateMode: Boolean = false,
     val isLoading: Boolean = true,
-    val screenTitle: String = "Редактирование точки",
+    val screenTitle: String = "Остановка",
     val orderIndex: Int = 0,
     val pointName: String = "",
     val pointNameError: String? = null,

@@ -16,10 +16,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Button
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
@@ -44,12 +44,13 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 fun WeatherDetailsScreen(
     uiState: WeatherDetailsUiState,
     onBack: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onRefresh: () -> Unit
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Прогноз по точке") },
+                title = { Text("Прогноз остановки") },
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text("Назад") }
                 }
@@ -60,7 +61,7 @@ fun WeatherDetailsScreen(
             WeatherDetailsUiState.Loading -> {
                 AppEmptyState(
                     title = "Прогноз загружается",
-                    message = "Подтягиваем сводный прогноз и данные по отдельным источникам.",
+                    message = "Открываем прогноз для выбранной остановки.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -68,9 +69,9 @@ fun WeatherDetailsScreen(
             is WeatherDetailsUiState.Empty -> {
                 AppEmptyState(
                     title = "Прогноз пока пуст",
-                    message = "Для точки \"${uiState.waypointName}\" еще нет сохраненных данных прогноза.",
+                    message = "Для остановки \"${uiState.waypointName}\" еще нет прогноза.",
                     actionText = "Обновить",
-                    onAction = onRetry,
+                    onAction = onRefresh,
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -101,6 +102,26 @@ fun WeatherDetailsScreen(
                             style = MaterialTheme.typography.headlineSmall
                         )
                     }
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onRefresh,
+                                enabled = !uiState.isRefreshing,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (uiState.isRefreshing) "Обновление..." else "Обновить")
+                            }
+                            TextButton(
+                                onClick = onRetry,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Обновить экран")
+                            }
+                        }
+                    }
 
                     if (!uiState.message.isNullOrBlank()) {
                         item {
@@ -110,16 +131,15 @@ fun WeatherDetailsScreen(
                             )
                         }
                     }
-                    if (uiState.routeType != null) {
+                    if (!uiState.refreshMessage.isNullOrBlank()) {
                         item {
                             AppMessageCard(
-                                message = when (uiState.routeType) {
-                                    RouteType.WATER ->
-                                        "Тип маршрута: водный. Карточка показывает параметры волн, а при отсутствии данных выводит \"Нет данных\"."
-                                    RouteType.HIKING ->
-                                        "Тип маршрута: пеший / автономный. Волновые параметры для такого маршрута не отображаются."
-                                },
-                                tone = MessageTone.Info
+                                message = uiState.refreshMessage,
+                                tone = if (uiState.refreshMessage.contains("не удалось", ignoreCase = true)) {
+                                    MessageTone.Error
+                                } else {
+                                    MessageTone.Info
+                                }
                             )
                         }
                     }
@@ -127,27 +147,17 @@ fun WeatherDetailsScreen(
                         item {
                             AppMessageCard(
                                 message = uiState.partialDataMessage
-                                    ?: "Часть погодных параметров недоступна. Экран показывает только сохраненные значения и не скрывает прогноз целиком.",
+                                    ?: "Часть погодных данных недоступна. Показываем то, что удалось получить.",
                                 tone = MessageTone.Warning
                             )
                         }
-                    }
-                    item {
-                        AppMessageCard(
-                            message = if (uiState.useImperialUnits) {
-                                "Погодные значения показаны в mph / °F."
-                            } else {
-                                "Погодные значения показаны в м/с / °C."
-                            },
-                            tone = MessageTone.Info
-                        )
                     }
 
                     if (aggregated != null) {
                         item {
                             AppSectionCard(
-                                title = "Агрегированный результат",
-                                subtitle = "Источник: ${aggregated.sourceName ?: "—"} (${aggregated.sourceType})"
+                                title = "Прогноз",
+                                subtitle = "Обновлено ${formatTimestamp(aggregated.lastUpdated)}"
                             ) {
                                 WeatherStatusBadge(
                                     status = aggregated.conditionStatus,
@@ -162,10 +172,9 @@ fun WeatherDetailsScreen(
                         }
                     } else {
                         item {
-                            Text(
-                                text = "Агрегированный прогноз отсутствует",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            AppMessageCard(
+                                message = "Прогноз пока недоступен. Попробуй обновить позже.",
+                                tone = MessageTone.Warning
                             )
                         }
                     }
@@ -178,22 +187,6 @@ fun WeatherDetailsScreen(
                                 text = uiState.statusExplanation,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    if (uiState.sourceForecasts.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = "Источники прогноза (${uiState.sourceForecasts.size})",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        }
-                        items(uiState.sourceForecasts.size) { index ->
-                            SourceForecastCard(
-                                forecast = uiState.sourceForecasts[index],
-                                routeType = uiState.routeType,
-                                useImperialUnits = uiState.useImperialUnits
                             )
                         }
                     }
@@ -229,58 +222,6 @@ private fun ForecastDetailsCard(
         }
         WeatherField("Время прогноза", formatTimestamp(forecast.forecastTime))
         WeatherField("Последнее обновление", formatTimestamp(forecast.lastUpdated))
-    }
-}
-
-@Composable
-private fun SourceForecastCard(
-    forecast: WeatherForecast,
-    routeType: RouteType?,
-    useImperialUnits: Boolean,
-    modifier: Modifier = Modifier
-) {
-    AppSectionCard(
-        title = forecast.sourceName ?: "Источник",
-        subtitle = "${forecast.sourceType} · обновлено ${formatTimestamp(forecast.lastUpdated)}",
-        modifier = modifier
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            WeatherStatusBadge(
-                status = forecast.conditionStatus,
-                includePrefix = true
-            )
-            Text(
-                text = "Температура: ${formatTemperature(forecast.temperatureC, useImperialUnits)}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                text = "Ветер: ${formatWindSpeed(forecast.windSpeedMs, useImperialUnits)} · ${formatWindDirection(forecast.windDirectionDeg)}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                text = "Осадки: ${formatPercent(forecast.precipitationProbabilityPct)} · ${formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            if (routeType == RouteType.WATER) {
-                Text(
-                    text = "Волны: ${formatWaveHeight(forecast.waveHeightM, useImperialUnits)} · период ${formatWavePeriod(forecast.wavePeriodSeconds)}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            Text(
-                text = WeatherStatusExplainer.explainOrFallback(forecast),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (forecast.isPartialData) {
-                Text(
-                    text = forecast.partialDataExplanation
-                        ?: "Часть параметров этого источника недоступна.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
     }
 }
 
@@ -374,7 +315,8 @@ private fun WeatherDetailsPreview() {
                 message = "Показан последний сохраненный прогноз."
             ),
             onBack = {},
-            onRetry = {}
+            onRetry = {},
+            onRefresh = {}
         )
     }
 }

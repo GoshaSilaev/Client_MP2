@@ -29,7 +29,7 @@ class RouteWeatherSummaryBuilderTest {
 
         assertEquals(WeatherConditionStatus.DANGEROUS, summary.status)
         assertEquals(false, summary.isStale)
-        assertTrue(summary.summaryText.contains("всем точкам"))
+        assertTrue(summary.summaryText.contains("всем остановкам"))
     }
 
     @Test

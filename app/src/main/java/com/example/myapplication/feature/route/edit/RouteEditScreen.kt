@@ -70,7 +70,7 @@ fun RouteEditScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Редактирование маршрута") },
+                title = { Text("Маршрут") },
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text("Назад") }
                 }
@@ -80,7 +80,7 @@ fun RouteEditScreen(
         if (uiState.isLoading) {
             AppEmptyState(
                 title = "Маршрут загружается",
-                message = "Готовим форму редактирования и карту маршрута.",
+                message = "Открываем карту и данные маршрута.",
                 modifier = Modifier.padding(innerPadding)
             )
             return@Scaffold
@@ -102,7 +102,7 @@ fun RouteEditScreen(
                 .padding(innerPadding)
         ) {
             AppSectionCard(
-                title = "Карта редактирования",
+                title = "Линия маршрута",
                 subtitle = uiState.routeType.displayLabel(),
                 modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
             ) {
@@ -114,7 +114,7 @@ fun RouteEditScreen(
                     onSelectPoint = onSelectGeometryPoint
                 )
                 Text(
-                    text = "Тап по карте добавляет новую точку. Перетаскивание маркера меняет координаты. Длина: ${formatDistanceKm(uiState.totalDistanceKm, digits = 2)}.",
+                    text = "Тап добавляет опорную точку линии. Длина: ${formatDistanceKm(uiState.totalDistanceKm, digits = 2)}.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -128,14 +128,14 @@ fun RouteEditScreen(
                 item {
                     AppSectionCard(
                         title = "Основные параметры",
-                        subtitle = "Название маршрута и тип прохождения."
+                        subtitle = "Название и тип маршрута."
                     ) {
                         OutlinedTextField(
                             value = uiState.routeName,
                             onValueChange = onRouteNameChange,
                             label = { Text("Название маршрута") },
                             supportingText = {
-                                Text(uiState.routeNameError ?: "Короткое рабочее название для списка и прогноза.")
+                                    Text(uiState.routeNameError ?: "Короткое название для списка.")
                             },
                             isError = uiState.routeNameError != null,
                             singleLine = true,
@@ -173,12 +173,12 @@ fun RouteEditScreen(
 
                 item {
                     AppSectionCard(
-                        title = "Добавить или править точку",
-                        subtitle = "Координаты WGS84. Широта: -90..90, долгота: -180..180."
+                        title = "Опорная точка линии",
+                        subtitle = "Эти точки задают форму маршрута."
                     ) {
                         if (uiState.selectedGeometryPointIndex != null) {
                             Text(
-                                text = "Выбрана точка ${uiState.selectedGeometryPointIndex + 1}. Можно двигать маркер на карте или обновить координаты вручную.",
+                                text = "Выбрана опорная точка ${uiState.selectedGeometryPointIndex + 1}. Можно двигать маркер на карте или обновить координаты вручную.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -220,14 +220,14 @@ fun RouteEditScreen(
                                 onClick = onAddGeometryPoint,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Добавить точку")
+                                Text("Добавить опорную")
                             }
                             OutlinedButton(
                                 onClick = onUpdateSelectedGeometryPoint,
                                 enabled = uiState.selectedGeometryPointIndex != null,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Обновить выбранную")
+                                Text("Обновить")
                             }
                         }
                         OutlinedButton(
@@ -235,7 +235,7 @@ fun RouteEditScreen(
                             enabled = uiState.geometryPoints.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Очистить геометрию")
+                            Text("Очистить линию")
                         }
                     }
                 }
@@ -243,7 +243,7 @@ fun RouteEditScreen(
                 if (uiState.geometryPoints.isEmpty()) {
                     item {
                         AppMessageCard(
-                            message = "Геометрия еще не задана. Добавь несколько опорных точек, чтобы видеть длину и схему маршрута.",
+                            message = "Линия маршрута еще не задана. Добавь опорные точки на карте.",
                             tone = MessageTone.Info
                         )
                     }
@@ -272,7 +272,7 @@ fun RouteEditScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         SecondaryActionButton(
-                            text = "Ключевые точки",
+                            text = "Остановки",
                             onClick = { onOpenWaypoints(uiState.routeId) },
                             modifier = Modifier.weight(1f)
                         )
@@ -337,7 +337,7 @@ private fun GeometryPointCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Используется для расчета длины и размещения ключевых точек.",
+                text = "Задает линию маршрута. Остановки привязываются к этой линии.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)

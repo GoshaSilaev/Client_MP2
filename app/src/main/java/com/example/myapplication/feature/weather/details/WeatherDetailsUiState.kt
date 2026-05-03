@@ -16,7 +16,10 @@ sealed interface WeatherDetailsUiState {
         val isMockData: Boolean = false,
         val useImperialUnits: Boolean = false,
         val isStale: Boolean = false,
-        val message: String? = null
+        val message: String? = null,
+        val isRefreshing: Boolean = false,
+        val refreshMessage: String? = null,
+        val needsMapHomeRefresh: Boolean = false
     ) : WeatherDetailsUiState
 
     data class Empty(val waypointName: String) : WeatherDetailsUiState

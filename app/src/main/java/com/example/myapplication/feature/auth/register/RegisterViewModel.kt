@@ -3,6 +3,7 @@ package com.example.myapplication.feature.auth.register
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +58,10 @@ class RegisterViewModel : ViewModel() {
             } else {
                 _uiState.value.copy(
                     isLoading = false,
-                    errorMessage = result.exceptionOrNull()?.message ?: "Ошибка регистрации",
+                    errorMessage = result.exceptionOrNull()?.toUserMessage(
+                        defaultMessage = "Не удалось зарегистрироваться.",
+                        badRequestMessage = "Проверь email и пароль. Пароль должен быть не короче 6 символов."
+                    ) ?: "Не удалось зарегистрироваться.",
                     isRegistrationSuccessful = false
                 )
             }

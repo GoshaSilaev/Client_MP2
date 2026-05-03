@@ -225,10 +225,10 @@ fun RouteMapPlaceholderCard(
     modifier: Modifier = Modifier,
     geoPoints: List<GeoPoint> = emptyList(),
     markers: List<RouteSketchMarker> = emptyList(),
-    footer: String = "Локальная схема связана с навигацией. Реальный map SDK подключим на этапе backend-интеграции."
+    footer: String = "Линия маршрута помогает разместить остановки и прогноз."
 ) {
     AppSectionCard(
-        title = "Локальная схема маршрута",
+        title = "Линия маршрута",
         subtitle = subtitle,
         modifier = modifier
     ) {
@@ -246,7 +246,7 @@ fun RouteMapPlaceholderCard(
         )
         if (geometryPreview.isEmpty()) {
             Text(
-                text = "Геометрия пока не задана. Добавь опорные точки, чтобы собрать маршрут.",
+                text = "Линия пока не задана. Добавь опорные точки, чтобы собрать маршрут.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

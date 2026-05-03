@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
+import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
 import com.example.myapplication.domain.weather.hasPartialData
 import com.example.myapplication.domain.weather.partialDataExplanation
@@ -27,6 +29,7 @@ class WeatherDetailsViewModel(
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
     private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository,
     private val getWaypointForecastBundle: GetWaypointForecastBundleUseCase = AppContainer.getWaypointForecastBundleUseCase,
+    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository,
     private val settingsRepository: SettingsRepository = AppContainer.settingsRepository
 ) : ViewModel() {
 
@@ -41,48 +44,89 @@ class WeatherDetailsViewModel(
         viewModelScope.launch {
             _uiState.value = WeatherDetailsUiState.Loading
 
-            runCatching {
-                val currentUserId = authRepository.currentUser.value?.id
-                val waypoint = waypointsRepository.getWaypointById(routeId, waypointId)
-                    ?: throw IllegalStateException("Точка не найдена")
-                val forecastBundle = getWaypointForecastBundle(waypointId)
-                WeatherDetailsData(
-                    waypointName = waypoint.pointName,
-                    routeType = currentUserId?.let { userId ->
-                        routesRepository.getRouteById(userId, routeId)?.routeType
-                    },
-                    bundle = forecastBundle,
-                    useImperialUnits = settingsRepository.getSettings().useImperialUnits
-                )
-            }.onSuccess { data ->
-                val isEmpty = data.bundle == null ||
-                    (data.bundle.aggregatedForecast == null && data.bundle.sourceForecasts.isEmpty())
-                _uiState.value = if (isEmpty) {
-                    WeatherDetailsUiState.Empty(waypointName = data.waypointName)
-                } else {
-                    val statusSource = resolveStatusSource(data.bundle)
-                    WeatherDetailsUiState.Content(
-                        waypointName = data.waypointName,
-                        routeType = data.routeType,
-                        aggregatedForecast = data.bundle?.aggregatedForecast,
-                        sourceForecasts = data.bundle?.sourceForecasts.orEmpty(),
-                        statusExplanation = statusSource?.statusExplanation
-                            ?: statusSource?.let { WeatherStatusExplainer.explain(it) }
-                            ?: "Недостаточно данных для объяснения статуса",
-                        hasPartialData = data.bundle?.hasPartialData() == true,
-                        partialDataMessage = data.bundle?.partialDataExplanation(),
-                        isMockData = statusSource?.isMockForecast() == true,
-                        useImperialUnits = data.useImperialUnits,
-                        isStale = data.bundle?.isStale == true,
-                        message = data.bundle?.message
-                    )
-                }
+            runCatching { loadData() }.onSuccess { data ->
+                _uiState.value = data.toUiState()
             }.onFailure { error ->
                 _uiState.value = WeatherDetailsUiState.Error(
-                    error.message ?: "Не удалось загрузить прогноз"
+                    error.toUserMessage("Не удалось загрузить прогноз")
                 )
             }
         }
+    }
+
+    fun refreshForecast() {
+        val current = _uiState.value
+        if (current is WeatherDetailsUiState.Content && current.isRefreshing) return
+
+        viewModelScope.launch {
+            if (current is WeatherDetailsUiState.Content) {
+                _uiState.value = current.copy(isRefreshing = true, refreshMessage = null)
+            } else {
+                _uiState.value = WeatherDetailsUiState.Loading
+            }
+
+            runCatching {
+                weatherRepository.refreshForecastByRouteId(routeId)
+                loadData()
+            }.onSuccess { data ->
+                _uiState.value = data.toUiState(
+                    refreshMessage = "Прогноз обновлен",
+                    needsMapHomeRefresh = true
+                )
+            }.onFailure { error ->
+                val message = error.toUserMessage("Не удалось обновить прогноз")
+                _uiState.value = if (current is WeatherDetailsUiState.Content) {
+                    current.copy(isRefreshing = false, refreshMessage = message)
+                } else {
+                    WeatherDetailsUiState.Error(message)
+                }
+            }
+        }
+    }
+
+    private suspend fun loadData(): WeatherDetailsData {
+        val currentUserId = authRepository.currentUser.value?.id
+        val waypoint = waypointsRepository.getWaypointById(routeId, waypointId)
+            ?: throw IllegalStateException("Остановка не найдена")
+        val forecastBundle = getWaypointForecastBundle(waypointId)
+        return WeatherDetailsData(
+            waypointName = waypoint.pointName,
+            routeType = currentUserId?.let { userId ->
+                routesRepository.getRouteById(userId, routeId)?.routeType
+            },
+            bundle = forecastBundle,
+            useImperialUnits = settingsRepository.getSettings().useImperialUnits
+        )
+    }
+
+    private fun WeatherDetailsData.toUiState(
+        refreshMessage: String? = null,
+        needsMapHomeRefresh: Boolean = false
+    ): WeatherDetailsUiState {
+        val isEmpty = bundle == null ||
+            (bundle.aggregatedForecast == null && bundle.sourceForecasts.isEmpty())
+        if (isEmpty) {
+            return WeatherDetailsUiState.Empty(waypointName = waypointName)
+        }
+
+        val statusSource = resolveStatusSource(bundle)
+        return WeatherDetailsUiState.Content(
+            waypointName = waypointName,
+            routeType = routeType,
+            aggregatedForecast = bundle?.aggregatedForecast,
+            sourceForecasts = bundle?.sourceForecasts.orEmpty(),
+            statusExplanation = statusSource?.statusExplanation
+                ?: statusSource?.let { WeatherStatusExplainer.explain(it) }
+                ?: "Недостаточно данных для объяснения статуса",
+            hasPartialData = bundle?.hasPartialData() == true,
+            partialDataMessage = bundle?.partialDataExplanation(),
+            isMockData = statusSource?.isMockForecast() == true,
+            useImperialUnits = useImperialUnits,
+            isStale = bundle?.isStale == true,
+            message = bundle?.message,
+            refreshMessage = refreshMessage,
+            needsMapHomeRefresh = needsMapHomeRefresh
+        )
     }
 
     private data class WeatherDetailsData(

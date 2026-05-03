@@ -65,6 +65,16 @@ class WeatherDetailsViewModelTest {
             partialDataExplanation = "Часть источников не вернула: интенсивность осадков."
         )
 
+        val weatherRepository = FakeWeatherRepository(
+            WaypointForecastBundle(
+                waypointId = waypoint.id,
+                sourceForecasts = emptyList(),
+                aggregatedForecast = aggregated,
+                isStale = true,
+                message = "Показан последний сохраненный прогноз."
+            )
+        )
+
         val viewModel = WeatherDetailsViewModel(
             routeId = waypoint.routeId,
             waypointId = waypoint.id,
@@ -83,16 +93,9 @@ class WeatherDetailsViewModelTest {
             ),
             waypointsRepository = FakeWaypointsRepository(waypoint),
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
-                weatherRepository = FakeWeatherRepository(
-                    WaypointForecastBundle(
-                        waypointId = waypoint.id,
-                        sourceForecasts = emptyList(),
-                        aggregatedForecast = aggregated,
-                        isStale = true,
-                        message = "Показан последний сохраненный прогноз."
-                    )
-                )
+                weatherRepository = weatherRepository
             ),
+            weatherRepository = weatherRepository,
             settingsRepository = FakeSettingsRepository(AppSettings())
         )
 
@@ -121,6 +124,14 @@ class WeatherDetailsViewModelTest {
             orderIndex = 0
         )
 
+        val weatherRepository = FakeWeatherRepository(
+            WaypointForecastBundle(
+                waypointId = waypoint.id,
+                sourceForecasts = emptyList(),
+                aggregatedForecast = null
+            )
+        )
+
         val viewModel = WeatherDetailsViewModel(
             routeId = waypoint.routeId,
             waypointId = waypoint.id,
@@ -139,14 +150,9 @@ class WeatherDetailsViewModelTest {
             ),
             waypointsRepository = FakeWaypointsRepository(waypoint),
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
-                weatherRepository = FakeWeatherRepository(
-                    WaypointForecastBundle(
-                        waypointId = waypoint.id,
-                        sourceForecasts = emptyList(),
-                        aggregatedForecast = null
-                    )
-                )
+                weatherRepository = weatherRepository
             ),
+            weatherRepository = weatherRepository,
             settingsRepository = FakeSettingsRepository(AppSettings())
         )
 
@@ -185,6 +191,14 @@ class WeatherDetailsViewModelTest {
             conditionStatus = WeatherConditionStatus.FAVORABLE
         )
 
+        val weatherRepository = FakeWeatherRepository(
+            WaypointForecastBundle(
+                waypointId = waypoint.id,
+                sourceForecasts = emptyList(),
+                aggregatedForecast = aggregated
+            )
+        )
+
         val viewModel = WeatherDetailsViewModel(
             routeId = waypoint.routeId,
             waypointId = waypoint.id,
@@ -203,14 +217,9 @@ class WeatherDetailsViewModelTest {
             ),
             waypointsRepository = FakeWaypointsRepository(waypoint),
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
-                weatherRepository = FakeWeatherRepository(
-                    WaypointForecastBundle(
-                        waypointId = waypoint.id,
-                        sourceForecasts = emptyList(),
-                        aggregatedForecast = aggregated
-                    )
-                )
+                weatherRepository = weatherRepository
             ),
+            weatherRepository = weatherRepository,
             settingsRepository = FakeSettingsRepository(AppSettings())
         )
 
@@ -249,6 +258,14 @@ class WeatherDetailsViewModelTest {
             conditionStatus = WeatherConditionStatus.FAVORABLE
         )
 
+        val weatherRepository = FakeWeatherRepository(
+            WaypointForecastBundle(
+                waypointId = waypoint.id,
+                sourceForecasts = emptyList(),
+                aggregatedForecast = aggregated
+            )
+        )
+
         val viewModel = WeatherDetailsViewModel(
             routeId = waypoint.routeId,
             waypointId = waypoint.id,
@@ -267,14 +284,9 @@ class WeatherDetailsViewModelTest {
             ),
             waypointsRepository = FakeWaypointsRepository(waypoint),
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
-                weatherRepository = FakeWeatherRepository(
-                    WaypointForecastBundle(
-                        waypointId = waypoint.id,
-                        sourceForecasts = emptyList(),
-                        aggregatedForecast = aggregated
-                    )
-                )
+                weatherRepository = weatherRepository
             ),
+            weatherRepository = weatherRepository,
             settingsRepository = FakeSettingsRepository(AppSettings())
         )
 
@@ -282,6 +294,78 @@ class WeatherDetailsViewModelTest {
 
         val state = viewModel.uiState.value as WeatherDetailsUiState.Content
         assertFalse(state.isMockData)
+    }
+
+    @Test
+    fun `refresh forecast from point details updates empty state`() = runTest {
+        val waypoint = Waypoint(
+            id = "wp-5",
+            routeId = "route-1",
+            latitude = 60.0,
+            longitude = 31.0,
+            pointName = "Свежая точка",
+            estimatedArrivalTime = 300L,
+            orderIndex = 0
+        )
+        val refreshed = WeatherForecast(
+            id = "wf-5",
+            waypointId = waypoint.id,
+            forecastTime = 400L,
+            temperatureC = 15.0,
+            windSpeedMs = 5.0,
+            windDirectionDeg = 100,
+            precipitationProbabilityPct = 20,
+            precipitationIntensityMmH = 0.0,
+            pressureHpa = 1011.0,
+            sourceType = "AGGREGATED",
+            sourceName = "Backend Aggregator",
+            lastUpdated = 500L,
+            conditionStatus = WeatherConditionStatus.FAVORABLE
+        )
+        val weatherRepository = FakeWeatherRepository(
+            bundle = WaypointForecastBundle(
+                waypointId = waypoint.id,
+                sourceForecasts = emptyList(),
+                aggregatedForecast = null
+            ),
+            refreshBundle = WaypointForecastBundle(
+                waypointId = waypoint.id,
+                sourceForecasts = emptyList(),
+                aggregatedForecast = refreshed
+            )
+        )
+        val viewModel = WeatherDetailsViewModel(
+            routeId = waypoint.routeId,
+            waypointId = waypoint.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                Route(
+                    id = waypoint.routeId,
+                    userId = "user-1",
+                    routeName = "Лес",
+                    geometry = emptyList(),
+                    totalDistance = 1.0,
+                    routeType = RouteType.HIKING,
+                    createdAt = 1L,
+                    updatedAt = 2L
+                )
+            ),
+            waypointsRepository = FakeWaypointsRepository(waypoint),
+            getWaypointForecastBundle = GetWaypointForecastBundleUseCase(weatherRepository),
+            weatherRepository = weatherRepository,
+            settingsRepository = FakeSettingsRepository(AppSettings())
+        )
+
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value is WeatherDetailsUiState.Empty)
+
+        viewModel.refreshForecast()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as WeatherDetailsUiState.Content
+        assertEquals("Прогноз обновлен", state.refreshMessage)
+        assertTrue(state.needsMapHomeRefresh)
+        assertEquals(20, state.aggregatedForecast?.precipitationProbabilityPct)
     }
 
     private class FakeAuthRepository(
@@ -328,12 +412,18 @@ class WeatherDetailsViewModelTest {
     }
 
     private class FakeWeatherRepository(
-        private val bundle: WaypointForecastBundle
+        bundle: WaypointForecastBundle,
+        private val refreshBundle: WaypointForecastBundle = bundle
     ) : WeatherRepository {
-        override suspend fun getForecastByWaypointId(waypointId: String): WeatherForecast? = bundle.aggregatedForecast
-        override suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle = bundle
-        override suspend fun getForecastBundlesByRouteId(routeId: String): List<WaypointForecastBundle> = listOf(bundle)
-        override suspend fun refreshForecastByRouteId(routeId: String): List<WaypointForecastBundle> = listOf(bundle)
+        private var currentBundle = bundle
+
+        override suspend fun getForecastByWaypointId(waypointId: String): WeatherForecast? = currentBundle.aggregatedForecast
+        override suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle = currentBundle
+        override suspend fun getForecastBundlesByRouteId(routeId: String): List<WaypointForecastBundle> = listOf(currentBundle)
+        override suspend fun refreshForecastByRouteId(routeId: String): List<WaypointForecastBundle> {
+            currentBundle = refreshBundle
+            return listOf(currentBundle)
+        }
     }
 
     private class FakeSettingsRepository(

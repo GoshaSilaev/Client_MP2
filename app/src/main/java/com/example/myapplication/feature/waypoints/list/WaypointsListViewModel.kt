@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
@@ -73,7 +74,7 @@ class WaypointsListViewModel(
                 waypointsRepository.deleteWaypoint(routeId, waypointId)
             }.onFailure { error ->
                 _uiState.value = WaypointsListUiState.Error(
-                    error.message ?: "Не удалось удалить точку"
+                    error.toUserMessage("Не удалось удалить остановку")
                 )
                 return@launch
             }
@@ -100,7 +101,7 @@ class WaypointsListViewModel(
                 )
             }.onFailure { error ->
                 _uiState.value = WaypointsListUiState.Error(
-                    error.message ?: "Не удалось изменить порядок точек"
+                    error.toUserMessage("Не удалось изменить порядок остановок")
                 )
                 return@launch
             }
@@ -130,7 +131,8 @@ class WaypointsListViewModel(
                     .associateBy { bundle -> bundle.waypointId }
             }
             val bundlesByWaypointId = bundlesResult.getOrDefault(emptyMap())
-            val statusErrorMessage = bundlesResult.exceptionOrNull()?.message
+            val statusErrorMessage = bundlesResult.exceptionOrNull()
+                ?.toUserMessage("Не удалось загрузить быстрый статус прогноза")
             val items = waypoints.map { waypoint ->
                 val bundle = bundlesByWaypointId[waypoint.id]
                 WaypointListItem(
@@ -167,7 +169,7 @@ class WaypointsListViewModel(
             )
         }.onFailure { error ->
             _uiState.value = WaypointsListUiState.Error(
-                error.message ?: "Не удалось загрузить ключевые точки"
+                error.toUserMessage("Не удалось загрузить остановки")
             )
         }
     }

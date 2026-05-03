@@ -121,7 +121,7 @@ fun MapHomeScreen(
                         )
                     }
                     AppMessageCard(
-                        message = "Пользователь: ${uiState.userEmail}. Данные сохраняются локально и доступны после перезапуска.",
+                        message = "Аккаунт: ${uiState.userEmail}. Данные сохраняются на устройстве.",
                         tone = MessageTone.Neutral
                     )
                     Button(
@@ -176,7 +176,7 @@ fun MapHomeScreen(
                     if (focusedWaypoint != null) {
                         item {
                             AppMessageCard(
-                                message = "Фокус на точке: ${focusedWaypoint.title}. Можно вернуться к обзору всего маршрута.",
+                                message = "Показана остановка: ${focusedWaypoint.title}. Можно вернуться к обзору всего маршрута.",
                                 tone = MessageTone.Info
                             )
                         }
@@ -200,7 +200,7 @@ fun MapHomeScreen(
 
                     item {
                         AppMessageCard(
-                            message = "Пользователь: ${uiState.userEmail}",
+                            message = "Аккаунт: ${uiState.userEmail}",
                             tone = MessageTone.Neutral
                         )
                     }
@@ -218,7 +218,7 @@ fun MapHomeScreen(
                                 Text(if (uiState.isCreatingRoute) "Создание..." else "Создать")
                             }
                             SecondaryActionButton(
-                                text = "Сохраненные",
+                                text = "Маршруты",
                                 onClick = onOpenSavedRoutes,
                                 modifier = Modifier.weight(1f)
                             )
@@ -284,7 +284,7 @@ private fun QuickActions(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SecondaryActionButton(
-                text = "Ключевые точки",
+                text = "Остановки",
                 onClick = { onOpenWaypoints(routeId) },
                 modifier = Modifier.weight(1f)
             )
@@ -312,7 +312,7 @@ private fun RouteCompactCard(
 ) {
     AppSectionCard(
         title = item.route.routeName,
-        subtitle = "${item.route.routeType.displayLabel()} · ${formatDistanceKm(item.route.totalDistance)} · точек: ${item.waypointCount}"
+        subtitle = "${item.route.routeType.displayLabel()} · ${formatDistanceKm(item.route.totalDistance)} · остановок: ${item.waypointCount}"
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -321,7 +321,7 @@ private fun RouteCompactCard(
         ) {
             MetricBadge(if (isSelected) "Выбран на карте" else "Доступен")
             MetricBadge(if (item.isPendingSync) "Ждет синхронизации" else "Синхронизирован")
-            MetricBadge("${item.route.geometry.size} гео")
+            MetricBadge("${item.route.geometry.size} опорных")
             if (item.isWeatherStale) {
                 MetricBadge("Прогноз устарел")
             }
@@ -377,7 +377,7 @@ private fun MapHomePreview() {
                         waypointCount = 3,
                         isPendingSync = true,
                         weatherStatus = WeatherConditionStatus.ATTENTION,
-                        weatherSummary = "Часть точек с устаревшим прогнозом",
+                        weatherSummary = "Часть остановок с устаревшим прогнозом",
                         isWeatherStale = true
                     )
                 ),

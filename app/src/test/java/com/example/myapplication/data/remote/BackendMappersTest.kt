@@ -72,7 +72,7 @@ class BackendMappersTest {
         assertEquals(WeatherConditionStatus.ATTENTION, forecast.conditionStatus)
         assertEquals(180, forecast.windDirectionDeg)
         assertTrue(forecast.isPartialData)
-        assertTrue(forecast.partialDataExplanation!!.contains("pressureHpa"))
+        assertTrue(forecast.partialDataExplanation!!.contains("давление"))
         assertTrue(forecast.partialDataExplanation!!.contains("пониженной точностью"))
     }
 }

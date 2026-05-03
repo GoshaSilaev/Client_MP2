@@ -138,10 +138,10 @@ private fun BackendWeatherForecastDto.toDomainForecast(localWaypointId: String):
     val missingMessage = missingFields
         .takeIf { fields -> fields.isNotEmpty() }
         ?.joinToString(
-            prefix = "Backend не вернул: ",
+            prefix = "Пока нет данных: ",
             separator = ", ",
             postfix = "."
-        )
+        ) { field -> field.userLabel() }
 
     return WeatherForecast(
         id = id,
@@ -175,6 +175,18 @@ private fun BackendWeatherForecastDto.missingRequiredFields(): List<String> {
         if (precipitationProbabilityPct == null) add("precipitationProbabilityPct")
         if (pressureHpa == null) add("pressureHpa")
         if (status == null) add("status")
+    }
+}
+
+private fun String.userLabel(): String {
+    return when (this) {
+        "temperatureC" -> "температура"
+        "windSpeedMs" -> "ветер"
+        "windDirectionDeg" -> "направление ветра"
+        "precipitationProbabilityPct" -> "вероятность осадков"
+        "pressureHpa" -> "давление"
+        "status" -> "статус"
+        else -> this
     }
 }
 

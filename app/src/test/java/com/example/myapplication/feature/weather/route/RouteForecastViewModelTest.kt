@@ -176,7 +176,7 @@ class RouteForecastViewModelTest {
         assertEquals(RouteType.HIKING, state.routeType)
         assertTrue(state.items.first().hasPartialData)
         assertTrue(state.items.first().partialDataMessage!!.contains("интенсивность осадков"))
-        assertTrue(state.infoMessage!!.contains("неполный набор"))
+        assertTrue(state.infoMessage!!.contains("неполный прогноз"))
     }
 
     @Test

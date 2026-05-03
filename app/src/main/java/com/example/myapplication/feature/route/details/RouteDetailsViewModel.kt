@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.Waypoint
@@ -64,7 +65,7 @@ class RouteDetailsViewModel(
             }
                 .onFailure { error ->
                     _uiState.value = RouteDetailsUiState.Error(
-                        error.message ?: "Не удалось загрузить маршрут"
+                        error.toUserMessage("Не удалось загрузить маршрут")
                     )
                 }
         }
@@ -89,17 +90,17 @@ class RouteDetailsViewModel(
                         isForecastRequestInProgress = false,
                         needsMapHomeRefresh = state.needsMapHomeRefresh || bundles.isNotEmpty(),
                         infoMessage = if (bundles.isEmpty()) {
-                            "Нет ключевых точек для запроса прогноза"
+                            "Нет остановок для прогноза"
                         } else if (staleCount > 0) {
-                            "Прогноз обновлен частично. Для $staleCount точек оставлена последняя сохраненная версия."
+                            "Прогноз обновлен частично. Для $staleCount остановок оставлена последняя сохраненная версия."
                         } else {
-                            "Прогноз обновлен для ${bundles.size} точек"
+                            "Прогноз обновлен для ${bundles.size} остановок"
                         }
                     )
                 }
                 .onFailure { error ->
                     _uiState.value = RouteDetailsUiState.Error(
-                        error.message ?: "Не удалось обновить прогноз"
+                        error.toUserMessage("Не удалось обновить прогноз")
                     )
                 }
         }

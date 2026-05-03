@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.SettingsRepository
@@ -81,7 +82,7 @@ class RouteForecastViewModel(
                 }
             }.onFailure { error ->
                 _uiState.value = RouteForecastUiState.Error(
-                    error.message ?: "Не удалось загрузить прогноз по маршруту"
+                    error.toUserMessage("Не удалось загрузить прогноз по маршруту")
                 )
             }
         }
@@ -110,7 +111,7 @@ class RouteForecastViewModel(
             }.onFailure { error ->
                 _uiState.value = current.copy(
                     isRefreshing = false,
-                    errorMessage = error.message ?: "Не удалось обновить прогноз"
+                    errorMessage = error.toUserMessage("Не удалось обновить прогноз")
                 )
             }
         }
@@ -145,10 +146,10 @@ class RouteForecastViewModel(
         val partialCount = items.count { it.hasPartialData }
         return when {
             staleCount > 0 && partialCount > 0 ->
-                "Часть точек показана из последнего сохраненного прогноза, часть параметров недоступна"
-            staleCount > 0 -> "Часть точек показана из последнего сохраненного прогноза"
-            partialCount > 0 -> "Часть точек содержит неполный набор погодных параметров"
-            emptyCount > 0 -> "Часть точек без агрегированного прогноза"
+                "Часть остановок показана из последнего сохраненного прогноза, часть данных недоступна"
+            staleCount > 0 -> "Часть остановок показана из последнего сохраненного прогноза"
+            partialCount > 0 -> "Часть остановок содержит неполный прогноз"
+            emptyCount > 0 -> "Часть остановок без прогноза"
             else -> null
         }
     }
@@ -159,10 +160,10 @@ class RouteForecastViewModel(
         val partialCount = items.count { it.hasPartialData }
         return when {
             staleCount > 0 && partialCount > 0 ->
-                "Прогноз обновлен частично. Для части точек сохранена предыдущая версия, часть параметров недоступна."
-            staleCount > 0 -> "Прогноз обновлен частично. Для части точек сохранена предыдущая версия."
-            partialCount > 0 -> "Прогноз обновлен, но часть погодных параметров недоступна"
-            emptyCount > 0 -> "Прогноз обновлен, но часть точек без результата"
+                "Прогноз обновлен частично. Для части остановок сохранена предыдущая версия, часть данных недоступна."
+            staleCount > 0 -> "Прогноз обновлен частично. Для части остановок сохранена предыдущая версия."
+            partialCount > 0 -> "Прогноз обновлен, но часть погодных данных недоступна"
+            emptyCount > 0 -> "Прогноз обновлен, но часть остановок без результата"
             else -> "Прогноз обновлен"
         }
     }

@@ -3,6 +3,7 @@ package com.example.myapplication.feature.auth.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +58,10 @@ class LoginViewModel : ViewModel() {
             } else {
                 _uiState.value.copy(
                     isLoading = false,
-                    errorMessage = result.exceptionOrNull()?.message ?: "Ошибка входа",
+                    errorMessage = result.exceptionOrNull()?.toUserMessage(
+                        defaultMessage = "Не удалось войти.",
+                        badRequestMessage = "Проверь email и пароль."
+                    ) ?: "Не удалось войти.",
                     isLoginSuccessful = false
                 )
             }
@@ -83,7 +87,8 @@ class LoginViewModel : ViewModel() {
             } else {
                 _uiState.value.copy(
                     isLoading = false,
-                    errorMessage = result.exceptionOrNull()?.message ?: "Не удалось открыть гостевой режим",
+                    errorMessage = result.exceptionOrNull()?.toUserMessage("Не удалось открыть гостевой режим")
+                        ?: "Не удалось открыть гостевой режим",
                     isLoginSuccessful = false
                 )
             }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
@@ -67,7 +68,7 @@ class WaypointEditViewModel(
                 if (loaded == null || routeMapContext == null) {
                     _uiState.value = WaypointEditUiState(
                         isLoading = false,
-                        errorMessage = "Точка не найдена"
+                        errorMessage = "Остановка не найдена"
                     )
                     return@onSuccess
                 }
@@ -75,7 +76,7 @@ class WaypointEditViewModel(
                 _uiState.value = WaypointEditUiState(
                     isCreateMode = false,
                     isLoading = false,
-                    screenTitle = "Редактирование точки",
+                    screenTitle = "Остановка",
                     orderIndex = loaded.orderIndex,
                     pointName = loaded.pointName,
                     estimatedArrivalText = formatEta(loaded.estimatedArrivalTime),
@@ -90,7 +91,7 @@ class WaypointEditViewModel(
             }.onFailure { error ->
                 _uiState.value = WaypointEditUiState(
                     isLoading = false,
-                    errorMessage = error.message ?: "Ошибка загрузки точки"
+                    errorMessage = error.toUserMessage("Не удалось открыть остановку")
                 )
             }
         }
@@ -115,41 +116,36 @@ class WaypointEditViewModel(
         )
     }
 
-    fun onLatitudeChange(value: String) {
-        _uiState.value = _uiState.value.copy(
-            latitudeText = value,
-            latitudeError = null,
-            errorMessage = null,
-            infoMessage = null
-        )
-    }
-
-    fun onLongitudeChange(value: String) {
-        _uiState.value = _uiState.value.copy(
-            longitudeText = value,
-            longitudeError = null,
-            errorMessage = null,
-            infoMessage = null
-        )
-    }
-
     fun onMapPointPicked(point: GeoPoint) {
+        val state = _uiState.value
+        val snappedPoint = point.snapToRouteGeometry(state.routeGeometry)
         _uiState.value = _uiState.value.copy(
-            latitudeText = point.latitude.toString(),
-            longitudeText = point.longitude.toString(),
+            latitudeText = snappedPoint.latitude.toString(),
+            longitudeText = snappedPoint.longitude.toString(),
             latitudeError = null,
             longitudeError = null,
             errorMessage = null,
-            infoMessage = "Координаты выбраны на карте"
+            infoMessage = if (state.routeGeometry.isNotEmpty()) {
+                "Остановка привязана к опорной точке линии."
+            } else {
+                "Место выбрано на карте"
+            }
         )
     }
 
     fun save() {
         val state = _uiState.value
 
+        if (state.isCreateMode && state.routeGeometry.isEmpty()) {
+            _uiState.value = state.copy(
+                errorMessage = "Сначала задай линию маршрута, потом добавь остановку."
+            )
+            return
+        }
+
         if (state.pointName.isBlank()) {
             _uiState.value = state.copy(
-                pointNameError = "Введите название точки",
+                pointNameError = "Введите название остановки",
                 errorMessage = null
             )
             return
@@ -168,6 +164,7 @@ class WaypointEditViewModel(
             )
             return
         }
+        val savedPoint = point.snapToRouteGeometry(state.routeGeometry)
 
         val eta = parseEta(state.estimatedArrivalText.trim())
         if (state.estimatedArrivalText.isNotBlank() && eta == null) {
@@ -194,8 +191,8 @@ class WaypointEditViewModel(
                     val created = Waypoint(
                         id = "wp-$routeId-${System.currentTimeMillis()}",
                         routeId = routeId,
-                        latitude = point.latitude,
-                        longitude = point.longitude,
+                        latitude = savedPoint.latitude,
+                        longitude = savedPoint.longitude,
                         pointName = state.pointName.trim(),
                         estimatedArrivalTime = eta,
                         orderIndex = state.orderIndex
@@ -203,11 +200,11 @@ class WaypointEditViewModel(
                     waypointsRepository.upsertWaypoint(created)
                 } else {
                     val source = loadedWaypoint
-                        ?: throw IllegalStateException("Точка не найдена")
+                        ?: throw IllegalStateException("Остановка не найдена")
                     val updated = source.copy(
                         pointName = state.pointName.trim(),
-                        latitude = point.latitude,
-                        longitude = point.longitude,
+                        latitude = savedPoint.latitude,
+                        longitude = savedPoint.longitude,
                         estimatedArrivalTime = eta,
                         orderIndex = state.orderIndex
                     )
@@ -218,19 +215,19 @@ class WaypointEditViewModel(
                 _uiState.value = _uiState.value.copy(
                     isCreateMode = false,
                     isSaving = false,
-                    screenTitle = "Редактирование точки",
+                    screenTitle = "Остановка",
                     orderIndex = saved.orderIndex,
                     pointName = saved.pointName,
                     estimatedArrivalText = formatEta(saved.estimatedArrivalTime),
                     latitudeText = saved.latitude.toString(),
                     longitudeText = saved.longitude.toString(),
-                    infoMessage = "Точка сохранена",
+                    infoMessage = "Остановка сохранена",
                     isSaved = true
                 )
             }.onFailure { error ->
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
-                    errorMessage = error.message ?: "Ошибка сохранения"
+                    errorMessage = error.toUserMessage("Не удалось сохранить остановку")
                 )
             }
         }
@@ -244,18 +241,33 @@ class WaypointEditViewModel(
         runCatching {
             val routeMapContext = loadRouteMapContext()
             val count = routeMapContext.waypoints.size
+            val eta = nowProvider() + (count + 1) * 3_600_000L
+            if (routeMapContext.routeGeometry.isEmpty()) {
+                return@runCatching WaypointEditUiState(
+                    isCreateMode = true,
+                    isLoading = false,
+                    screenTitle = "Создание остановки",
+                    orderIndex = count,
+                    pointName = "Остановка ${count + 1}",
+                    estimatedArrivalText = formatEta(eta),
+                    etaForecastHint = buildEtaForecastHint(formatEta(eta)),
+                    referencePoints = routeMapContext.waypoints.map { waypoint ->
+                        GeoPoint(waypoint.latitude, waypoint.longitude)
+                    },
+                    infoMessage = "Сначала задай линию маршрута. Остановка создается на этой линии."
+                )
+            }
             val defaultPoint = resolveDefaultPoint(
                 orderIndex = count,
                 routeGeometry = routeMapContext.routeGeometry,
                 existingWaypoints = routeMapContext.waypoints
             )
-            val eta = nowProvider() + (count + 1) * 3_600_000L
             WaypointEditUiState(
                 isCreateMode = true,
                 isLoading = false,
-                screenTitle = "Создание точки",
+                screenTitle = "Создание остановки",
                 orderIndex = count,
-                pointName = "Точка ${count + 1}",
+                pointName = "Остановка ${count + 1}",
                 estimatedArrivalText = formatEta(eta),
                 etaForecastHint = buildEtaForecastHint(formatEta(eta)),
                 latitudeText = defaultPoint.latitude.toString(),
@@ -264,7 +276,7 @@ class WaypointEditViewModel(
                 referencePoints = routeMapContext.waypoints.map { waypoint ->
                     GeoPoint(waypoint.latitude, waypoint.longitude)
                 },
-                infoMessage = "Используй координаты маршрута или введи вручную"
+                infoMessage = "Остановка поставлена на ближайшую опорную точку линии."
             )
         }.onSuccess { state ->
             _uiState.value = state
@@ -272,8 +284,8 @@ class WaypointEditViewModel(
             _uiState.value = WaypointEditUiState(
                 isCreateMode = true,
                 isLoading = false,
-                screenTitle = "Создание точки",
-                errorMessage = error.message ?: "Ошибка инициализации формы"
+                screenTitle = "Создание остановки",
+                errorMessage = error.toUserMessage("Не удалось подготовить форму")
             )
         }
     }
@@ -327,6 +339,14 @@ class WaypointEditViewModel(
             now = nowProvider(),
             estimatedArrivalTime = eta
         ).message ?: "Время прохождения попадает в доступное окно прогноза."
+    }
+
+    private fun GeoPoint.snapToRouteGeometry(routeGeometry: List<GeoPoint>): GeoPoint {
+        return routeGeometry.minByOrNull { routePoint ->
+            val dLat = routePoint.latitude - latitude
+            val dLon = routePoint.longitude - longitude
+            dLat * dLat + dLon * dLon
+        } ?: this
     }
 
     companion object {

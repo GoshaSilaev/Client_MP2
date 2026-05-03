@@ -330,7 +330,7 @@ fun WaypointPickerMap(
             referencePoints.forEachIndexed { index, referencePoint ->
                 val referenceMarker = Marker(view).apply {
                     position = OsmGeoPoint(referencePoint.latitude, referencePoint.longitude)
-                    title = "Точка маршрута ${index + 1}"
+                    title = "Остановка ${index + 1}"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     setTintedDefaultIcon(android.graphics.Color.DKGRAY)
                 }
@@ -340,7 +340,7 @@ fun WaypointPickerMap(
             if (point != null) {
                 val marker = Marker(view).apply {
                     position = OsmGeoPoint(point.latitude, point.longitude)
-                    title = "Ключевая точка"
+                    title = "Остановка"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     setDraggable(true)
                     setTintedDefaultIcon(android.graphics.Color.rgb(0, 95, 204))

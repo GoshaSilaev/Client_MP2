@@ -65,7 +65,7 @@ fun RouteDetailsScreen(
             RouteDetailsUiState.Loading -> {
                 AppEmptyState(
                     title = "Маршрут загружается",
-                    message = "Загружаем карту, ключевые точки и последнее состояние прогноза.",
+                    message = "Открываем карту, остановки и последний прогноз.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -111,7 +111,7 @@ fun RouteDetailsScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             MetricBadge(uiState.route.routeType.displayLabel())
-                            MetricBadge("Ключевых точек: ${uiState.waypoints.size}")
+                            MetricBadge("Остановок: ${uiState.waypoints.size}")
                             MetricBadge("Дистанция: ${formatDistanceKm(uiState.route.totalDistance)}")
                             if (uiState.isWeatherStale) {
                                 MetricBadge("Прогноз устарел")
@@ -136,7 +136,7 @@ fun RouteDetailsScreen(
                     item {
                         AppSectionCard(
                             title = "Карта маршрута",
-                            subtitle = "Обновлено ${formatTimestamp(uiState.route.updatedAt)} · ключевых точек: ${uiState.waypoints.size}"
+                            subtitle = "Обновлено ${formatTimestamp(uiState.route.updatedAt)} · остановок: ${uiState.waypoints.size}"
                         ) {
                             OsmRouteMap(
                                 route = uiState.route,
@@ -146,12 +146,12 @@ fun RouteDetailsScreen(
                             Text(
                                 text = when {
                                     uiState.route.geometry.isNotEmpty() && uiState.waypoints.isNotEmpty() ->
-                                        "На карте показаны линия маршрута и ключевые точки."
+                                        "На карте показаны линия маршрута и остановки."
                                     uiState.route.geometry.isNotEmpty() ->
                                         "На карте показана линия маршрута."
                                     uiState.waypoints.isNotEmpty() ->
-                                        "На карте показаны ключевые точки."
-                                    else -> "Маршрут пока без геометрии и ключевых точек."
+                                        "На карте показаны остановки."
+                                    else -> "Маршрут пока без линии и остановок."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -169,13 +169,13 @@ fun RouteDetailsScreen(
                     item {
                         AppSectionCard(
                             title = "Быстрые действия",
-                            subtitle = "Переход к точкам, редактированию и прогнозу."
+                            subtitle = "Переход к остановкам, редактированию и прогнозу."
                         ) {
                             Button(
                                 onClick = { onOpenWaypoints(uiState.route.id) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("К ключевым точкам")
+                                Text("К остановкам")
                             }
                             SecondaryActionButton(
                                 text = "Редактировать маршрут",
@@ -202,12 +202,12 @@ fun RouteDetailsScreen(
                     }
                     item {
                         AppSectionCard(
-                            title = "Ключевые точки",
-                            subtitle = "Первые точки маршрута и время прохождения."
+                            title = "Остановки",
+                            subtitle = "Места на маршруте и время прохождения."
                         ) {
                             if (uiState.waypoints.isEmpty()) {
                                 Text(
-                                    text = "Точки пока не добавлены. Начни со списка ключевых точек.",
+                                    text = "Остановки пока не добавлены. Начни со списка остановок.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -220,7 +220,7 @@ fun RouteDetailsScreen(
                             subtitle = "Время прохождения: ${formatTimestampOrDash(waypoint.estimatedArrivalTime)}"
                         ) {
                             Text(
-                                text = "Координаты: ${formatGeoPoint(com.example.myapplication.model.GeoPoint(waypoint.latitude, waypoint.longitude))}",
+                                text = "Место: ${formatGeoPoint(com.example.myapplication.model.GeoPoint(waypoint.latitude, waypoint.longitude))}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -229,7 +229,7 @@ fun RouteDetailsScreen(
                     if (uiState.waypoints.size > 3) {
                         item {
                             AppMessageCard(
-                                message = "Показаны первые 3 точки из ${uiState.waypoints.size}. Полный список доступен на экране ключевых точек.",
+                                message = "Показаны первые 3 остановки из ${uiState.waypoints.size}. Полный список доступен на экране остановок.",
                                 tone = MessageTone.Info
                             )
                         }
@@ -276,7 +276,7 @@ private fun RouteDetailsPreview() {
                     )
                 ),
                 weatherStatus = com.example.myapplication.model.WeatherConditionStatus.ATTENTION,
-                weatherSummary = "Часть точек с устаревшим прогнозом",
+                weatherSummary = "Часть остановок с устаревшим прогнозом",
                 isWeatherStale = true,
                 waypointStatuses = mapOf(
                     "wp-1" to com.example.myapplication.model.WeatherConditionStatus.FAVORABLE,

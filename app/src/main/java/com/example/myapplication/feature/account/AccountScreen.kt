@@ -108,7 +108,7 @@ fun AccountScreen(
                             subtitle = if (uiState.isGuestMode) {
                                 "Сейчас открыт гостевой режим. Локальные данные сохраняются на устройстве, синхронизация недоступна."
                             } else {
-                                "Email можно обновить прямо здесь. Позже тот же экран сможет работать с серверным профилем."
+                                "Аккаунт для входа, синхронизации маршрутов и прогноза."
                             }
                         ) {
                             ProfileField(
@@ -136,7 +136,7 @@ fun AccountScreen(
                                     supportingText = {
                                         Text(
                                             uiState.editableEmailError
-                                                ?: "Локальный email профиля и будущей синхронизации."
+                                                ?: "Email для входа и синхронизации."
                                         )
                                     }
                                 )
@@ -179,7 +179,7 @@ fun AccountScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatsCard(
-                                    title = "Ключевых точек",
+                                    title = "Остановок",
                                     value = uiState.waypointCount.toString(),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -213,36 +213,29 @@ fun AccountScreen(
                     if (!uiState.isGuestMode) {
                         item {
                             AppSectionCard(
-                                title = "Состояние синхронизации",
-                                subtitle = "Экран сравнивает локальные маршруты с данными backend."
+                                title = "Синхронизация",
+                                subtitle = "Данные на устройстве и в облаке."
                             ) {
                                 ProfileField(
                                     "Следующее действие",
                                     describeNextSyncAction(uiState.nextSyncAction)
                                 )
                                 ProfileField(
-                                    "Маршрутов на backend",
+                                    "Маршрутов в облаке",
                                     uiState.remoteRouteCount.toString()
                                 )
                                 ProfileField(
-                                    "Точек на backend",
+                                    "Остановок в облаке",
                                     uiState.remoteWaypointCount.toString()
                                 )
                                 ProfileField(
-                                    "Прогнозов на backend",
+                                    "Прогнозов в облаке",
                                     uiState.remoteForecastCount.toString()
                                 )
                                 ProfileField(
                                     "Последний контент",
                                     uiState.remoteLatestContentTimestamp?.let(::formatTimestampOrDash)
                                         ?: "Снимок пока отсутствует"
-                                )
-                                Text(
-                                    text = uiState.remoteSyncPath
-                                        ?: "Снимок backend появится после первой синхронизации",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 8.dp)
                                 )
                                 if (!uiState.syncPreviewErrorMessage.isNullOrBlank()) {
                                     AppMessageCard(
@@ -281,8 +274,8 @@ fun AccountScreen(
 
                     item {
                         AppSectionCard(
-                            title = "Резервная копия JSON",
-                            subtitle = "Локальный экспорт и импорт для восстановления и ручной проверки данных."
+                            title = "Резервная копия",
+                            subtitle = "Сохрани или восстанови маршруты из файла."
                         ) {
                             ProfileField(
                                 "Последний экспорт",
@@ -293,7 +286,7 @@ fun AccountScreen(
                                 uiState.backupRouteCount.toString()
                             )
                             ProfileField(
-                                "Точек в копии",
+                                "Остановок в копии",
                                 uiState.backupWaypointCount.toString()
                             )
                             ProfileField(
@@ -317,14 +310,14 @@ fun AccountScreen(
                                     enabled = !uiState.isExportingBackup && !uiState.isImportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isExportingBackup) "Экспорт..." else "Экспорт JSON")
+                                    Text(if (uiState.isExportingBackup) "Сохранение..." else "Сохранить копию")
                                 }
                                 OutlinedButton(
                                     onClick = onImportBackup,
                                     enabled = uiState.backupFilePath != null && !uiState.isImportingBackup && !uiState.isExportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isImportingBackup) "Импорт..." else "Импорт JSON")
+                                    Text(if (uiState.isImportingBackup) "Восстановление..." else "Восстановить")
                                 }
                             }
                             Row(
@@ -349,7 +342,7 @@ fun AccountScreen(
                                     enabled = !uiState.isImportingBackup && !uiState.isExportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isImportingBackup) "Открытие..." else "Открыть JSON")
+                                    Text(if (uiState.isImportingBackup) "Открытие..." else "Открыть файл")
                                 }
                             }
                         }
@@ -360,7 +353,7 @@ fun AccountScreen(
                             message = if (uiState.isGuestMode) {
                                 "Гость может работать с локальными маршрутами, прогнозами и резервными копиями. Для синхронизации нужен вход в учетную запись."
                             } else {
-                                "Профиль хранит локальные данные, резервные копии и состояние синхронизации с backend."
+                                "Профиль хранит локальные данные, резервные копии и состояние синхронизации."
                             },
                             tone = MessageTone.Neutral
                         )
@@ -396,7 +389,7 @@ fun AccountScreen(
                             ) {
                                 Text(
                                     if (uiState.isGuestMode) {
-                                        "Sync недоступен"
+                                        "Войдите для синхронизации"
                                     } else if (uiState.isSyncing) {
                                         "Синхронизация..."
                                     } else {
@@ -451,7 +444,7 @@ private fun StatsCard(
         modifier = modifier
     ) {
         Text(
-            text = "Локальный счетчик",
+            text = "На устройстве",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -472,8 +465,8 @@ private fun AccountScreenPreview() {
                 routeCount = 3,
                 waypointCount = 8,
                 routeSummaries = listOf(
-                    "Карельский трек · точек 3",
-                    "Ладожский берег · точек 2"
+                    "Карельский трек · остановок 3",
+                    "Ладожский берег · остановок 2"
                 )
             ),
             onBack = {},

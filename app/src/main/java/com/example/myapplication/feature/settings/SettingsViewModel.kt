@@ -3,8 +3,8 @@ package com.example.myapplication.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.GuestSession
-import com.example.myapplication.data.mock.MockForecastMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +47,7 @@ class SettingsViewModel : ViewModel() {
                     _uiState.update { state ->
                         state.copy(
                             isLoggingOut = false,
-                            errorMessage = error.message ?: "Ошибка выхода из аккаунта"
+                            errorMessage = error.toUserMessage("Не удалось выйти из аккаунта")
                         )
                     }
                 }
@@ -60,10 +60,6 @@ class SettingsViewModel : ViewModel() {
 
     fun onUseImperialUnitsChange(enabled: Boolean) {
         updateSettings { settingsRepository.setUseImperialUnits(enabled) }
-    }
-
-    fun onMockForecastModeChange(mode: MockForecastMode) {
-        updateSettings { settingsRepository.setMockForecastMode(mode) }
     }
 
     fun onLogoutHandled() {
@@ -107,7 +103,7 @@ class SettingsViewModel : ViewModel() {
             runCatching { action() }
                 .onFailure { error ->
                     _uiState.update { state ->
-                        state.copy(errorMessage = error.message ?: "Ошибка обновления настроек")
+                        state.copy(errorMessage = error.toUserMessage("Не удалось обновить настройки"))
                     }
                 }
             _uiState.update { state -> state.copy(isUpdatingSettings = false) }

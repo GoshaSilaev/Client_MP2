@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
+import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.domain.route.RouteDistanceCalculator
@@ -75,7 +76,7 @@ class RouteEditViewModel(
                 .onFailure { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = error.message ?: "Ошибка загрузки маршрута"
+                        errorMessage = error.toUserMessage("Не удалось загрузить маршрут")
                     )
                 }
         }
@@ -184,7 +185,7 @@ class RouteEditViewModel(
         val updatedPoints = _uiState.value.geometryPoints + point
         updateGeometryState(
             points = updatedPoints,
-            infoMessage = "Точка добавлена с карты",
+            infoMessage = "Опорная точка добавлена с карты",
             selectedIndex = updatedPoints.lastIndex,
             syncInputToSelected = true
         )
@@ -198,7 +199,7 @@ class RouteEditViewModel(
         }
         updateGeometryState(
             points = updatedPoints,
-            infoMessage = "Координаты точки обновлены на карте",
+            infoMessage = "Опорная точка обновлена на карте",
             selectedIndex = index,
             syncInputToSelected = true
         )
@@ -214,7 +215,7 @@ class RouteEditViewModel(
             newPointLongitudeText = point.longitude.toString(),
             newPointLatitudeError = null,
             newPointLongitudeError = null,
-            infoMessage = "Выбрана точка ${index + 1} для редактирования на карте",
+            infoMessage = "Выбрана опорная точка ${index + 1}",
             errorMessage = null
         )
     }
@@ -315,7 +316,7 @@ class RouteEditViewModel(
             }.onFailure { error ->
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
-                    errorMessage = error.message ?: "Ошибка сохранения маршрута"
+                    errorMessage = error.toUserMessage("Не удалось сохранить маршрут")
                 )
             }
         }
@@ -367,7 +368,7 @@ class RouteEditViewModel(
 
         updateGeometryState(
             points = updatedPoints,
-            infoMessage = "Порядок геометрии обновлен",
+            infoMessage = "Порядок опорных точек обновлен",
             selectedIndex = targetIndex,
             syncInputToSelected = true
         )
