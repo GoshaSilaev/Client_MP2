@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 
 class BackendAuthRepository(
     private val authApi: AuthApi,
@@ -28,17 +29,28 @@ class BackendAuthRepository(
         userProfilesRepository.upsertProfile(restoredUser)
         if (GuestSession.isGuest(restoredUser)) return@withContext true
 
-        val refreshed = runCatching {
+        val token = sessionStore.getToken().orEmpty()
+        if (token.isBlank()) {
+            sessionStore.clearActiveSession()
+            _currentUser.value = null
+            return@withContext false
+        }
+
+        val refreshedResult = runCatching {
             authApi.getProfile().toDomain(lastSyncTimestamp = restoredUser.lastSyncTimestamp)
-        }.getOrNull()
+        }
+        val refreshed = refreshedResult.getOrNull()
 
         if (refreshed != null) {
-            val token = sessionStore.getToken().orEmpty()
             _currentUser.value = refreshed
             userProfilesRepository.upsertProfile(refreshed)
             if (token.isNotBlank()) {
                 sessionStore.saveActiveSession(refreshed, token)
             }
+        } else if (refreshedResult.exceptionOrNull().isUnauthorized()) {
+            sessionStore.clearActiveSession()
+            _currentUser.value = null
+            return@withContext false
         }
 
         true
@@ -96,4 +108,7 @@ class BackendAuthRepository(
         sessionStore.clearActiveSession()
         _currentUser.value = null
     }
+
+    private fun Throwable?.isUnauthorized(): Boolean =
+        this is HttpException && (code() == 401 || code() == 403)
 }

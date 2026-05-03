@@ -8,10 +8,14 @@ import com.example.myapplication.data.remote.dto.UserProfileResponseDto
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.UserProfile
 import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 
 class BackendAuthRepositoryTest {
 
@@ -72,6 +76,21 @@ class BackendAuthRepositoryTest {
         assertEquals("jwt-1", sessionStore.storedToken)
     }
 
+    @Test
+    fun `hasActiveSession clears restored account when token is unauthorized`() = runTest {
+        val restored = UserProfile("user-1", "demo@route.app", lastSyncTimestamp = 100L)
+        val sessionStore = FakeSessionStore(user = restored, storedToken = "expired-jwt")
+        val repository = BackendAuthRepository(
+            authApi = FakeAuthApi(profileError = httpError(401)),
+            sessionStore = sessionStore,
+            userProfilesRepository = FakeUserProfilesRepository()
+        )
+
+        assertFalse(repository.hasActiveSession())
+        assertNull(repository.currentUser.value)
+        assertNull(sessionStore.storedToken)
+    }
+
     private class FakeAuthApi(
         private val loginResponse: AuthResponseDto? = null,
         private val registerResponse: AuthResponseDto? = null,
@@ -127,5 +146,10 @@ class BackendAuthRepositoryTest {
         override suspend fun upsertProfile(profile: UserProfile) {
             savedProfile = profile
         }
+    }
+
+    private companion object {
+        fun httpError(code: Int): HttpException =
+            HttpException(Response.error<Unit>(code, "{}".toResponseBody()))
     }
 }
