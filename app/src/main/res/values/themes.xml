@@ -9,4 +9,8 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:fontFamily">sans</item>
     </style>
+
+    <style name="WidgetMyApplicationSpinnerTimePicker">
+        <item name="android:timePickerMode">spinner</item>
+    </style>
 </resources>

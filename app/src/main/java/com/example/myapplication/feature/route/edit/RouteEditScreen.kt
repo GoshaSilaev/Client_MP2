@@ -1,5 +1,9 @@
 package com.example.myapplication.feature.route.edit
 
+import android.view.ContextThemeWrapper
+import android.widget.TimePicker
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,7 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.R
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.ui.components.AppEmptyState
@@ -355,6 +361,8 @@ private fun GeometryPointCard(
     onRemove: () -> Unit
 ) {
     var showArrivalDialog by remember { mutableStateOf(false) }
+    var showArrivalTimeDialog by remember { mutableStateOf(false) }
+    var selectedDateMillis by remember { mutableStateOf<Long?>(null) }
     var showDurationDialog by remember { mutableStateOf(false) }
 
     AppSectionCard(
@@ -393,7 +401,10 @@ private fun GeometryPointCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { showArrivalDialog = true },
+                    onClick = {
+                        selectedDateMillis = startOfDayUtcMillis(arrivalTime ?: System.currentTimeMillis())
+                        showArrivalDialog = true
+                    },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(formatArrivalButtonText(arrivalTime))
@@ -448,12 +459,35 @@ private fun GeometryPointCard(
     }
 
     if (showArrivalDialog) {
-        StopArrivalDateTimeDialog(
+        StopArrivalDateDialog(
             initialTime = arrivalTime,
             onDismiss = { showArrivalDialog = false },
-            onConfirm = { value ->
-                onArrivalTimeSelected(value)
+            onConfirm = { dateMillis ->
+                selectedDateMillis = dateMillis
                 showArrivalDialog = false
+                showArrivalTimeDialog = true
+            }
+        )
+    }
+
+    if (showArrivalTimeDialog) {
+        StopArrivalTimeDialog(
+            initialTime = arrivalTime,
+            selectedDateMillis = selectedDateMillis ?: startOfDayUtcMillis(System.currentTimeMillis()),
+            onBack = {
+                showArrivalTimeDialog = false
+                showArrivalDialog = true
+            },
+            onDismiss = { showArrivalTimeDialog = false },
+            onConfirm = { hour, minute ->
+                onArrivalTimeSelected(
+                    combineDateAndTime(
+                        dateUtcMillis = selectedDateMillis ?: startOfDayUtcMillis(System.currentTimeMillis()),
+                        hour = hour,
+                        minute = minute
+                    )
+                )
+                showArrivalTimeDialog = false
             }
         )
     }
@@ -472,7 +506,7 @@ private fun GeometryPointCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StopArrivalDateTimeDialog(
+private fun StopArrivalDateDialog(
     initialTime: Long?,
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit
@@ -485,12 +519,6 @@ private fun StopArrivalDateTimeDialog(
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = startOfDayUtcMillis(initialCalendar.timeInMillis)
     )
-    var hourText by remember(initialTime) {
-        mutableStateOf(initialCalendar.get(Calendar.HOUR_OF_DAY).toString().padStart(2, '0'))
-    }
-    var minuteText by remember(initialTime) {
-        mutableStateOf(initialCalendar.get(Calendar.MINUTE).toString().padStart(2, '0'))
-    }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     DatePickerDialog(
@@ -499,17 +527,14 @@ private fun StopArrivalDateTimeDialog(
             TextButton(
                 onClick = {
                     val dateMillis = datePickerState.selectedDateMillis
-                    val hour = hourText.trim().toIntOrNull()
-                    val minute = minuteText.trim().toIntOrNull()
-                    when {
-                        dateMillis == null -> errorText = "Выбери дату"
-                        hour == null || hour !in 0..23 -> errorText = "Часы: 0-23"
-                        minute == null || minute !in 0..59 -> errorText = "Минуты: 0-59"
-                        else -> onConfirm(combineDateAndTime(dateMillis, hour, minute))
+                    if (dateMillis == null) {
+                        errorText = "Выбери дату"
+                    } else {
+                        onConfirm(dateMillis)
                     }
                 }
             ) {
-                Text("Готово")
+                Text("Далее")
             }
         },
         dismissButton = {
@@ -518,38 +543,20 @@ private fun StopArrivalDateTimeDialog(
             }
         }
     ) {
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = "Дата прохождения",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 8.dp)
+            )
             DatePicker(
                 state = datePickerState,
                 showModeToggle = false
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = hourText,
-                    onValueChange = {
-                        hourText = it.take(2)
-                        errorText = null
-                    },
-                    label = { Text("Часы") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = minuteText,
-                    onValueChange = {
-                        minuteText = it.take(2)
-                        errorText = null
-                    },
-                    label = { Text("Минуты") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
             errorText?.let { message ->
                 Text(
                     text = message,
@@ -560,6 +567,82 @@ private fun StopArrivalDateTimeDialog(
             }
         }
     }
+}
+
+@Composable
+private fun StopArrivalTimeDialog(
+    initialTime: Long?,
+    selectedDateMillis: Long,
+    onBack: () -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int) -> Unit
+) {
+    val initialCalendar = remember(initialTime) {
+        Calendar.getInstance().apply {
+            timeInMillis = initialTime ?: System.currentTimeMillis()
+        }
+    }
+    var selectedHour by remember(initialTime) {
+        mutableStateOf(initialCalendar.get(Calendar.HOUR_OF_DAY))
+    }
+    var selectedMinute by remember(initialTime) {
+        mutableStateOf(initialCalendar.get(Calendar.MINUTE))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Время прохождения") },
+        text = {
+            Column {
+                Text(
+                    text = formatShortStopTimestamp(
+                        combineDateAndTime(selectedDateMillis, selectedHour, selectedMinute)
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                AndroidView(
+                    factory = { context ->
+                        TimePicker(
+                            ContextThemeWrapper(
+                                context,
+                                R.style.WidgetMyApplicationSpinnerTimePicker
+                            )
+                        ).apply {
+                            setIs24HourView(true)
+                            hour = selectedHour
+                            minute = selectedMinute
+                            setOnTimeChangedListener { _, hourOfDay, selected ->
+                                selectedHour = hourOfDay
+                                selectedMinute = selected
+                            }
+                        }
+                    },
+                    update = { picker ->
+                        if (picker.hour != selectedHour) picker.hour = selectedHour
+                        if (picker.minute != selectedMinute) picker.minute = selectedMinute
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(selectedHour, selectedMinute) }) {
+                Text("Готово")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onBack) {
+                    Text("Дата")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Отмена")
+                }
+            }
+        }
+    )
 }
 
 @Composable
