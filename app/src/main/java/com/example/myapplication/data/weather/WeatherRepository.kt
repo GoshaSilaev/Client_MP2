@@ -8,4 +8,7 @@ interface WeatherRepository {
     suspend fun getForecastBundleByWaypointId(waypointId: String): WaypointForecastBundle?
     suspend fun getForecastBundlesByRouteId(routeId: String): List<WaypointForecastBundle>
     suspend fun refreshForecastByRouteId(routeId: String): List<WaypointForecastBundle>
+    suspend fun refreshForecastByWaypointId(routeId: String, waypointId: String): WaypointForecastBundle? {
+        return refreshForecastByRouteId(routeId).firstOrNull { bundle -> bundle.waypointId == waypointId }
+    }
 }

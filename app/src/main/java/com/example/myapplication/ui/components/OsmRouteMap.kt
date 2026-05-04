@@ -36,6 +36,7 @@ data class OsmRouteMarker(
 @Composable
 fun OsmRouteMap(
     route: Route?,
+    routeGeometry: List<GeoPoint> = route?.geometry.orEmpty(),
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String? = null,
     modifier: Modifier = Modifier
@@ -63,8 +64,13 @@ fun OsmRouteMap(
             controller.setZoom(12.0)
         }
     }
-    val viewportKey = remember(route, markers, focusedMarkerId) {
-        routeViewportKey(route = route, markers = markers, focusedMarkerId = focusedMarkerId)
+    val viewportKey = remember(route, routeGeometry, markers, focusedMarkerId) {
+        routeViewportKey(
+            routeId = route?.id,
+            routeGeometry = routeGeometry,
+            markers = markers,
+            focusedMarkerId = focusedMarkerId
+        )
     }
     val lastViewportKey = remember { mutableStateOf<String?>(null) }
     val lastRenderKey = remember { mutableStateOf<String?>(null) }
@@ -93,10 +99,15 @@ fun OsmRouteMap(
         update = { view ->
             if (lastRenderKey.value == viewportKey) return@AndroidView
             lastRenderKey.value = viewportKey
-            renderRouteMap(view, route, markers)
+            renderRouteMap(
+                view = view,
+                routeGeometry = routeGeometry,
+                markers = markers,
+                focusedMarkerId = focusedMarkerId
+            )
             fitRouteViewport(
                 view = view,
-                route = route,
+                routeGeometry = routeGeometry,
                 markers = markers,
                 focusedMarkerId = focusedMarkerId,
                 viewportKey = viewportKey,
@@ -108,15 +119,16 @@ fun OsmRouteMap(
 
 private fun renderRouteMap(
     view: MapView,
-    route: Route?,
-    markers: List<OsmRouteMarker>
+    routeGeometry: List<GeoPoint>,
+    markers: List<OsmRouteMarker>,
+    focusedMarkerId: String?
 ) {
     view.overlays.clear()
 
-    if (route != null && route.geometry.size > 1) {
+    if (routeGeometry.size > 1) {
         view.overlays.add(
             Polyline().apply {
-                setPoints(route.geometry.map { point -> point.toOsmPoint() })
+                setPoints(routeGeometry.map { point -> point.toOsmPoint() })
                 outlinePaint.color = android.graphics.Color.BLUE
                 outlinePaint.strokeWidth = 8f
             }
@@ -129,7 +141,11 @@ private fun renderRouteMap(
                 position = OsmGeoPoint(markerData.latitude, markerData.longitude)
                 title = markerData.title
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                setTintedDefaultIcon(markerData.status.toMarkerColor())
+                setWeatherMarkerIcon(
+                    context = view.context,
+                    status = markerData.status,
+                    isFocused = markerData.id == focusedMarkerId
+                )
             }
         )
     }
@@ -137,7 +153,7 @@ private fun renderRouteMap(
 
 private fun fitRouteViewport(
     view: MapView,
-    route: Route?,
+    routeGeometry: List<GeoPoint>,
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String?,
     viewportKey: String,
@@ -153,7 +169,7 @@ private fun fitRouteViewport(
         return
     }
 
-    val points = route?.geometry.orEmpty() + markers.map { marker ->
+    val points = routeGeometry + markers.map { marker ->
         GeoPoint(marker.latitude, marker.longitude)
     }
     when {
@@ -185,13 +201,14 @@ private fun fitRouteViewport(
 }
 
 private fun routeViewportKey(
-    route: Route?,
+    routeId: String?,
+    routeGeometry: List<GeoPoint>,
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String?
 ): String = buildString {
-    append("route=").append(route?.id).append(';')
+    append("route=").append(routeId).append(';')
     append("focus=").append(focusedMarkerId).append(';')
-    route?.geometry.orEmpty().forEach { point ->
+    routeGeometry.forEach { point ->
         append(point.latitude).append(',').append(point.longitude).append(';')
     }
     markers.forEach { marker ->
@@ -205,12 +222,3 @@ private fun routeViewportKey(
 }
 
 private fun GeoPoint.toOsmPoint(): OsmGeoPoint = OsmGeoPoint(latitude, longitude)
-
-private fun WeatherConditionStatus?.toMarkerColor(): Int {
-    return when (this) {
-        WeatherConditionStatus.FAVORABLE -> android.graphics.Color.GREEN
-        WeatherConditionStatus.ATTENTION -> android.graphics.Color.rgb(255, 165, 0)
-        WeatherConditionStatus.DANGEROUS -> android.graphics.Color.RED
-        null -> android.graphics.Color.GRAY
-    }
-}

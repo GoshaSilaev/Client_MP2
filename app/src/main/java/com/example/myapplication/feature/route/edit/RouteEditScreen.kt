@@ -58,6 +58,7 @@ fun RouteEditScreen(
     onMoveGeometryPointUp: (Int) -> Unit,
     onMoveGeometryPointDown: (Int) -> Unit,
     onStopPointToggle: (Int, Boolean) -> Unit,
+    onStopArrivalHoursChange: (Int, String) -> Unit,
     onClearGeometry: () -> Unit,
     onOpenRouteForecast: (String) -> Unit,
     onSave: () -> Unit,
@@ -158,7 +159,7 @@ fun RouteEditScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TypeButton(
-                            label = "Пеший / автономный",
+                            label = "Пеший",
                             selected = uiState.routeType == RouteType.HIKING,
                             onClick = { onRouteTypeChange(RouteType.HIKING) },
                             modifier = Modifier.weight(1f)
@@ -257,9 +258,12 @@ fun RouteEditScreen(
                             index = index,
                             point = point,
                             isStop = index in uiState.stopPointIndexes,
+                            arrivalHoursText = uiState.stopArrivalHourTexts[index].orEmpty(),
+                            arrivalHoursError = uiState.stopArrivalHourErrors[index],
                             isSelected = uiState.selectedGeometryPointIndex == index,
                             onSelect = { onSelectGeometryPoint(index) },
                             onStopChange = { checked -> onStopPointToggle(index, checked) },
+                            onArrivalHoursChange = { value -> onStopArrivalHoursChange(index, value) },
                             canMoveUp = index > 0,
                             canMoveDown = index < uiState.geometryPoints.lastIndex,
                             onMoveUp = { onMoveGeometryPointUp(index) },
@@ -318,9 +322,12 @@ private fun GeometryPointCard(
     index: Int,
     point: GeoPoint,
     isStop: Boolean,
+    arrivalHoursText: String,
+    arrivalHoursError: String?,
     isSelected: Boolean,
     onSelect: () -> Unit,
     onStopChange: (Boolean) -> Unit,
+    onArrivalHoursChange: (String) -> Unit,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
@@ -357,6 +364,20 @@ private fun GeometryPointCard(
                 style = MaterialTheme.typography.bodyMedium
             )
         }
+        if (isStop) {
+            OutlinedTextField(
+                value = arrivalHoursText,
+                onValueChange = onArrivalHoursChange,
+                label = { Text("Через часов") },
+                supportingText = {
+                    Text(arrivalHoursError ?: "Когда точку планируется пройти. Например: 3")
+                },
+                isError = arrivalHoursError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -365,7 +386,7 @@ private fun GeometryPointCard(
                 onClick = onSelect,
                 modifier = Modifier.weight(1f)
             ) {
-                Text(if (isSelected) "На карте" else "Выбрать")
+                Text("Карта")
             }
             OutlinedButton(
                 onClick = onMoveUp,
@@ -381,12 +402,12 @@ private fun GeometryPointCard(
             ) {
                 Text("Ниже")
             }
-            TextButton(
-                onClick = onRemove,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Удалить")
-            }
+        }
+        TextButton(
+            onClick = onRemove,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Удалить точку")
         }
     }
 }
@@ -440,6 +461,7 @@ private fun RouteEditPreview() {
             onMoveGeometryPointUp = {},
             onMoveGeometryPointDown = {},
             onStopPointToggle = { _, _ -> },
+            onStopArrivalHoursChange = { _, _ -> },
             onClearGeometry = {},
             onOpenRouteForecast = {},
             onSave = {},

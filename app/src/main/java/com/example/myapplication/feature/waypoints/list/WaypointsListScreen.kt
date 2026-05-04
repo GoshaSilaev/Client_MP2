@@ -1,14 +1,13 @@
 package com.example.myapplication.feature.waypoints.list
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +29,8 @@ import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.components.OsmRoutePreviewMap
-import com.example.myapplication.ui.components.RouteSketchMarker
+import com.example.myapplication.ui.components.OsmRouteMap
+import com.example.myapplication.ui.components.OsmRouteMarker
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatGeoPoint
@@ -109,8 +108,9 @@ fun WaypointsListScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        OsmRoutePreviewMap(
-                            geoPoints = uiState.routeGeometry,
+                        OsmRouteMap(
+                            route = null,
+                            routeGeometry = uiState.routeGeometry,
                             markers = emptyList()
                         )
                     }
@@ -128,94 +128,86 @@ fun WaypointsListScreen(
                 }?.waypoint
                 val mapMarkers = remember(uiState.waypoints, uiState.selectedWaypointId) {
                     uiState.waypoints.map { item ->
-                        RouteSketchMarker(
-                            point = GeoPoint(
-                                item.waypoint.latitude,
-                                item.waypoint.longitude
-                            ),
-                            status = item.quickStatus,
-                            isSelected = item.waypoint.id == uiState.selectedWaypointId
+                        OsmRouteMarker(
+                            id = item.waypoint.id,
+                            latitude = item.waypoint.latitude,
+                            longitude = item.waypoint.longitude,
+                            title = item.waypoint.pointName,
+                            status = item.quickStatus
                         )
                     }
                 }
-                val focusedPoint = remember(selectedWaypoint, uiState.isFocusedOnSelection) {
-                    selectedWaypoint
-                        ?.takeIf { uiState.isFocusedOnSelection }
-                        ?.let { waypoint -> GeoPoint(waypoint.latitude, waypoint.longitude) }
-                }
+                val focusedMarkerId = selectedWaypoint
+                    ?.takeIf { uiState.isFocusedOnSelection }
+                    ?.id
 
-                LazyColumn(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item {
-                        AppSectionCard(
-                            title = "Маршрут и остановки",
-                            subtitle = uiState.routeName,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = selectedWaypoint?.let {
-                                    if (uiState.isFocusedOnSelection) {
-                                        "Фокус на остановке: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
-                                    } else {
-                                        "Выбрана остановка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
-                                    }
-                                } ?: "Выбери отмеченную точку, чтобы проверить место и прогноз.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (selectedWaypoint != null) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = onShowRouteOverview,
-                                        enabled = uiState.isFocusedOnSelection,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Маршрут")
-                                    }
-                                    OutlinedButton(
-                                        onClick = onFocusSelectedWaypoint,
-                                        enabled = !uiState.isFocusedOnSelection,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("К остановке")
-                                    }
+                    AppSectionCard(
+                        title = "Маршрут и остановки",
+                        subtitle = uiState.routeName,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = selectedWaypoint?.let {
+                                if (uiState.isFocusedOnSelection) {
+                                    "Фокус на остановке: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
+                                } else {
+                                    "Выбрана остановка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
                                 }
-                                TextButton(
-                                    onClick = onOpenSelectedWaypointOnMap,
-                                    modifier = Modifier.fillMaxWidth()
+                            } ?: "Выбери отмеченную точку, чтобы проверить место и прогноз.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (selectedWaypoint != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onShowRouteOverview,
+                                    enabled = uiState.isFocusedOnSelection,
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Показать на главной карте")
+                                    Text("Маршрут")
+                                }
+                                OutlinedButton(
+                                    onClick = onFocusSelectedWaypoint,
+                                    enabled = !uiState.isFocusedOnSelection,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Остановка")
                                 }
                             }
-                            OsmRoutePreviewMap(
-                                geoPoints = uiState.routeGeometry,
-                                markers = mapMarkers,
-                                focusedPoint = focusedPoint
-                            )
+                            TextButton(
+                                onClick = onOpenSelectedWaypointOnMap,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Показать на главной карте")
+                            }
                         }
+                        OsmRouteMap(
+                            route = null,
+                            routeGeometry = uiState.routeGeometry,
+                            markers = mapMarkers,
+                            focusedMarkerId = focusedMarkerId
+                        )
                     }
                     if (uiState.routeGeometry.isEmpty()) {
-                        item {
-                            AppMessageCard(
-                                message = "Чтобы отметить остановку, сначала задай точки маршрута.",
-                                tone = MessageTone.Info
-                            )
-                        }
+                        AppMessageCard(
+                            message = "Чтобы отметить остановку, сначала задай точки маршрута.",
+                            tone = MessageTone.Info
+                        )
                     }
-                    items(
-                        items = uiState.waypoints,
-                        key = { item -> item.waypoint.id }
-                    ) { item ->
+                    uiState.waypoints.forEach { item ->
                         WaypointCard(
                             item = item,
                             isSelected = item.waypoint.id == uiState.selectedWaypointId,
@@ -277,13 +269,27 @@ private fun WaypointCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onSelect) { Text(if (isSelected) "На карте" else "Показать") }
-                TextButton(onClick = onEdit) { Text("Редактировать") }
-                TextButton(onClick = onWeather) { Text("Прогноз") }
-                TextButton(onClick = onDelete) { Text("Снять") }
+                TextButton(onClick = onSelect, modifier = Modifier.weight(1f)) {
+                    Text("Карта")
+                }
+                TextButton(onClick = onWeather, modifier = Modifier.weight(1f)) {
+                    Text("Прогноз")
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                    Text("Изменить")
+                }
+                TextButton(onClick = onDelete, modifier = Modifier.weight(1f)) {
+                    Text("Снять")
+                }
             }
         }
     }

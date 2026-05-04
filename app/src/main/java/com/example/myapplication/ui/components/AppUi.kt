@@ -370,6 +370,22 @@ fun RouteSketchMap(
                         center = center,
                         style = Fill
                     )
+                    if (marker.status == WeatherConditionStatus.ATTENTION ||
+                        marker.status == WeatherConditionStatus.DANGEROUS
+                    ) {
+                        drawCircle(
+                            color = markerColor(marker.status, pointColor),
+                            radius = 8f,
+                            center = center.copy(y = center.y - 16f),
+                            style = Fill
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 3f,
+                            center = center.copy(y = center.y - 16f),
+                            style = Fill
+                        )
+                    }
                 }
             }
         }

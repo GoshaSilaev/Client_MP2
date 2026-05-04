@@ -150,7 +150,7 @@ class RoomWeatherRepository(
         val waypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
         if (waypointIds.isEmpty()) return emptyList()
 
-        val remoteRefresh = refreshFromBackendIfAvailable(routeId = routeId)
+        val remoteRefresh = refreshRouteFromBackendIfAvailable(routeId = routeId)
         if (remoteRefresh != null) return remoteRefresh
 
         val mockMode = currentMockMode()
@@ -207,12 +207,61 @@ class RoomWeatherRepository(
         return refreshed
     }
 
-    private suspend fun refreshFromBackendIfAvailable(routeId: String): List<WaypointForecastBundle>? {
+    override suspend fun refreshForecastByWaypointId(
+        routeId: String,
+        waypointId: String
+    ): WaypointForecastBundle? {
+        val waypoint = waypointDao.getWaypointByRouteIdAndId(routeId, waypointId) ?: return null
+
+        val remoteRefresh = refreshWaypointsFromBackendIfAvailable(listOf(waypoint))
+        if (remoteRefresh != null) return remoteRefresh.firstOrNull()
+
+        val mockMode = currentMockMode()
+        val routeType = resolveRouteType(routeId)
+        val scenario = resolveScenario(waypointId, mockMode)
+        val bundle = when (scenario) {
+            MockForecastScenario.ERROR -> loadStoredBundleOrFallback(
+                waypointId = waypointId,
+                message = "Не удалось обновить прогноз. Показана последняя сохраненная версия."
+            )
+
+            MockForecastScenario.EMPTY -> {
+                weatherForecastDao.deleteByWaypointId(waypointId)
+                WaypointForecastBundle(
+                    waypointId = waypointId,
+                    sourceForecasts = emptyList(),
+                    aggregatedForecast = null
+                )
+            }
+
+            else -> createBundleForWaypoint(
+                waypoint = waypoint,
+                routeType = routeType,
+                timing = MockForecastTimeResolver.resolve(
+                    now = System.currentTimeMillis(),
+                    estimatedArrivalTime = waypoint.estimatedArrivalTime
+                ),
+                refreshIteration = nextIteration(waypointId),
+                scenario = scenario
+            ).also { generated -> persistBundle(generated) }
+        }
+        return bundle
+    }
+
+    private suspend fun refreshRouteFromBackendIfAvailable(routeId: String): List<WaypointForecastBundle>? {
+        val waypoints = waypointDao.getWaypointsByRouteId(routeId)
+            .sortedBy { waypoint -> waypoint.orderIndex }
+        return refreshWaypointsFromBackendIfAvailable(waypoints)
+    }
+
+    private suspend fun refreshWaypointsFromBackendIfAvailable(
+        waypointEntities: List<WaypointEntity>
+    ): List<WaypointForecastBundle>? {
         val currentUser = authRepository?.currentUser?.value ?: return null
         if (GuestSession.isGuest(currentUser)) return null
         val dataSource = backendForecastDataSource ?: return null
 
-        val waypoints = waypointDao.getWaypointsByRouteId(routeId)
+        val waypoints = waypointEntities
             .sortedBy { waypoint -> waypoint.orderIndex }
             .map { waypoint -> waypoint.toDomain() }
         if (waypoints.isEmpty()) return emptyList()

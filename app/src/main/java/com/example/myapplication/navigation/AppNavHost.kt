@@ -278,6 +278,7 @@ fun RoutePlannerApp() {
                 onMoveGeometryPointUp = viewModel::moveGeometryPointUp,
                 onMoveGeometryPointDown = viewModel::moveGeometryPointDown,
                 onStopPointToggle = viewModel::onStopPointToggle,
+                onStopArrivalHoursChange = viewModel::onStopArrivalHoursChange,
                 onClearGeometry = viewModel::clearGeometryPoints,
                 onOpenRouteForecast = { currentRouteId ->
                     navController.navigateSingleTop(AppDestinations.routeForecast(currentRouteId))

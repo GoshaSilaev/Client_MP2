@@ -1,9 +1,83 @@
 package com.example.myapplication.ui.components
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
+import com.example.myapplication.model.WeatherConditionStatus
 import org.osmdroid.views.overlay.Marker
 
 fun Marker.setTintedDefaultIcon(color: Int) {
     icon = icon?.mutate()?.apply {
         setTint(color)
     }
+}
+
+fun Marker.setWeatherMarkerIcon(
+    context: Context,
+    status: WeatherConditionStatus?,
+    isFocused: Boolean = false
+) {
+    when (status) {
+        WeatherConditionStatus.ATTENTION,
+        WeatherConditionStatus.DANGEROUS -> {
+            icon = createWeatherAlertIcon(
+                context = context,
+                status = status,
+                isFocused = isFocused
+            )
+        }
+
+        WeatherConditionStatus.FAVORABLE -> setTintedDefaultIcon(Color.rgb(30, 142, 62))
+        null -> setTintedDefaultIcon(Color.GRAY)
+    }
+}
+
+private fun createWeatherAlertIcon(
+    context: Context,
+    status: WeatherConditionStatus,
+    isFocused: Boolean
+): BitmapDrawable {
+    val width = 76
+    val height = 88
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val alertColor = when (status) {
+        WeatherConditionStatus.ATTENTION -> Color.rgb(208, 145, 0)
+        WeatherConditionStatus.DANGEROUS -> Color.rgb(198, 40, 40)
+        WeatherConditionStatus.FAVORABLE -> Color.rgb(30, 142, 62)
+    }
+
+    if (isFocused) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 5f
+        paint.color = Color.rgb(38, 117, 97)
+        canvas.drawCircle(38f, 57f, 17f, paint)
+    }
+
+    paint.style = Paint.Style.FILL
+    paint.color = alertColor
+    canvas.drawCircle(38f, 58f, 11f, paint)
+
+    paint.color = Color.WHITE
+    canvas.drawCircle(38f, 58f, 5f, paint)
+
+    paint.color = alertColor
+    val cloudBase = RectF(15f, 11f, 61f, 37f)
+    canvas.drawRoundRect(cloudBase, 13f, 13f, paint)
+    canvas.drawCircle(27f, 18f, 10f, paint)
+    canvas.drawCircle(39f, 15f, 13f, paint)
+    canvas.drawCircle(51f, 20f, 10f, paint)
+
+    paint.color = Color.WHITE
+    paint.strokeWidth = 4f
+    paint.strokeCap = Paint.Cap.ROUND
+    canvas.drawLine(38f, 18f, 38f, 27f, paint)
+    canvas.drawPoint(38f, 32f, paint)
+
+    return BitmapDrawable(context.resources, bitmap)
 }

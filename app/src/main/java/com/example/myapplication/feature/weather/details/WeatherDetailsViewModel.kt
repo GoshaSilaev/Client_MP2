@@ -66,7 +66,7 @@ class WeatherDetailsViewModel(
             }
 
             runCatching {
-                weatherRepository.refreshForecastByRouteId(routeId)
+                weatherRepository.refreshForecastByWaypointId(routeId, waypointId)
                 loadData()
             }.onSuccess { data ->
                 _uiState.value = data.toUiState(

@@ -118,7 +118,7 @@ fun WeatherDetailsScreen(
                                 onClick = onRetry,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Обновить экран")
+                                Text("Перечитать")
                             }
                         }
                     }
