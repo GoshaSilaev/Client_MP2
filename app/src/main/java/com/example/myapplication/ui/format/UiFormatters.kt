@@ -18,6 +18,15 @@ fun formatTimestampOrDash(timestamp: Long?): String {
     return timestamp?.let(::formatTimestamp) ?: "Не указано"
 }
 
+fun formatTimestampRangeOrDash(start: Long?, end: Long?): String {
+    val startText = formatTimestampOrDash(start)
+    return if (start == null || end == null || end <= start) {
+        startText
+    } else {
+        "$startText - ${formatTimestamp(end)}"
+    }
+}
+
 fun formatCoordinate(value: Double, digits: Int = 4): String {
     return "%.${digits}f".format(Locale.US, value)
 }
@@ -39,6 +48,18 @@ fun formatTemperature(valueC: Double?, useImperialUnits: Boolean): String {
     }
 }
 
+fun formatTemperatureRange(
+    minC: Double?,
+    maxC: Double?,
+    fallbackC: Double?,
+    useImperialUnits: Boolean
+): String {
+    if (minC == null || maxC == null || minC == maxC) {
+        return formatTemperature(fallbackC ?: minC ?: maxC, useImperialUnits)
+    }
+    return "${formatTemperature(minC, useImperialUnits)} - ${formatTemperature(maxC, useImperialUnits)}"
+}
+
 fun formatWindSpeed(valueMs: Double?, useImperialUnits: Boolean): String {
     if (valueMs == null) return "Нет данных"
     return if (useImperialUnits) {
@@ -46,6 +67,18 @@ fun formatWindSpeed(valueMs: Double?, useImperialUnits: Boolean): String {
     } else {
         "%.1f м/с".format(Locale.US, valueMs)
     }
+}
+
+fun formatWindSpeedRange(
+    minMs: Double?,
+    maxMs: Double?,
+    fallbackMs: Double?,
+    useImperialUnits: Boolean
+): String {
+    if (minMs == null || maxMs == null || minMs == maxMs) {
+        return formatWindSpeed(fallbackMs ?: minMs ?: maxMs, useImperialUnits)
+    }
+    return "${formatWindSpeed(minMs, useImperialUnits)} - ${formatWindSpeed(maxMs, useImperialUnits)}"
 }
 
 fun formatPrecipitationIntensity(valueMmH: Double?, useImperialUnits: Boolean): String {

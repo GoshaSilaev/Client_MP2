@@ -65,6 +65,7 @@ fun WaypointEntity.toDomain(): Waypoint {
         longitude = longitude,
         pointName = pointName,
         estimatedArrivalTime = estimatedArrivalTime,
+        estimatedDepartureTime = estimatedDepartureTime,
         orderIndex = orderIndex
     )
 }
@@ -77,6 +78,7 @@ fun Waypoint.toEntity(): WaypointEntity {
         longitude = longitude,
         pointName = pointName,
         estimatedArrivalTime = estimatedArrivalTime,
+        estimatedDepartureTime = estimatedDepartureTime,
         orderIndex = orderIndex
     )
 }
@@ -86,11 +88,20 @@ fun WeatherForecastEntity.toDomain(): WeatherForecast {
         id = id,
         waypointId = waypointId,
         forecastTime = forecastTime,
+        forecastWindowStart = forecastWindowStart,
+        forecastWindowEnd = forecastWindowEnd,
+        worstForecastTime = worstForecastTime,
         temperatureC = temperatureC,
+        temperatureMinC = temperatureMinC,
+        temperatureMaxC = temperatureMaxC,
         windSpeedMs = windSpeedMs,
+        windSpeedMinMs = windSpeedMinMs,
+        windSpeedMaxMs = windSpeedMaxMs,
         windDirectionDeg = windDirectionDeg,
         precipitationProbabilityPct = precipitationProbabilityPct,
+        precipitationProbabilityMaxPct = precipitationProbabilityMaxPct,
         precipitationIntensityMmH = precipitationIntensityMmH,
+        precipitationIntensityMaxMmH = precipitationIntensityMaxMmH,
         pressureHpa = pressureHpa,
         waveHeightM = waveHeightM,
         wavePeriodSeconds = wavePeriodSeconds,
@@ -101,7 +112,8 @@ fun WeatherForecastEntity.toDomain(): WeatherForecast {
             .getOrDefault(WeatherConditionStatus.FAVORABLE),
         statusExplanation = statusExplanation,
         isPartialData = isPartialData,
-        partialDataExplanation = partialDataExplanation
+        partialDataExplanation = partialDataExplanation,
+        coverageWarning = coverageWarning
     )
 }
 
@@ -110,11 +122,20 @@ fun WeatherForecast.toEntity(): WeatherForecastEntity {
         id = id,
         waypointId = waypointId,
         forecastTime = forecastTime,
+        forecastWindowStart = forecastWindowStart,
+        forecastWindowEnd = forecastWindowEnd,
+        worstForecastTime = worstForecastTime,
         temperatureC = temperatureC,
+        temperatureMinC = temperatureMinC,
+        temperatureMaxC = temperatureMaxC,
         windSpeedMs = windSpeedMs,
+        windSpeedMinMs = windSpeedMinMs,
+        windSpeedMaxMs = windSpeedMaxMs,
         windDirectionDeg = windDirectionDeg,
         precipitationProbabilityPct = precipitationProbabilityPct,
+        precipitationProbabilityMaxPct = precipitationProbabilityMaxPct,
         precipitationIntensityMmH = precipitationIntensityMmH,
+        precipitationIntensityMaxMmH = precipitationIntensityMaxMmH,
         pressureHpa = pressureHpa,
         waveHeightM = waveHeightM,
         wavePeriodSeconds = wavePeriodSeconds,
@@ -124,6 +145,7 @@ fun WeatherForecast.toEntity(): WeatherForecastEntity {
         conditionStatus = conditionStatus.name,
         statusExplanation = statusExplanation,
         isPartialData = isPartialData,
-        partialDataExplanation = partialDataExplanation
+        partialDataExplanation = partialDataExplanation,
+        coverageWarning = coverageWarning
     )
 }

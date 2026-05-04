@@ -24,5 +24,6 @@ data class WaypointEntity(
     val longitude: Double,
     val pointName: String,
     val estimatedArrivalTime: Long?,
+    val estimatedDepartureTime: Long? = null,
     val orderIndex: Int
 )

@@ -19,7 +19,7 @@ object WeatherStatusExplainer {
     ): String {
         val reasons = mutableListOf<String>()
 
-        val windSpeed = forecast.windSpeedMs
+        val windSpeed = forecast.windSpeedMaxMs ?: forecast.windSpeedMs
         when {
             windSpeed != null && windSpeed > 17.0 ->
                 reasons += "ветер ${windSpeed.format1()} м/с (> 17 м/с) => Опасно"
@@ -28,11 +28,11 @@ object WeatherStatusExplainer {
                 reasons += "ветер ${windSpeed.format1()} м/с (> 12 м/с) => минимум Внимание"
         }
 
-        val intensity = forecast.precipitationIntensityMmH
+        val intensity = forecast.precipitationIntensityMaxMmH ?: forecast.precipitationIntensityMmH
         if (intensity != null && intensity > 15.0) {
             reasons += "интенсивность осадков ${intensity.format1()} мм/ч (> 15 мм/ч) => минимум Внимание"
         }
-        val precipitationProbability = forecast.precipitationProbabilityPct
+        val precipitationProbability = forecast.precipitationProbabilityMaxPct ?: forecast.precipitationProbabilityPct
         if (precipitationProbability != null && precipitationProbability > 70) {
             reasons += "вероятность осадков $precipitationProbability% (> 70%) => минимум Внимание"
         }

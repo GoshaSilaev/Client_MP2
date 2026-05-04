@@ -59,6 +59,7 @@ fun RouteEditScreen(
     onMoveGeometryPointDown: (Int) -> Unit,
     onStopPointToggle: (Int, Boolean) -> Unit,
     onStopArrivalHoursChange: (Int, String) -> Unit,
+    onStopDepartureHoursChange: (Int, String) -> Unit,
     onClearGeometry: () -> Unit,
     onOpenRouteForecast: (String) -> Unit,
     onSave: () -> Unit,
@@ -260,10 +261,13 @@ fun RouteEditScreen(
                             isStop = index in uiState.stopPointIndexes,
                             arrivalHoursText = uiState.stopArrivalHourTexts[index].orEmpty(),
                             arrivalHoursError = uiState.stopArrivalHourErrors[index],
+                            departureHoursText = uiState.stopDepartureHourTexts[index].orEmpty(),
+                            departureHoursError = uiState.stopDepartureHourErrors[index],
                             isSelected = uiState.selectedGeometryPointIndex == index,
                             onSelect = { onSelectGeometryPoint(index) },
                             onStopChange = { checked -> onStopPointToggle(index, checked) },
                             onArrivalHoursChange = { value -> onStopArrivalHoursChange(index, value) },
+                            onDepartureHoursChange = { value -> onStopDepartureHoursChange(index, value) },
                             canMoveUp = index > 0,
                             canMoveDown = index < uiState.geometryPoints.lastIndex,
                             onMoveUp = { onMoveGeometryPointUp(index) },
@@ -324,10 +328,13 @@ private fun GeometryPointCard(
     isStop: Boolean,
     arrivalHoursText: String,
     arrivalHoursError: String?,
+    departureHoursText: String,
+    departureHoursError: String?,
     isSelected: Boolean,
     onSelect: () -> Unit,
     onStopChange: (Boolean) -> Unit,
     onArrivalHoursChange: (String) -> Unit,
+    onDepartureHoursChange: (String) -> Unit,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
@@ -365,18 +372,35 @@ private fun GeometryPointCard(
             )
         }
         if (isStop) {
-            OutlinedTextField(
-                value = arrivalHoursText,
-                onValueChange = onArrivalHoursChange,
-                label = { Text("Через часов") },
-                supportingText = {
-                    Text(arrivalHoursError ?: "Когда точку планируется пройти. Например: 3")
-                },
-                isError = arrivalHoursError != null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = arrivalHoursText,
+                    onValueChange = onArrivalHoursChange,
+                    label = { Text("Прибытие, ч") },
+                    supportingText = {
+                        Text(arrivalHoursError ?: "Напр. 3")
+                    },
+                    isError = arrivalHoursError != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = departureHoursText,
+                    onValueChange = onDepartureHoursChange,
+                    label = { Text("Уход, ч") },
+                    supportingText = {
+                        Text(departureHoursError ?: "Если ночевка")
+                    },
+                    isError = departureHoursError != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -386,21 +410,21 @@ private fun GeometryPointCard(
                 onClick = onSelect,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Карта")
+                Text("Выбрать")
             }
             OutlinedButton(
                 onClick = onMoveUp,
                 enabled = canMoveUp,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Выше")
+                Text("Вверх")
             }
             OutlinedButton(
                 onClick = onMoveDown,
                 enabled = canMoveDown,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Ниже")
+                Text("Вниз")
             }
         }
         TextButton(
@@ -462,6 +486,7 @@ private fun RouteEditPreview() {
             onMoveGeometryPointDown = {},
             onStopPointToggle = { _, _ -> },
             onStopArrivalHoursChange = { _, _ -> },
+            onStopDepartureHoursChange = { _, _ -> },
             onClearGeometry = {},
             onOpenRouteForecast = {},
             onSave = {},

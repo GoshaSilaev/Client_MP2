@@ -51,6 +51,7 @@ class BackendSyncMappersTest {
                         longitude = 30.2,
                         pointName = "Start",
                         estimatedArrivalTime = 1_767_261_600_000L,
+                        estimatedDepartureTime = 1_767_290_400_000L,
                         orderIndex = 1
                     ),
                     forecasts = emptyList()
@@ -68,6 +69,7 @@ class BackendSyncMappersTest {
         assertEquals(12.5, request.totalDistance ?: 0.0, 0.0)
         assertEquals(listOf("wp-1", "wp-2"), request.waypoints.map { item -> item.id })
         assertEquals("2026-01-01T10:00:00.000Z", request.waypoints.first().estimatedArrivalTime)
+        assertEquals("2026-01-01T18:00:00.000Z", request.waypoints.first().estimatedDepartureTime)
     }
 
     @Test
@@ -88,6 +90,7 @@ class BackendSyncMappersTest {
                     longitude = 31.0,
                     pointName = "Camp",
                     estimatedArrivalTime = "2026-01-01T12:00:00Z",
+                    estimatedDepartureTime = "2026-01-01T18:00:00Z",
                     orderIndex = 1
                 )
             )
@@ -108,6 +111,7 @@ class BackendSyncMappersTest {
         assertEquals("server-wp-1", waypoint.id)
         assertEquals("local-route-2", waypoint.routeId)
         assertEquals(1_767_268_800_000L, waypoint.estimatedArrivalTime)
+        assertEquals(1_767_290_400_000L, waypoint.estimatedDepartureTime)
     }
 
     @Test

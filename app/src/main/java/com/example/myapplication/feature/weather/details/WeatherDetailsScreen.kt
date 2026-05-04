@@ -32,11 +32,12 @@ import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatPressure
 import com.example.myapplication.ui.format.formatPrecipitationIntensity
 import com.example.myapplication.ui.format.formatPercent
-import com.example.myapplication.ui.format.formatTemperature
+import com.example.myapplication.ui.format.formatTemperatureRange
 import com.example.myapplication.ui.format.formatTimestamp
+import com.example.myapplication.ui.format.formatTimestampRangeOrDash
 import com.example.myapplication.ui.format.formatWaveHeight
 import com.example.myapplication.ui.format.formatWavePeriod
-import com.example.myapplication.ui.format.formatWindSpeed
+import com.example.myapplication.ui.format.formatWindSpeedRange
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,7 +167,8 @@ fun WeatherDetailsScreen(
                                 ForecastDetailsCard(
                                     forecast = aggregated,
                                     routeType = uiState.routeType,
-                                    useImperialUnits = uiState.useImperialUnits
+                                    useImperialUnits = uiState.useImperialUnits,
+                                    statusExplanation = uiState.statusExplanation
                                 )
                             }
                         }
@@ -201,26 +203,61 @@ private fun ForecastDetailsCard(
     forecast: WeatherForecast,
     routeType: RouteType?,
     useImperialUnits: Boolean,
+    statusExplanation: String,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        WeatherField("Температура", formatTemperature(forecast.temperatureC, useImperialUnits))
-        WeatherField("Скорость ветра", formatWindSpeed(forecast.windSpeedMs, useImperialUnits))
+        WeatherField(
+            "Температура",
+            formatTemperatureRange(
+                forecast.temperatureMinC,
+                forecast.temperatureMaxC,
+                forecast.temperatureC,
+                useImperialUnits
+            )
+        )
+        WeatherField(
+            "Ветер",
+            formatWindSpeedRange(
+                forecast.windSpeedMinMs,
+                forecast.windSpeedMaxMs,
+                forecast.windSpeedMs,
+                useImperialUnits
+            )
+        )
         WeatherField("Направление ветра", formatWindDirection(forecast.windDirectionDeg))
-        WeatherField("Вероятность осадков", formatPercent(forecast.precipitationProbabilityPct))
+        WeatherField(
+            "Вероятность осадков",
+            formatPercent(forecast.precipitationProbabilityMaxPct ?: forecast.precipitationProbabilityPct)
+        )
         WeatherField(
             "Интенсивность осадков",
-            formatPrecipitationIntensity(forecast.precipitationIntensityMmH, useImperialUnits)
+            formatPrecipitationIntensity(
+                forecast.precipitationIntensityMaxMmH ?: forecast.precipitationIntensityMmH,
+                useImperialUnits
+            )
         )
         WeatherField("Давление", formatPressure(forecast.pressureHpa))
         if (routeType == RouteType.WATER) {
             WeatherField("Высота волн", formatWaveHeight(forecast.waveHeightM, useImperialUnits))
             WeatherField("Период волнения", formatWavePeriod(forecast.wavePeriodSeconds))
         }
-        WeatherField("Время прогноза", formatTimestamp(forecast.forecastTime))
+        WeatherField(
+            "Период прогноза",
+            formatTimestampRangeOrDash(
+                forecast.forecastWindowStart ?: forecast.forecastTime,
+                forecast.forecastWindowEnd
+            )
+        )
+        if (forecast.conditionStatus != WeatherConditionStatus.FAVORABLE) {
+            AppMessageCard(
+                message = "Проблема ожидается около ${formatTimestamp(forecast.worstForecastTime ?: forecast.forecastTime)}. $statusExplanation",
+                tone = MessageTone.Warning
+            )
+        }
         WeatherField("Последнее обновление", formatTimestamp(forecast.lastUpdated))
     }
 }

@@ -53,6 +53,7 @@ fun WaypointResponseDto.toDomain(): Waypoint {
         longitude = longitude,
         pointName = pointName,
         estimatedArrivalTime = BackendTime.parseMillis(estimatedArrivalTime),
+        estimatedDepartureTime = estimatedDepartureTime?.let(BackendTime::parseMillis),
         orderIndex = orderIndex
     )
 }
@@ -88,6 +89,7 @@ fun Waypoint.toRequestDto(now: Long = System.currentTimeMillis()): WaypointReque
         longitude = longitude,
         pointName = pointName,
         estimatedArrivalTime = BackendTime.formatMillis(estimatedArrivalTime ?: now),
+        estimatedDepartureTime = estimatedDepartureTime?.let(BackendTime::formatMillis),
         orderIndex = orderIndex
     )
 }
@@ -102,6 +104,7 @@ fun List<Waypoint>.toForecastRequestDto(now: Long = System.currentTimeMillis()):
                     longitude = waypoint.longitude,
                     pointName = waypoint.pointName,
                     estimatedArrivalTime = BackendTime.formatMillis(waypoint.estimatedArrivalTime ?: now),
+                    estimatedDepartureTime = waypoint.estimatedDepartureTime?.let(BackendTime::formatMillis),
                     orderIndex = waypoint.orderIndex
                 )
             }
@@ -147,11 +150,20 @@ private fun BackendWeatherForecastDto.toDomainForecast(localWaypointId: String):
         id = id,
         waypointId = localWaypointId,
         forecastTime = BackendTime.parseMillis(forecastTime),
+        forecastWindowStart = forecastWindowStart?.let(BackendTime::parseMillis),
+        forecastWindowEnd = forecastWindowEnd?.let(BackendTime::parseMillis),
+        worstForecastTime = worstForecastTime?.let(BackendTime::parseMillis),
         temperatureC = temperatureC,
+        temperatureMinC = temperatureMinC,
+        temperatureMaxC = temperatureMaxC,
         windSpeedMs = windSpeedMs,
+        windSpeedMinMs = windSpeedMinMs,
+        windSpeedMaxMs = windSpeedMaxMs,
         windDirectionDeg = windDirectionDeg?.roundToInt(),
         precipitationProbabilityPct = precipitationProbabilityPct,
+        precipitationProbabilityMaxPct = precipitationProbabilityMaxPct,
         precipitationIntensityMmH = precipitationIntensityMmH,
+        precipitationIntensityMaxMmH = precipitationIntensityMaxMmH,
         pressureHpa = pressureHpa,
         waveHeightM = null,
         wavePeriodSeconds = null,
@@ -160,10 +172,11 @@ private fun BackendWeatherForecastDto.toDomainForecast(localWaypointId: String):
         lastUpdated = BackendTime.parseMillis(lastUpdated),
         conditionStatus = status.toWeatherConditionStatus(),
         statusExplanation = null,
-        isPartialData = missingFields.isNotEmpty() || lowTimeAccuracyFlag,
-        partialDataExplanation = listOfNotNull(missingMessage, lowAccuracyMessage)
+        isPartialData = missingFields.isNotEmpty() || lowTimeAccuracyFlag || !coverageWarning.isNullOrBlank(),
+        partialDataExplanation = listOfNotNull(missingMessage, coverageWarning, lowAccuracyMessage)
             .joinToString(separator = " ")
-            .takeIf { message -> message.isNotBlank() }
+            .takeIf { message -> message.isNotBlank() },
+        coverageWarning = coverageWarning
     )
 }
 

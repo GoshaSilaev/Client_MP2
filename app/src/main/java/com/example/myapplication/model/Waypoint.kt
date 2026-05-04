@@ -7,5 +7,6 @@ data class Waypoint(
     val longitude: Double,
     val pointName: String,
     val estimatedArrivalTime: Long? = null,
+    val estimatedDepartureTime: Long? = null,
     val orderIndex: Int
 )

@@ -41,6 +41,7 @@ class RouteBackupJsonCodecTest {
                                 longitude = 34.3469,
                                 pointName = "Старт",
                                 estimatedArrivalTime = null,
+                                estimatedDepartureTime = 450,
                                 orderIndex = 0
                             ),
                             forecasts = listOf(
@@ -48,11 +49,20 @@ class RouteBackupJsonCodecTest {
                                     id = "wf-1",
                                     waypointId = "wp-1",
                                     forecastTime = 300,
+                                    forecastWindowStart = 300,
+                                    forecastWindowEnd = 450,
+                                    worstForecastTime = 360,
                                     temperatureC = 14.5,
+                                    temperatureMinC = 12.0,
+                                    temperatureMaxC = 16.0,
                                     windSpeedMs = 7.2,
+                                    windSpeedMinMs = 4.0,
+                                    windSpeedMaxMs = 13.0,
                                     windDirectionDeg = 120,
                                     precipitationProbabilityPct = 32,
+                                    precipitationProbabilityMaxPct = 80,
                                     precipitationIntensityMmH = null,
+                                    precipitationIntensityMaxMmH = 2.1,
                                     pressureHpa = 1012.3,
                                     waveHeightM = 1.1,
                                     wavePeriodSeconds = 4.2,
@@ -62,7 +72,8 @@ class RouteBackupJsonCodecTest {
                                     conditionStatus = WeatherConditionStatus.FAVORABLE,
                                     statusExplanation = "Демо API: Благоприятно.",
                                     isPartialData = true,
-                                    partialDataExplanation = "Часть источников не вернула: интенсивность осадков."
+                                    partialDataExplanation = "Часть источников не вернула: интенсивность осадков.",
+                                    coverageWarning = "Прогноз покрывает не весь диапазон."
                                 )
                             )
                         )
@@ -80,10 +91,15 @@ class RouteBackupJsonCodecTest {
         assertEquals(RouteType.WATER, decoded.routes.first().route.routeType)
         assertEquals(2, decoded.routes.first().route.geometry.size)
         assertNull(decoded.routes.first().waypoints.first().waypoint.estimatedArrivalTime)
+        assertEquals(450L, decoded.routes.first().waypoints.first().waypoint.estimatedDepartureTime)
         assertEquals(
             WeatherConditionStatus.FAVORABLE,
             decoded.routes.first().waypoints.first().forecasts.first().conditionStatus
         )
+        assertEquals(450L, decoded.routes.first().waypoints.first().forecasts.first().forecastWindowEnd)
+        assertEquals(16.0, decoded.routes.first().waypoints.first().forecasts.first().temperatureMaxC!!, 0.0)
+        assertEquals(13.0, decoded.routes.first().waypoints.first().forecasts.first().windSpeedMaxMs!!, 0.0)
+        assertEquals(80, decoded.routes.first().waypoints.first().forecasts.first().precipitationProbabilityMaxPct)
         assertNull(decoded.routes.first().waypoints.first().forecasts.first().precipitationIntensityMmH)
         assertEquals(1.1, decoded.routes.first().waypoints.first().forecasts.first().waveHeightM!!, 0.0)
         assertEquals(4.2, decoded.routes.first().waypoints.first().forecasts.first().wavePeriodSeconds!!, 0.0)

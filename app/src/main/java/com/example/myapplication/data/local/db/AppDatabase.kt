@@ -27,7 +27,7 @@ import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
         WaypointEntity::class,
         WeatherForecastEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(GeoPointListConverter::class)
@@ -197,6 +197,21 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE waypoints ADD COLUMN estimatedDepartureTime INTEGER")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN forecastWindowStart INTEGER")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN forecastWindowEnd INTEGER")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN worstForecastTime INTEGER")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN temperatureMinC REAL")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN temperatureMaxC REAL")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN windSpeedMinMs REAL")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN windSpeedMaxMs REAL")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN precipitationProbabilityMaxPct INTEGER")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN precipitationIntensityMaxMmH REAL")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN coverageWarning TEXT")
+            }
+        }
 
         fun create(context: Context): AppDatabase {
             return Room.databaseBuilder(
@@ -210,7 +225,8 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_4_5,
                 MIGRATION_5_6,
                 MIGRATION_6_7,
-                MIGRATION_7_8
+                MIGRATION_7_8,
+                MIGRATION_8_9
             )
                 .build()
         }

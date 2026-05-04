@@ -12,11 +12,20 @@ data class WeatherForecast(
     val id: String,
     val waypointId: String,
     val forecastTime: Long,
+    val forecastWindowStart: Long? = null,
+    val forecastWindowEnd: Long? = null,
+    val worstForecastTime: Long? = null,
     val temperatureC: Double?,
+    val temperatureMinC: Double? = null,
+    val temperatureMaxC: Double? = null,
     val windSpeedMs: Double?,
+    val windSpeedMinMs: Double? = null,
+    val windSpeedMaxMs: Double? = null,
     val windDirectionDeg: Int?,
     val precipitationProbabilityPct: Int?,
+    val precipitationProbabilityMaxPct: Int? = null,
     val precipitationIntensityMmH: Double?,
+    val precipitationIntensityMaxMmH: Double? = null,
     val pressureHpa: Double?,
     val waveHeightM: Double? = null,
     val wavePeriodSeconds: Double? = null,
@@ -26,7 +35,8 @@ data class WeatherForecast(
     val conditionStatus: WeatherConditionStatus,
     val statusExplanation: String? = null,
     val isPartialData: Boolean = false,
-    val partialDataExplanation: String? = null
+    val partialDataExplanation: String? = null,
+    val coverageWarning: String? = null
 ) {
     @Deprecated(
         message = "Use conditionStatus",

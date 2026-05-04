@@ -6,6 +6,7 @@ data class WaypointRequestDto(
     val longitude: Double,
     val pointName: String,
     val estimatedArrivalTime: String,
+    val estimatedDepartureTime: String? = null,
     val orderIndex: Int
 )
 
@@ -30,6 +31,7 @@ data class WaypointResponseDto(
     val longitude: Double,
     val pointName: String,
     val estimatedArrivalTime: String,
+    val estimatedDepartureTime: String? = null,
     val orderIndex: Int
 )
 

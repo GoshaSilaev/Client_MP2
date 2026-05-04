@@ -21,11 +21,20 @@ data class WeatherForecastEntity(
     @PrimaryKey val id: String,
     val waypointId: String,
     val forecastTime: Long,
+    val forecastWindowStart: Long? = null,
+    val forecastWindowEnd: Long? = null,
+    val worstForecastTime: Long? = null,
     val temperatureC: Double?,
+    val temperatureMinC: Double? = null,
+    val temperatureMaxC: Double? = null,
     val windSpeedMs: Double?,
+    val windSpeedMinMs: Double? = null,
+    val windSpeedMaxMs: Double? = null,
     val windDirectionDeg: Int?,
     val precipitationProbabilityPct: Int?,
+    val precipitationProbabilityMaxPct: Int? = null,
     val precipitationIntensityMmH: Double?,
+    val precipitationIntensityMaxMmH: Double? = null,
     val pressureHpa: Double?,
     val waveHeightM: Double?,
     val wavePeriodSeconds: Double?,
@@ -35,5 +44,6 @@ data class WeatherForecastEntity(
     val conditionStatus: String,
     val statusExplanation: String?,
     val isPartialData: Boolean,
-    val partialDataExplanation: String?
+    val partialDataExplanation: String?,
+    val coverageWarning: String? = null
 )

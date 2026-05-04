@@ -86,6 +86,7 @@ object RouteBackupJsonCodec {
                     .put("longitude", item.waypoint.longitude)
                     .put("pointName", item.waypoint.pointName)
                     .putNullable("estimatedArrivalTime", item.waypoint.estimatedArrivalTime)
+                    .putNullable("estimatedDepartureTime", item.waypoint.estimatedDepartureTime)
                     .put("orderIndex", item.waypoint.orderIndex)
             )
             .put(
@@ -97,11 +98,20 @@ object RouteBackupJsonCodec {
                                 .put("id", forecast.id)
                                 .put("waypointId", forecast.waypointId)
                                 .put("forecastTime", forecast.forecastTime)
+                                .putNullable("forecastWindowStart", forecast.forecastWindowStart)
+                                .putNullable("forecastWindowEnd", forecast.forecastWindowEnd)
+                                .putNullable("worstForecastTime", forecast.worstForecastTime)
                                 .putNullable("temperatureC", forecast.temperatureC)
+                                .putNullable("temperatureMinC", forecast.temperatureMinC)
+                                .putNullable("temperatureMaxC", forecast.temperatureMaxC)
                                 .putNullable("windSpeedMs", forecast.windSpeedMs)
+                                .putNullable("windSpeedMinMs", forecast.windSpeedMinMs)
+                                .putNullable("windSpeedMaxMs", forecast.windSpeedMaxMs)
                                 .putNullable("windDirectionDeg", forecast.windDirectionDeg)
                                 .putNullable("precipitationProbabilityPct", forecast.precipitationProbabilityPct)
+                                .putNullable("precipitationProbabilityMaxPct", forecast.precipitationProbabilityMaxPct)
                                 .putNullable("precipitationIntensityMmH", forecast.precipitationIntensityMmH)
+                                .putNullable("precipitationIntensityMaxMmH", forecast.precipitationIntensityMaxMmH)
                                 .putNullable("pressureHpa", forecast.pressureHpa)
                                 .putNullable("waveHeightM", forecast.waveHeightM)
                                 .putNullable("wavePeriodSeconds", forecast.wavePeriodSeconds)
@@ -112,6 +122,7 @@ object RouteBackupJsonCodec {
                                 .putNullable("statusExplanation", forecast.statusExplanation)
                                 .put("isPartialData", forecast.isPartialData)
                                 .putNullable("partialDataExplanation", forecast.partialDataExplanation)
+                                .putNullable("coverageWarning", forecast.coverageWarning)
                         )
                     }
                 }
@@ -152,6 +163,7 @@ object RouteBackupJsonCodec {
                 longitude = waypointJson.getDouble("longitude"),
                 pointName = waypointJson.getString("pointName"),
                 estimatedArrivalTime = waypointJson.optNullableLong("estimatedArrivalTime"),
+                estimatedDepartureTime = waypointJson.optNullableLong("estimatedDepartureTime"),
                 orderIndex = waypointJson.getInt("orderIndex")
             )
             val forecasts = item.getJSONArray("forecasts").toForecasts()
@@ -176,11 +188,20 @@ object RouteBackupJsonCodec {
                 id = item.getString("id"),
                 waypointId = item.getString("waypointId"),
                 forecastTime = item.getLong("forecastTime"),
+                forecastWindowStart = item.optNullableLong("forecastWindowStart"),
+                forecastWindowEnd = item.optNullableLong("forecastWindowEnd"),
+                worstForecastTime = item.optNullableLong("worstForecastTime"),
                 temperatureC = item.optNullableDouble("temperatureC"),
+                temperatureMinC = item.optNullableDouble("temperatureMinC"),
+                temperatureMaxC = item.optNullableDouble("temperatureMaxC"),
                 windSpeedMs = item.optNullableDouble("windSpeedMs"),
+                windSpeedMinMs = item.optNullableDouble("windSpeedMinMs"),
+                windSpeedMaxMs = item.optNullableDouble("windSpeedMaxMs"),
                 windDirectionDeg = item.optNullableInt("windDirectionDeg"),
                 precipitationProbabilityPct = item.optNullableInt("precipitationProbabilityPct"),
+                precipitationProbabilityMaxPct = item.optNullableInt("precipitationProbabilityMaxPct"),
                 precipitationIntensityMmH = item.optNullableDouble("precipitationIntensityMmH"),
+                precipitationIntensityMaxMmH = item.optNullableDouble("precipitationIntensityMaxMmH"),
                 pressureHpa = item.optNullableDouble("pressureHpa"),
                 waveHeightM = item.optNullableDouble("waveHeightM"),
                 wavePeriodSeconds = item.optNullableDouble("wavePeriodSeconds"),
@@ -192,7 +213,8 @@ object RouteBackupJsonCodec {
                 }.getOrDefault(WeatherConditionStatus.FAVORABLE),
                 statusExplanation = item.optNullableString("statusExplanation"),
                 isPartialData = item.optBoolean("isPartialData", false),
-                partialDataExplanation = item.optNullableString("partialDataExplanation")
+                partialDataExplanation = item.optNullableString("partialDataExplanation"),
+                coverageWarning = item.optNullableString("coverageWarning")
             )
         }
     }

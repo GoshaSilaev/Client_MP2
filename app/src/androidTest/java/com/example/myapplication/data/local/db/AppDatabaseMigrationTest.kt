@@ -13,7 +13,7 @@ import java.io.File
 class AppDatabaseMigrationTest {
 
     @Test
-    fun migrate2To8_addsWeatherMetadataColumns_andKeepsExistingRow() {
+    fun migrate2To9_addsWeatherMetadataColumns_andKeepsExistingRow() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbFile = context.getDatabasePath(TEST_DB_NAME)
         if (dbFile.exists()) {
@@ -34,7 +34,8 @@ class AppDatabaseMigrationTest {
             AppDatabase.MIGRATION_4_5,
             AppDatabase.MIGRATION_5_6,
             AppDatabase.MIGRATION_6_7,
-            AppDatabase.MIGRATION_7_8
+            AppDatabase.MIGRATION_7_8,
+            AppDatabase.MIGRATION_8_9
         )
             .build()
 
@@ -56,11 +57,30 @@ class AppDatabaseMigrationTest {
         assertTrue(columns.contains("statusExplanation"))
         assertTrue(columns.contains("isPartialData"))
         assertTrue(columns.contains("partialDataExplanation"))
+        assertTrue(columns.contains("forecastWindowStart"))
+        assertTrue(columns.contains("forecastWindowEnd"))
+        assertTrue(columns.contains("worstForecastTime"))
+        assertTrue(columns.contains("temperatureMinC"))
+        assertTrue(columns.contains("temperatureMaxC"))
+        assertTrue(columns.contains("windSpeedMinMs"))
+        assertTrue(columns.contains("windSpeedMaxMs"))
+        assertTrue(columns.contains("precipitationProbabilityMaxPct"))
+        assertTrue(columns.contains("precipitationIntensityMaxMmH"))
+        assertTrue(columns.contains("coverageWarning"))
+
+        val waypointColumns = mutableSetOf<String>()
+        checkDb.rawQuery("PRAGMA table_info(waypoints)", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                waypointColumns += cursor.getString(cursor.getColumnIndexOrThrow("name"))
+            }
+        }
+        assertTrue(waypointColumns.contains("estimatedDepartureTime"))
 
         checkDb.rawQuery(
             """
             SELECT id, pressureHpa, waveHeightM, wavePeriodSeconds,
-                   statusExplanation, isPartialData, partialDataExplanation
+                   statusExplanation, isPartialData, partialDataExplanation,
+                   forecastWindowStart, forecastWindowEnd, coverageWarning
             FROM weather_forecasts
             WHERE id = ?
             """.trimIndent(),
@@ -74,6 +94,9 @@ class AppDatabaseMigrationTest {
             assertTrue(cursor.isNull(4))
             assertEquals(0, cursor.getInt(5))
             assertTrue(cursor.isNull(6))
+            assertTrue(cursor.isNull(7))
+            assertTrue(cursor.isNull(8))
+            assertTrue(cursor.isNull(9))
         }
 
         checkDb.close()

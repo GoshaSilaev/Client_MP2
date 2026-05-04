@@ -374,6 +374,7 @@ class RoomWeatherRepository(
             longitude = waypoint.longitude,
             routeType = routeType,
             estimatedArrivalTime = waypoint.estimatedArrivalTime,
+            estimatedDepartureTime = waypoint.estimatedDepartureTime,
             forecastTime = timing.forecastTime,
             requestedAt = System.currentTimeMillis()
         )

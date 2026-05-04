@@ -44,6 +44,7 @@ private fun Waypoint.toWaypointRequestDto(): WaypointRequestDto {
         estimatedArrivalTime = BackendTime.formatMillis(
             estimatedArrivalTime ?: System.currentTimeMillis()
         ),
+        estimatedDepartureTime = estimatedDepartureTime?.let(BackendTime::formatMillis),
         orderIndex = orderIndex
     )
 }
@@ -76,6 +77,7 @@ fun WaypointResponseDto.toLocalWaypoint(localRouteId: String): Waypoint {
         longitude = longitude,
         pointName = pointName,
         estimatedArrivalTime = BackendTime.parseMillis(estimatedArrivalTime),
+        estimatedDepartureTime = estimatedDepartureTime?.let(BackendTime::parseMillis),
         orderIndex = orderIndex
     )
 }

@@ -208,6 +208,56 @@ class RouteEditViewModelTest {
         assertEquals(30.20, savedStop.longitude, 0.0)
     }
 
+    @Test
+    fun `save stores stop departure time when range is entered`() = runTest {
+        val route = testRoute(
+            geometry = listOf(GeoPoint(61.10, 30.10))
+        )
+        val waypointsRepository = FakeWaypointsRepository()
+        val viewModel = RouteEditViewModel(
+            routeId = route.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = waypointsRepository
+        )
+
+        advanceUntilIdle()
+        viewModel.onStopPointToggle(index = 0, isStop = true)
+        viewModel.onStopArrivalHoursChange(index = 0, value = "2")
+        viewModel.onStopDepartureHoursChange(index = 0, value = "10")
+        viewModel.save()
+        advanceUntilIdle()
+
+        val savedStop = waypointsRepository.savedWaypoints(route.id).single()
+        assertTrue(savedStop.estimatedArrivalTime != null)
+        assertTrue(savedStop.estimatedDepartureTime != null)
+        assertTrue(savedStop.estimatedDepartureTime!! > savedStop.estimatedArrivalTime!!)
+    }
+
+    @Test
+    fun `save rejects stop range when departure is before arrival`() = runTest {
+        val route = testRoute(
+            geometry = listOf(GeoPoint(61.10, 30.10))
+        )
+        val waypointsRepository = FakeWaypointsRepository()
+        val viewModel = RouteEditViewModel(
+            routeId = route.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = waypointsRepository
+        )
+
+        advanceUntilIdle()
+        viewModel.onStopPointToggle(index = 0, isStop = true)
+        viewModel.onStopArrivalHoursChange(index = 0, value = "10")
+        viewModel.onStopDepartureHoursChange(index = 0, value = "2")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertTrue(waypointsRepository.savedWaypoints(route.id).isEmpty())
+        assertEquals("Позже прибытия", viewModel.uiState.value.stopDepartureHourErrors[0])
+    }
+
     private class FakeAuthRepository(
         currentUser: UserProfile?
     ) : AuthRepository {

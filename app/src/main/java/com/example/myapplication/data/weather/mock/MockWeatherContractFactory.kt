@@ -27,6 +27,10 @@ class MockWeatherContractFactory {
         } else {
             null
         }
+        val windowStart = request.estimatedArrivalTime
+        val windowEnd = request.estimatedDepartureTime?.takeIf { departure ->
+            windowStart != null && departure > windowStart
+        }
 
         val sourceForecasts = MockScenarioCatalog.weatherSourceNames.mapIndexed { index, sourceName ->
             val partialDataSpec = resolveSourcePartialDataSpec(
@@ -79,11 +83,28 @@ class MockWeatherContractFactory {
                     id = "wf-${request.waypointId}-$index-$refreshIteration",
                     waypointId = request.waypointId,
                     forecastTime = request.forecastTime,
+                    forecastWindowStart = windowStart.takeIf { windowEnd != null },
+                    forecastWindowEnd = windowEnd,
+                    worstForecastTime = request.forecastTime.takeIf { windowEnd != null },
                     temperatureC = temperature,
+                    temperatureMinC = if (windowEnd != null) temperature - random.nextDouble(0.5, 2.0) else null,
+                    temperatureMaxC = if (windowEnd != null) temperature + random.nextDouble(0.5, 2.0) else null,
                     windSpeedMs = windSpeed,
+                    windSpeedMinMs = if (windowEnd != null) (windSpeed - random.nextDouble(0.5, 2.0)).coerceAtLeast(0.0) else null,
+                    windSpeedMaxMs = if (windowEnd != null) windSpeed + random.nextDouble(0.5, 2.0) else null,
                     windDirectionDeg = windDirection,
                     precipitationProbabilityPct = precipitationProbability,
+                    precipitationProbabilityMaxPct = if (windowEnd != null) {
+                        (precipitationProbability + random.nextInt(0, 16)).coerceAtMost(100)
+                    } else {
+                        null
+                    },
                     precipitationIntensityMmH = precipitationIntensity,
+                    precipitationIntensityMaxMmH = if (windowEnd != null) {
+                        precipitationIntensity?.plus(random.nextDouble(0.0, 2.0))
+                    } else {
+                        null
+                    },
                     pressureHpa = pressure,
                     waveHeightM = waveHeight,
                     wavePeriodSeconds = wavePeriod,
@@ -131,8 +152,28 @@ class MockWeatherContractFactory {
                 id = "wf-${request.waypointId}-aggregated-$refreshIteration",
                 waypointId = request.waypointId,
                 forecastTime = request.forecastTime,
+                forecastWindowStart = request.estimatedArrivalTime
+                    ?.takeIf { request.estimatedDepartureTime != null && request.estimatedDepartureTime > it },
+                forecastWindowEnd = request.estimatedDepartureTime
+                    ?.takeIf { departure -> request.estimatedArrivalTime != null && departure > request.estimatedArrivalTime },
+                worstForecastTime = request.forecastTime.takeIf {
+                    request.estimatedDepartureTime != null && request.estimatedArrivalTime != null &&
+                        request.estimatedDepartureTime > request.estimatedArrivalTime
+                },
                 temperatureC = sourceForecasts.map { payload -> payload.temperatureC }.average(),
+                temperatureMinC = sourceForecasts.mapNotNull { payload ->
+                    payload.temperatureMinC ?: payload.temperatureC
+                }.minOrNull(),
+                temperatureMaxC = sourceForecasts.mapNotNull { payload ->
+                    payload.temperatureMaxC ?: payload.temperatureC
+                }.maxOrNull(),
                 windSpeedMs = sourceForecasts.maxOf { payload -> payload.windSpeedMs },
+                windSpeedMinMs = sourceForecasts.mapNotNull { payload ->
+                    payload.windSpeedMinMs ?: payload.windSpeedMs
+                }.minOrNull(),
+                windSpeedMaxMs = sourceForecasts.mapNotNull { payload ->
+                    payload.windSpeedMaxMs ?: payload.windSpeedMs
+                }.maxOrNull(),
                 windDirectionDeg = sourceForecasts
                     .map { payload -> payload.windDirectionDeg }
                     .average()
@@ -140,8 +181,14 @@ class MockWeatherContractFactory {
                 precipitationProbabilityPct = sourceForecasts.maxOf { payload ->
                     payload.precipitationProbabilityPct
                 },
+                precipitationProbabilityMaxPct = sourceForecasts.maxOfOrNull { payload ->
+                    payload.precipitationProbabilityMaxPct ?: payload.precipitationProbabilityPct
+                },
                 precipitationIntensityMmH = sourceForecasts
                     .mapNotNull { payload -> payload.precipitationIntensityMmH }
+                    .maxOrNull(),
+                precipitationIntensityMaxMmH = sourceForecasts
+                    .mapNotNull { payload -> payload.precipitationIntensityMaxMmH ?: payload.precipitationIntensityMmH }
                     .maxOrNull(),
                 pressureHpa = sourceForecasts.map { payload -> payload.pressureHpa }.average(),
                 waveHeightM = if (isWaterRoute) {

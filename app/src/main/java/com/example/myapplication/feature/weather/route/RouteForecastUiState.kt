@@ -7,6 +7,7 @@ data class RouteForecastItem(
     val waypointId: String,
     val pointName: String,
     val estimatedArrivalTime: Long?,
+    val estimatedDepartureTime: Long?,
     val sourceCount: Int,
     val aggregatedForecast: WeatherForecast?,
     val statusExplanation: String? = null,

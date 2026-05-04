@@ -47,22 +47,34 @@ class BackendMappersTest {
             latitude = 60.0,
             longitude = 30.0,
             estimatedArrivalTime = "2026-01-01T10:00:00Z",
+            estimatedDepartureTime = "2026-01-01T18:00:00Z",
+            coverageWarning = "Прогноз заканчивается раньше конца стоянки.",
             aggregatedForecast = BackendWeatherForecastDto(
                 id = "wf-1",
                 waypointId = "server-wp",
                 forecastTime = "2026-01-01T10:00:00Z",
+                forecastWindowStart = "2026-01-01T10:00:00Z",
+                forecastWindowEnd = "2026-01-01T18:00:00Z",
+                worstForecastTime = "2026-01-01T15:00:00Z",
                 temperatureC = 8.0,
+                temperatureMinC = 4.0,
+                temperatureMaxC = 9.0,
                 windSpeedMs = 13.0,
+                windSpeedMinMs = 6.0,
+                windSpeedMaxMs = 18.0,
                 windDirectionDeg = 180.4,
                 precipitationProbabilityPct = 70,
+                precipitationProbabilityMaxPct = 82,
                 precipitationIntensityMmH = null,
+                precipitationIntensityMaxMmH = 1.5,
                 pressureHpa = null,
                 sourceType = "AGGREGATED",
                 sourceName = "Backend Aggregator",
                 status = "ATTENTION",
                 lastUpdated = "2026-01-01T09:00:00Z",
                 requestedAt = "2026-01-01T09:00:00Z",
-                lowTimeAccuracyFlag = true
+                lowTimeAccuracyFlag = true,
+                coverageWarning = "Прогноз заканчивается раньше конца стоянки."
             )
         ).toDomainBundle()
 
@@ -71,8 +83,16 @@ class BackendMappersTest {
         assertEquals("wp-1", forecast.waypointId)
         assertEquals(WeatherConditionStatus.ATTENTION, forecast.conditionStatus)
         assertEquals(180, forecast.windDirectionDeg)
+        assertEquals(1_767_261_600_000L, forecast.forecastWindowStart)
+        assertEquals(1_767_290_400_000L, forecast.forecastWindowEnd)
+        assertEquals(1_767_279_600_000L, forecast.worstForecastTime)
+        assertEquals(4.0, forecast.temperatureMinC!!, 0.0)
+        assertEquals(9.0, forecast.temperatureMaxC!!, 0.0)
+        assertEquals(18.0, forecast.windSpeedMaxMs!!, 0.0)
+        assertEquals(82, forecast.precipitationProbabilityMaxPct)
         assertTrue(forecast.isPartialData)
         assertTrue(forecast.partialDataExplanation!!.contains("давление"))
+        assertTrue(forecast.partialDataExplanation!!.contains("раньше конца"))
         assertTrue(forecast.partialDataExplanation!!.contains("пониженной точностью"))
     }
 }

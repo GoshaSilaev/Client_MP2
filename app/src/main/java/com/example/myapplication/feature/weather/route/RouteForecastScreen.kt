@@ -34,12 +34,12 @@ import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatPressure
 import com.example.myapplication.ui.format.formatPrecipitationIntensity
 import com.example.myapplication.ui.format.formatPercent
-import com.example.myapplication.ui.format.formatTemperature
+import com.example.myapplication.ui.format.formatTemperatureRange
 import com.example.myapplication.ui.format.formatTimestamp
-import com.example.myapplication.ui.format.formatTimestampOrDash
+import com.example.myapplication.ui.format.formatTimestampRangeOrDash
 import com.example.myapplication.ui.format.formatWaveHeight
 import com.example.myapplication.ui.format.formatWavePeriod
-import com.example.myapplication.ui.format.formatWindSpeed
+import com.example.myapplication.ui.format.formatWindSpeedRange
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,7 +169,7 @@ private fun RouteForecastCard(
 ) {
     AppSectionCard(
         title = item.pointName,
-        subtitle = "Время прохождения: ${formatTimestampOrDash(item.estimatedArrivalTime)}"
+        subtitle = "Время стоянки: ${formatTimestampRangeOrDash(item.estimatedArrivalTime, item.estimatedDepartureTime)}"
     ) {
         if (item.isStale && !item.message.isNullOrBlank()) {
             AppMessageCard(
@@ -201,16 +201,55 @@ private fun RouteForecastCard(
                 status = aggregated.conditionStatus,
                 includePrefix = true
             )
-            ForecastRow("Температура", formatTemperature(aggregated.temperatureC, useImperialUnits))
-            ForecastRow("Ветер", formatWindSpeed(aggregated.windSpeedMs, useImperialUnits))
-            ForecastRow("Вероятность осадков", formatPercent(aggregated.precipitationProbabilityPct))
-            ForecastRow("Интенсивность", formatPrecipitationIntensity(aggregated.precipitationIntensityMmH, useImperialUnits))
+            ForecastRow(
+                "Температура",
+                formatTemperatureRange(
+                    aggregated.temperatureMinC,
+                    aggregated.temperatureMaxC,
+                    aggregated.temperatureC,
+                    useImperialUnits
+                )
+            )
+            ForecastRow(
+                "Ветер",
+                formatWindSpeedRange(
+                    aggregated.windSpeedMinMs,
+                    aggregated.windSpeedMaxMs,
+                    aggregated.windSpeedMs,
+                    useImperialUnits
+                )
+            )
+            ForecastRow(
+                "Вероятность осадков",
+                formatPercent(aggregated.precipitationProbabilityMaxPct ?: aggregated.precipitationProbabilityPct)
+            )
+            ForecastRow(
+                "Интенсивность",
+                formatPrecipitationIntensity(
+                    aggregated.precipitationIntensityMaxMmH ?: aggregated.precipitationIntensityMmH,
+                    useImperialUnits
+                )
+            )
             ForecastRow("Давление", formatPressure(aggregated.pressureHpa))
             if (routeType == RouteType.WATER) {
                 ForecastRow("Высота волн", formatWaveHeight(aggregated.waveHeightM, useImperialUnits))
                 ForecastRow("Период волнения", formatWavePeriod(aggregated.wavePeriodSeconds))
             }
-            ForecastRow("Время прогноза", formatTimestamp(aggregated.forecastTime))
+            ForecastRow(
+                "Период прогноза",
+                formatTimestampRangeOrDash(
+                    aggregated.forecastWindowStart ?: aggregated.forecastTime,
+                    aggregated.forecastWindowEnd
+                )
+            )
+            if (aggregated.conditionStatus != WeatherConditionStatus.FAVORABLE) {
+                AppMessageCard(
+                    message = "Проблема ожидается около ${formatTimestamp(aggregated.worstForecastTime ?: aggregated.forecastTime)}. ${
+                        item.statusExplanation ?: "Проверь значения ветра и осадков."
+                    }",
+                    tone = MessageTone.Warning
+                )
+            }
             ForecastRow("Обновлено", formatTimestamp(aggregated.lastUpdated))
             Text(
                 text = item.statusExplanation ?: "Статус рассчитан по доступным погодным данным.",
@@ -263,6 +302,7 @@ private fun RouteForecastPreview() {
                         waypointId = "wp-1",
                         pointName = "Старт",
                         estimatedArrivalTime = System.currentTimeMillis() + 3_600_000,
+                        estimatedDepartureTime = System.currentTimeMillis() + 10_800_000,
                         sourceCount = 3,
                         isStale = true,
                         message = "Показан последний сохраненный прогноз.",

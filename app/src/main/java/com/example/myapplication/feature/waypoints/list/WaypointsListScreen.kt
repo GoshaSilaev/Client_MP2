@@ -34,7 +34,7 @@ import com.example.myapplication.ui.components.OsmRouteMarker
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatGeoPoint
-import com.example.myapplication.ui.format.formatTimestampOrDash
+import com.example.myapplication.ui.format.formatTimestampRangeOrDash
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -256,7 +256,12 @@ private fun WaypointCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Время прохождения: ${formatTimestampOrDash(item.waypoint.estimatedArrivalTime)}",
+                text = "Время стоянки: ${
+                    formatTimestampRangeOrDash(
+                        item.waypoint.estimatedArrivalTime,
+                        item.waypoint.estimatedDepartureTime
+                    )
+                }",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

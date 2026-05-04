@@ -26,6 +26,7 @@ class BackendForecastDataSourceTest {
                     longitude = 30.0,
                     pointName = "Camp",
                     estimatedArrivalTime = 1_767_261_600_000L,
+                    estimatedDepartureTime = 1_767_290_400_000L,
                     orderIndex = 0
                 )
             )
@@ -33,6 +34,7 @@ class BackendForecastDataSourceTest {
 
         assertEquals("wp-1", api.lastRequest!!.waypoints.first().clientWaypointId)
         assertEquals("2026-01-01T10:00:00.000Z", api.lastRequest!!.waypoints.first().estimatedArrivalTime)
+        assertEquals("2026-01-01T18:00:00.000Z", api.lastRequest!!.waypoints.first().estimatedDepartureTime)
         assertEquals("wp-1", result.single().waypointId)
         assertEquals(WeatherConditionStatus.DANGEROUS, result.single().aggregatedForecast!!.conditionStatus)
     }

@@ -4,7 +4,7 @@ import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherForecast
 
 fun WeatherForecast.hasPartialData(): Boolean {
-    return isPartialData
+    return isPartialData || !coverageWarning.isNullOrBlank()
 }
 
 fun WaypointForecastBundle.hasPartialData(): Boolean {
@@ -17,6 +17,7 @@ fun WaypointForecastBundle.hasPartialData(): Boolean {
 }
 
 fun WaypointForecastBundle.partialDataExplanation(): String? {
-    return aggregatedForecast?.partialDataExplanation
+    return aggregatedForecast?.coverageWarning
+        ?: aggregatedForecast?.partialDataExplanation
         ?: sourceForecasts.firstNotNullOfOrNull { forecast -> forecast.partialDataExplanation }
 }

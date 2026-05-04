@@ -128,6 +128,7 @@ class RouteForecastViewModel(
                 waypointId = waypoint.id,
                 pointName = waypoint.pointName,
                 estimatedArrivalTime = waypoint.estimatedArrivalTime,
+                estimatedDepartureTime = waypoint.estimatedDepartureTime,
                 sourceCount = bundle?.sourceForecasts?.size ?: 0,
                 aggregatedForecast = bundle?.aggregatedForecast,
                 statusExplanation = bundle?.aggregatedForecast?.statusExplanation
