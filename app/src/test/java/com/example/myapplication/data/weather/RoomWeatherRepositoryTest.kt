@@ -132,8 +132,65 @@ class RoomWeatherRepositoryTest {
         assertTrue(fixture.weatherForecastDao.getByWaypointId("wp-1").isNotEmpty())
     }
 
+    @Test
+    fun `debug mode uses mock forecast for demo route even with account`() = runTest {
+        val fixture = WeatherRepositoryFixture(
+            user = UserProfile(id = "user-1", email = "user@example.com"),
+            settings = AppSettings(demoDataEnabled = true)
+        )
+
+        val bundles = fixture.repository.refreshForecastByRouteId("route-1")
+
+        assertEquals(0, fixture.forecastApi.requests.size)
+        assertEquals(1, bundles.size)
+        assertNotNull(bundles.single().aggregatedForecast)
+        assertTrue(fixture.weatherForecastDao.getByWaypointId("wp-1").isNotEmpty())
+    }
+
+    @Test
+    fun `debug mode still uses backend for normal route`() = runTest {
+        val fixture = WeatherRepositoryFixture(
+            user = UserProfile(id = "user-1", email = "user@example.com"),
+            settings = AppSettings(demoDataEnabled = true)
+        )
+        fixture.routeDao.routes["route-custom"] = fixture.routeDao.routes.getValue("route-1")
+            .copy(id = "route-custom")
+        fixture.waypointDao.waypoints["wp-custom"] = fixture.waypointDao.waypoints.getValue("wp-1")
+            .copy(id = "wp-custom", routeId = "route-custom")
+        fixture.forecastApi.responses = listOf(
+            WaypointForecastResponseDto(
+                clientWaypointId = "wp-custom",
+                pointName = "Camp",
+                latitude = 60.1,
+                longitude = 30.2,
+                estimatedArrivalTime = "2026-01-01T10:00:00Z",
+                aggregatedForecast = BackendWeatherForecastDto(
+                    id = "forecast-custom",
+                    waypointId = "server-wp-custom",
+                    forecastTime = "2026-01-01T10:00:00Z",
+                    temperatureC = 7.0,
+                    windSpeedMs = 4.0,
+                    windDirectionDeg = 180.0,
+                    precipitationProbabilityPct = 20,
+                    precipitationIntensityMmH = 0.2,
+                    pressureHpa = 1010.0,
+                    sourceType = "AGGREGATED",
+                    sourceName = "Backend Aggregator",
+                    status = "FAVORABLE",
+                    lastUpdated = "2026-01-01T09:00:00Z"
+                )
+            )
+        )
+
+        fixture.repository.refreshForecastByRouteId("route-custom")
+
+        assertEquals(1, fixture.forecastApi.requests.size)
+        assertEquals("wp-custom", fixture.forecastApi.requests.single().waypoints.single().clientWaypointId)
+    }
+
     private class WeatherRepositoryFixture(
-        user: UserProfile
+        user: UserProfile,
+        settings: AppSettings = AppSettings()
     ) {
         val routeDao = FakeRouteDao()
         val waypointDao = FakeWaypointDao()
@@ -143,7 +200,7 @@ class RoomWeatherRepositoryTest {
             routeDao = routeDao,
             waypointDao = waypointDao,
             weatherForecastDao = weatherForecastDao,
-            settingsRepository = FakeSettingsRepository(),
+            settingsRepository = FakeSettingsRepository(settings),
             authRepository = FakeAuthRepository(user),
             backendForecastDataSource = BackendForecastDataSource(forecastApi)
         )
@@ -227,8 +284,10 @@ class RoomWeatherRepositoryTest {
         }
     }
 
-    private class FakeSettingsRepository : SettingsRepository {
-        private val state = MutableStateFlow(AppSettings(mockForecastMode = MockForecastMode.AUTO))
+    private class FakeSettingsRepository(
+        initialSettings: AppSettings
+    ) : SettingsRepository {
+        private val state = MutableStateFlow(initialSettings.copy(mockForecastMode = MockForecastMode.AUTO))
         override val settingsFlow: Flow<AppSettings> = state
 
         override suspend fun getSettings(): AppSettings = state.value

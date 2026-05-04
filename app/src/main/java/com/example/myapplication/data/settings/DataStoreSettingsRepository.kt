@@ -32,7 +32,7 @@ class DataStoreSettingsRepository(
         .map { preferences ->
             AppSettings(
                 isFirstLaunch = preferences[IS_FIRST_LAUNCH] ?: true,
-                demoDataEnabled = preferences[IS_DEMO_DATA_ENABLED] ?: true,
+                demoDataEnabled = preferences[IS_DEMO_DATA_ENABLED] ?: false,
                 useImperialUnits = preferences[USE_IMPERIAL_UNITS] ?: false,
                 mockForecastMode = MockForecastMode.fromStorage(
                     preferences[MOCK_FORECAST_MODE]

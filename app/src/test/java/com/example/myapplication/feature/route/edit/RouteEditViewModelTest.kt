@@ -213,6 +213,7 @@ class RouteEditViewModelTest {
         val route = testRoute(
             geometry = listOf(GeoPoint(61.10, 30.10))
         )
+        val arrivalTime = 1_800_000_000_000L
         val waypointsRepository = FakeWaypointsRepository()
         val viewModel = RouteEditViewModel(
             routeId = route.id,
@@ -223,19 +224,18 @@ class RouteEditViewModelTest {
 
         advanceUntilIdle()
         viewModel.onStopPointToggle(index = 0, isStop = true)
-        viewModel.onStopArrivalHoursChange(index = 0, value = "2")
-        viewModel.onStopDepartureHoursChange(index = 0, value = "10")
+        viewModel.onStopArrivalTimeSelected(index = 0, value = arrivalTime)
+        viewModel.onStopDurationHoursChange(index = 0, value = "8")
         viewModel.save()
         advanceUntilIdle()
 
         val savedStop = waypointsRepository.savedWaypoints(route.id).single()
-        assertTrue(savedStop.estimatedArrivalTime != null)
-        assertTrue(savedStop.estimatedDepartureTime != null)
-        assertTrue(savedStop.estimatedDepartureTime!! > savedStop.estimatedArrivalTime!!)
+        assertEquals(arrivalTime, savedStop.estimatedArrivalTime)
+        assertEquals(arrivalTime + 8 * 3_600_000L, savedStop.estimatedDepartureTime)
     }
 
     @Test
-    fun `save rejects stop range when departure is before arrival`() = runTest {
+    fun `save rejects stop duration without arrival date`() = runTest {
         val route = testRoute(
             geometry = listOf(GeoPoint(61.10, 30.10))
         )
@@ -249,13 +249,12 @@ class RouteEditViewModelTest {
 
         advanceUntilIdle()
         viewModel.onStopPointToggle(index = 0, isStop = true)
-        viewModel.onStopArrivalHoursChange(index = 0, value = "10")
-        viewModel.onStopDepartureHoursChange(index = 0, value = "2")
+        viewModel.onStopDurationHoursChange(index = 0, value = "8")
         viewModel.save()
         advanceUntilIdle()
 
         assertTrue(waypointsRepository.savedWaypoints(route.id).isEmpty())
-        assertEquals("Позже прибытия", viewModel.uiState.value.stopDepartureHourErrors[0])
+        assertEquals("Выбери дату", viewModel.uiState.value.stopArrivalTimeErrors[0])
     }
 
     private class FakeAuthRepository(

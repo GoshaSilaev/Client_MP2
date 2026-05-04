@@ -69,10 +69,10 @@ class RouteEditViewModel(
                         routeType = route.routeType,
                         geometryPoints = route.geometry,
                         stopPointIndexes = route.geometry.toStopPointIndexes(waypoints),
-                        stopArrivalHourTexts = route.geometry.toStopArrivalHourTexts(waypoints),
-                        stopDepartureHourTexts = route.geometry.toStopDepartureHourTexts(waypoints),
-                        stopArrivalHourErrors = emptyMap(),
-                        stopDepartureHourErrors = emptyMap(),
+                        stopArrivalTimes = route.geometry.toStopArrivalTimes(waypoints),
+                        stopDurationHourTexts = route.geometry.toStopDurationHourTexts(waypoints),
+                        stopArrivalTimeErrors = emptyMap(),
+                        stopDurationHourErrors = emptyMap(),
                         selectedGeometryPointIndex = null,
                         geometryPointCount = route.geometry.size,
                         totalDistanceKm = recalculatedDistance,
@@ -235,22 +235,22 @@ class RouteEditViewModel(
         } else {
             state.stopPointIndexes - index
         }
-        val nextArrivalTexts = if (isStop) {
-            state.stopArrivalHourTexts + (index to state.stopArrivalHourTexts[index].orEmpty())
+        val nextArrivalTimes = if (isStop) {
+            state.stopArrivalTimes
         } else {
-            state.stopArrivalHourTexts - index
+            state.stopArrivalTimes - index
         }
-        val nextDepartureTexts = if (isStop) {
-            state.stopDepartureHourTexts + (index to state.stopDepartureHourTexts[index].orEmpty())
+        val nextDurationTexts = if (isStop) {
+            state.stopDurationHourTexts + (index to state.stopDurationHourTexts[index].orEmpty())
         } else {
-            state.stopDepartureHourTexts - index
+            state.stopDurationHourTexts - index
         }
         _uiState.value = state.copy(
             stopPointIndexes = nextStops,
-            stopArrivalHourTexts = nextArrivalTexts,
-            stopDepartureHourTexts = nextDepartureTexts,
-            stopArrivalHourErrors = state.stopArrivalHourErrors - index,
-            stopDepartureHourErrors = state.stopDepartureHourErrors - index,
+            stopArrivalTimes = nextArrivalTimes,
+            stopDurationHourTexts = nextDurationTexts,
+            stopArrivalTimeErrors = state.stopArrivalTimeErrors - index,
+            stopDurationHourErrors = state.stopDurationHourErrors - index,
             infoMessage = if (isStop) {
                 "Точка ${index + 1} отмечена как остановка"
             } else {
@@ -260,23 +260,23 @@ class RouteEditViewModel(
         )
     }
 
-    fun onStopArrivalHoursChange(index: Int, value: String) {
+    fun onStopArrivalTimeSelected(index: Int, value: Long) {
         val state = _uiState.value
         if (index !in state.geometryPoints.indices) return
         _uiState.value = state.copy(
-            stopArrivalHourTexts = state.stopArrivalHourTexts + (index to value),
-            stopArrivalHourErrors = state.stopArrivalHourErrors - index,
+            stopArrivalTimes = state.stopArrivalTimes + (index to value),
+            stopArrivalTimeErrors = state.stopArrivalTimeErrors - index,
             infoMessage = null,
             errorMessage = null
         )
     }
 
-    fun onStopDepartureHoursChange(index: Int, value: String) {
+    fun onStopDurationHoursChange(index: Int, value: String) {
         val state = _uiState.value
         if (index !in state.geometryPoints.indices) return
         _uiState.value = state.copy(
-            stopDepartureHourTexts = state.stopDepartureHourTexts + (index to value),
-            stopDepartureHourErrors = state.stopDepartureHourErrors - index,
+            stopDurationHourTexts = state.stopDurationHourTexts + (index to value),
+            stopDurationHourErrors = state.stopDurationHourErrors - index,
             infoMessage = null,
             errorMessage = null
         )
@@ -297,10 +297,10 @@ class RouteEditViewModel(
             points = updatedPoints,
             infoMessage = "Точка удалена",
             stopPointIndexes = state.stopPointIndexes.shiftAfterRemove(index),
-            stopArrivalHourTexts = state.stopArrivalHourTexts.shiftAfterRemove(index),
-            stopDepartureHourTexts = state.stopDepartureHourTexts.shiftAfterRemove(index),
-            stopArrivalHourErrors = state.stopArrivalHourErrors.shiftAfterRemove(index),
-            stopDepartureHourErrors = state.stopDepartureHourErrors.shiftAfterRemove(index),
+            stopArrivalTimes = state.stopArrivalTimes.shiftAfterRemove(index),
+            stopDurationHourTexts = state.stopDurationHourTexts.shiftAfterRemove(index),
+            stopArrivalTimeErrors = state.stopArrivalTimeErrors.shiftAfterRemove(index),
+            stopDurationHourErrors = state.stopDurationHourErrors.shiftAfterRemove(index),
             selectedIndex = selectedIndex,
             syncInputToSelected = selectedIndex != null,
             clearInput = selectedIndex == null
@@ -320,10 +320,10 @@ class RouteEditViewModel(
             points = emptyList(),
             infoMessage = "Маршрут очищен",
             stopPointIndexes = emptySet(),
-            stopArrivalHourTexts = emptyMap(),
-            stopDepartureHourTexts = emptyMap(),
-            stopArrivalHourErrors = emptyMap(),
-            stopDepartureHourErrors = emptyMap(),
+            stopArrivalTimes = emptyMap(),
+            stopDurationHourTexts = emptyMap(),
+            stopArrivalTimeErrors = emptyMap(),
+            stopDurationHourErrors = emptyMap(),
             clearInput = true,
             selectedIndex = null
         )
@@ -390,12 +390,12 @@ class RouteEditViewModel(
                     routeType = updated.routeType,
                     geometryPoints = updated.geometry,
                     stopPointIndexes = savedStopIndexes,
-                    stopArrivalHourTexts = state.stopArrivalHourTexts
+                    stopArrivalTimes = state.stopArrivalTimes
                         .filterKeys { index -> index in savedStopIndexes },
-                    stopDepartureHourTexts = state.stopDepartureHourTexts
+                    stopDurationHourTexts = state.stopDurationHourTexts
                         .filterKeys { index -> index in savedStopIndexes },
-                    stopArrivalHourErrors = emptyMap(),
-                    stopDepartureHourErrors = emptyMap(),
+                    stopArrivalTimeErrors = emptyMap(),
+                    stopDurationHourErrors = emptyMap(),
                     selectedGeometryPointIndex = selectedIndex,
                     geometryPointCount = updated.geometry.size,
                     totalDistanceKm = updated.totalDistance,
@@ -417,10 +417,10 @@ class RouteEditViewModel(
         points: List<GeoPoint>,
         infoMessage: String,
         stopPointIndexes: Set<Int> = _uiState.value.stopPointIndexes,
-        stopArrivalHourTexts: Map<Int, String> = _uiState.value.stopArrivalHourTexts,
-        stopDepartureHourTexts: Map<Int, String> = _uiState.value.stopDepartureHourTexts,
-        stopArrivalHourErrors: Map<Int, String> = _uiState.value.stopArrivalHourErrors,
-        stopDepartureHourErrors: Map<Int, String> = _uiState.value.stopDepartureHourErrors,
+        stopArrivalTimes: Map<Int, Long> = _uiState.value.stopArrivalTimes,
+        stopDurationHourTexts: Map<Int, String> = _uiState.value.stopDurationHourTexts,
+        stopArrivalTimeErrors: Map<Int, String> = _uiState.value.stopArrivalTimeErrors,
+        stopDurationHourErrors: Map<Int, String> = _uiState.value.stopDurationHourErrors,
         clearInput: Boolean = false,
         selectedIndex: Int? = _uiState.value.selectedGeometryPointIndex,
         syncInputToSelected: Boolean = false
@@ -432,10 +432,10 @@ class RouteEditViewModel(
         _uiState.value = state.copy(
             geometryPoints = points,
             stopPointIndexes = stopPointIndexes.filter { index -> index in points.indices }.toSet(),
-            stopArrivalHourTexts = stopArrivalHourTexts.filterKeys { index -> index in points.indices },
-            stopDepartureHourTexts = stopDepartureHourTexts.filterKeys { index -> index in points.indices },
-            stopArrivalHourErrors = stopArrivalHourErrors.filterKeys { index -> index in points.indices },
-            stopDepartureHourErrors = stopDepartureHourErrors.filterKeys { index -> index in points.indices },
+            stopArrivalTimes = stopArrivalTimes.filterKeys { index -> index in points.indices },
+            stopDurationHourTexts = stopDurationHourTexts.filterKeys { index -> index in points.indices },
+            stopArrivalTimeErrors = stopArrivalTimeErrors.filterKeys { index -> index in points.indices },
+            stopDurationHourErrors = stopDurationHourErrors.filterKeys { index -> index in points.indices },
             selectedGeometryPointIndex = resolvedSelectedIndex,
             geometryPointCount = points.size,
             totalDistanceKm = distance,
@@ -471,10 +471,10 @@ class RouteEditViewModel(
             points = updatedPoints,
             infoMessage = "Порядок точек маршрута обновлен",
             stopPointIndexes = state.stopPointIndexes.swap(index, targetIndex),
-            stopArrivalHourTexts = state.stopArrivalHourTexts.swap(index, targetIndex),
-            stopDepartureHourTexts = state.stopDepartureHourTexts.swap(index, targetIndex),
-            stopArrivalHourErrors = state.stopArrivalHourErrors.swap(index, targetIndex),
-            stopDepartureHourErrors = state.stopDepartureHourErrors.swap(index, targetIndex),
+            stopArrivalTimes = state.stopArrivalTimes.swap(index, targetIndex),
+            stopDurationHourTexts = state.stopDurationHourTexts.swap(index, targetIndex),
+            stopArrivalTimeErrors = state.stopArrivalTimeErrors.swap(index, targetIndex),
+            stopDurationHourErrors = state.stopDurationHourErrors.swap(index, targetIndex),
             selectedIndex = targetIndex,
             syncInputToSelected = true
         )
@@ -482,35 +482,27 @@ class RouteEditViewModel(
 
     private fun parseStopTimes(state: RouteEditUiState): Map<Int, StopTimes>? {
         val arrivalErrors = mutableMapOf<Int, String>()
-        val departureErrors = mutableMapOf<Int, String>()
-        val now = System.currentTimeMillis()
+        val durationErrors = mutableMapOf<Int, String>()
         val parsed = state.stopPointIndexes.associateWith { index ->
-            val arrivalHours = parseHours(
-                raw = state.stopArrivalHourTexts[index],
-                onError = { message -> arrivalErrors[index] = message }
+            val arrivalTime = state.stopArrivalTimes[index]
+            val durationHours = parseDurationHours(
+                raw = state.stopDurationHourTexts[index],
+                onError = { message -> durationErrors[index] = message }
             )
-            val departureHours = parseHours(
-                raw = state.stopDepartureHourTexts[index],
-                onError = { message -> departureErrors[index] = message }
-            )
-            val arrivalTime = arrivalHours?.let { hours -> now + (hours * 3_600_000L).toLong() }
-            val departureTime = departureHours?.let { hours -> now + (hours * 3_600_000L).toLong() }
+            val departureTime = durationHours?.let { hours ->
+                arrivalTime?.plus((hours * 3_600_000L).toLong())
+            }
 
-            when {
-                departureHours != null && arrivalHours == null -> {
-                    arrivalErrors[index] = "Укажи прибытие"
-                }
-                arrivalTime != null && departureTime != null && departureTime <= arrivalTime -> {
-                    departureErrors[index] = "Позже прибытия"
-                }
+            if (durationHours != null && arrivalTime == null) {
+                arrivalErrors[index] = "Выбери дату"
             }
             StopTimes(arrivalTime = arrivalTime, departureTime = departureTime)
         }
 
-        if (arrivalErrors.isNotEmpty() || departureErrors.isNotEmpty()) {
+        if (arrivalErrors.isNotEmpty() || durationErrors.isNotEmpty()) {
             _uiState.value = state.copy(
-                stopArrivalHourErrors = arrivalErrors,
-                stopDepartureHourErrors = departureErrors,
+                stopArrivalTimeErrors = arrivalErrors,
+                stopDurationHourErrors = durationErrors,
                 errorMessage = "Проверь время стоянок",
                 infoMessage = null
             )
@@ -519,7 +511,7 @@ class RouteEditViewModel(
         return parsed
     }
 
-    private fun parseHours(raw: String?, onError: (String) -> Unit): Double? {
+    private fun parseDurationHours(raw: String?, onError: (String) -> Unit): Double? {
         val value = raw.orEmpty().trim()
         if (value.isBlank()) return null
         val hours = value.replace(',', '.').toDoubleOrNull()
@@ -528,8 +520,8 @@ class RouteEditViewModel(
                 onError("Число часов")
                 null
             }
-            hours < 0.0 -> {
-                onError("Не меньше 0")
+            hours <= 0.0 -> {
+                onError("Больше 0")
                 null
             }
             else -> hours
@@ -597,28 +589,25 @@ class RouteEditViewModel(
         }.toSet()
     }
 
-    private fun List<GeoPoint>.toStopArrivalHourTexts(waypoints: List<Waypoint>): Map<Int, String> {
+    private fun List<GeoPoint>.toStopArrivalTimes(waypoints: List<Waypoint>): Map<Int, Long> {
         if (isEmpty()) return emptyMap()
-        val now = System.currentTimeMillis()
         return waypoints.mapNotNull { waypoint ->
             val arrivalTime = waypoint.estimatedArrivalTime ?: return@mapNotNull null
             val index = nearestPointIndex(GeoPoint(waypoint.latitude, waypoint.longitude), this)
                 ?: return@mapNotNull null
-            if (arrivalTime <= now) return@mapNotNull null
-            val hours = ((arrivalTime - now).coerceAtLeast(0L)) / 3_600_000.0
-            index to hours.formatHours()
+            index to arrivalTime
         }.toMap()
     }
 
-    private fun List<GeoPoint>.toStopDepartureHourTexts(waypoints: List<Waypoint>): Map<Int, String> {
+    private fun List<GeoPoint>.toStopDurationHourTexts(waypoints: List<Waypoint>): Map<Int, String> {
         if (isEmpty()) return emptyMap()
-        val now = System.currentTimeMillis()
         return waypoints.mapNotNull { waypoint ->
+            val arrivalTime = waypoint.estimatedArrivalTime ?: return@mapNotNull null
             val departureTime = waypoint.estimatedDepartureTime ?: return@mapNotNull null
             val index = nearestPointIndex(GeoPoint(waypoint.latitude, waypoint.longitude), this)
                 ?: return@mapNotNull null
-            if (departureTime <= now) return@mapNotNull null
-            val hours = ((departureTime - now).coerceAtLeast(0L)) / 3_600_000.0
+            if (departureTime <= arrivalTime) return@mapNotNull null
+            val hours = (departureTime - arrivalTime) / 3_600_000.0
             index to hours.formatHours()
         }.toMap()
     }

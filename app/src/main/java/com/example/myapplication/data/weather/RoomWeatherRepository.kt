@@ -42,7 +42,7 @@ class RoomWeatherRepository(
         val waypoint = waypointDao.getWaypointById(waypointId)
             ?: throw IllegalStateException("Точка маршрута не найдена")
         val stored = loadStoredForecasts(waypointId)
-        if (shouldUseBackendForecasts()) {
+        if (shouldUseBackendForecasts(waypoint.routeId)) {
             return if (stored.isNotEmpty()) {
                 toBundle(waypointId = waypointId, items = stored)
             } else {
@@ -109,7 +109,7 @@ class RoomWeatherRepository(
     override suspend fun getForecastBundlesByRouteId(routeId: String): List<WaypointForecastBundle> {
         val waypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
         if (waypointIds.isEmpty()) return emptyList()
-        if (shouldUseBackendForecasts()) {
+        if (shouldUseBackendForecasts(routeId)) {
             val storedForecastsByWaypointId = weatherForecastDao.getByRouteId(routeId)
                 .map { entity -> entity.toDomain() }
                 .groupBy { forecast -> forecast.waypointId }
@@ -257,6 +257,9 @@ class RoomWeatherRepository(
     private suspend fun refreshWaypointsFromBackendIfAvailable(
         waypointEntities: List<WaypointEntity>
     ): List<WaypointForecastBundle>? {
+        val routeId = waypointEntities.firstOrNull()?.routeId ?: return emptyList()
+        if (!shouldUseBackendForecasts(routeId)) return null
+
         val currentUser = authRepository?.currentUser?.value ?: return null
         if (GuestSession.isGuest(currentUser)) return null
         val dataSource = backendForecastDataSource ?: return null
@@ -298,9 +301,11 @@ class RoomWeatherRepository(
         }
     }
 
-    private fun shouldUseBackendForecasts(): Boolean {
+    private suspend fun shouldUseBackendForecasts(routeId: String): Boolean {
         val currentUser = authRepository?.currentUser?.value ?: return false
-        return !GuestSession.isGuest(currentUser) && backendForecastDataSource != null
+        if (GuestSession.isGuest(currentUser) || backendForecastDataSource == null) return false
+        val debugMode = settingsRepository.getSettings().demoDataEnabled
+        return !(debugMode && MockScenarioCatalog.isDemoRouteId(routeId))
     }
 
     private fun WaypointForecastBundle.hasForecastData(): Boolean {

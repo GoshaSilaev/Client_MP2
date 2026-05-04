@@ -26,6 +26,31 @@ class MockScenarioCatalogTest {
     }
 
     @Test
+    fun `auto mode rotates generated route points through demo scenarios`() {
+        assertEquals(
+            MockForecastScenario.NORMAL,
+            MockScenarioCatalog.resolveScenario(
+                waypointId = "wp-route-4-0-1800000000000",
+                mode = MockForecastMode.AUTO
+            )
+        )
+        assertEquals(
+            MockForecastScenario.ATTENTION,
+            MockScenarioCatalog.resolveScenario(
+                waypointId = "wp-route-4-1-1800000000000",
+                mode = MockForecastMode.AUTO
+            )
+        )
+        assertEquals(
+            MockForecastScenario.DANGEROUS,
+            MockScenarioCatalog.resolveScenario(
+                waypointId = "wp-route-4-2-1800000000000",
+                mode = MockForecastMode.AUTO
+            )
+        )
+    }
+
+    @Test
     fun `invalid stored value falls back to auto`() {
         val mode = MockForecastMode.fromStorage("unknown")
 

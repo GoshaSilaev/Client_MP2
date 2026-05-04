@@ -16,17 +16,19 @@ class DemoSeedInitializer(
         val settings = settingsRepository.getSettings()
         if (!settings.demoDataEnabled) return
 
-        val routeCount = routeDao.getRouteCountByUserId(userId)
-        if (routeCount > 0) return
-
         val now = System.currentTimeMillis()
-        val routeEntities = MockScenarioCatalog.seedRoutes(userId = userId, now = now)
+        val demoRoutes = MockScenarioCatalog.seedRoutes(userId = userId, now = now)
+        val missingRoutes = demoRoutes
+            .filter { route -> routeDao.getRouteById(userId, route.id) == null }
             .map { route -> route.toEntity() }
-        routeDao.upsertAll(routeEntities)
+        if (missingRoutes.isNotEmpty()) {
+            routeDao.upsertAll(missingRoutes)
+        }
 
-        val waypointEntities = routeEntities
-            .flatMap { routeEntity ->
-                MockScenarioCatalog.seedWaypoints(routeId = routeEntity.id, now = now)
+        val waypointEntities = demoRoutes
+            .filter { route -> waypointDao.getWaypointCountByRouteId(route.id) == 0 }
+            .flatMap { route ->
+                MockScenarioCatalog.seedWaypoints(routeId = route.id, now = now)
                     .map { waypoint -> waypoint.toEntity() }
             }
         if (waypointEntities.isNotEmpty()) {

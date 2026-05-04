@@ -11,7 +11,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -20,7 +23,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +47,11 @@ import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
 import com.example.myapplication.ui.format.formatGeoPoint
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,8 +71,8 @@ fun RouteEditScreen(
     onMoveGeometryPointUp: (Int) -> Unit,
     onMoveGeometryPointDown: (Int) -> Unit,
     onStopPointToggle: (Int, Boolean) -> Unit,
-    onStopArrivalHoursChange: (Int, String) -> Unit,
-    onStopDepartureHoursChange: (Int, String) -> Unit,
+    onStopArrivalTimeSelected: (Int, Long) -> Unit,
+    onStopDurationHoursChange: (Int, String) -> Unit,
     onClearGeometry: () -> Unit,
     onOpenRouteForecast: (String) -> Unit,
     onSave: () -> Unit,
@@ -259,15 +272,15 @@ fun RouteEditScreen(
                             index = index,
                             point = point,
                             isStop = index in uiState.stopPointIndexes,
-                            arrivalHoursText = uiState.stopArrivalHourTexts[index].orEmpty(),
-                            arrivalHoursError = uiState.stopArrivalHourErrors[index],
-                            departureHoursText = uiState.stopDepartureHourTexts[index].orEmpty(),
-                            departureHoursError = uiState.stopDepartureHourErrors[index],
+                            arrivalTime = uiState.stopArrivalTimes[index],
+                            arrivalTimeError = uiState.stopArrivalTimeErrors[index],
+                            durationHoursText = uiState.stopDurationHourTexts[index].orEmpty(),
+                            durationHoursError = uiState.stopDurationHourErrors[index],
                             isSelected = uiState.selectedGeometryPointIndex == index,
                             onSelect = { onSelectGeometryPoint(index) },
                             onStopChange = { checked -> onStopPointToggle(index, checked) },
-                            onArrivalHoursChange = { value -> onStopArrivalHoursChange(index, value) },
-                            onDepartureHoursChange = { value -> onStopDepartureHoursChange(index, value) },
+                            onArrivalTimeSelected = { value -> onStopArrivalTimeSelected(index, value) },
+                            onDurationHoursChange = { value -> onStopDurationHoursChange(index, value) },
                             canMoveUp = index > 0,
                             canMoveDown = index < uiState.geometryPoints.lastIndex,
                             onMoveUp = { onMoveGeometryPointUp(index) },
@@ -326,21 +339,24 @@ private fun GeometryPointCard(
     index: Int,
     point: GeoPoint,
     isStop: Boolean,
-    arrivalHoursText: String,
-    arrivalHoursError: String?,
-    departureHoursText: String,
-    departureHoursError: String?,
+    arrivalTime: Long?,
+    arrivalTimeError: String?,
+    durationHoursText: String,
+    durationHoursError: String?,
     isSelected: Boolean,
     onSelect: () -> Unit,
     onStopChange: (Boolean) -> Unit,
-    onArrivalHoursChange: (String) -> Unit,
-    onDepartureHoursChange: (String) -> Unit,
+    onArrivalTimeSelected: (Long) -> Unit,
+    onDurationHoursChange: (String) -> Unit,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit
 ) {
+    var showArrivalDialog by remember { mutableStateOf(false) }
+    var showDurationDialog by remember { mutableStateOf(false) }
+
     AppSectionCard(
         title = if (isSelected) "${index + 1}. Точка маршрута · выбрана" else "${index + 1}. Точка маршрута",
         subtitle = formatGeoPoint(point, digits = 5)
@@ -376,29 +392,25 @@ private fun GeometryPointCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    value = arrivalHoursText,
-                    onValueChange = onArrivalHoursChange,
-                    label = { Text("Прибытие, ч") },
-                    supportingText = {
-                        Text(arrivalHoursError ?: "Напр. 3")
-                    },
-                    isError = arrivalHoursError != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
+                OutlinedButton(
+                    onClick = { showArrivalDialog = true },
                     modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = departureHoursText,
-                    onValueChange = onDepartureHoursChange,
-                    label = { Text("Уход, ч") },
-                    supportingText = {
-                        Text(departureHoursError ?: "Если ночевка")
-                    },
-                    isError = departureHoursError != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
+                ) {
+                    Text(formatArrivalButtonText(arrivalTime))
+                }
+                OutlinedButton(
+                    onClick = { showDurationDialog = true },
                     modifier = Modifier.weight(1f)
+                ) {
+                    Text(formatDurationButtonText(durationHoursText))
+                }
+            }
+            val stopTimeError = arrivalTimeError ?: durationHoursError
+            if (stopTimeError != null) {
+                Text(
+                    text = stopTimeError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
         }
@@ -434,6 +446,229 @@ private fun GeometryPointCard(
             Text("Удалить точку")
         }
     }
+
+    if (showArrivalDialog) {
+        StopArrivalDateTimeDialog(
+            initialTime = arrivalTime,
+            onDismiss = { showArrivalDialog = false },
+            onConfirm = { value ->
+                onArrivalTimeSelected(value)
+                showArrivalDialog = false
+            }
+        )
+    }
+
+    if (showDurationDialog) {
+        StopDurationDialog(
+            initialHoursText = durationHoursText,
+            onDismiss = { showDurationDialog = false },
+            onConfirm = { value ->
+                onDurationHoursChange(value)
+                showDurationDialog = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StopArrivalDateTimeDialog(
+    initialTime: Long?,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit
+) {
+    val initialCalendar = remember(initialTime) {
+        Calendar.getInstance().apply {
+            timeInMillis = initialTime ?: System.currentTimeMillis()
+        }
+    }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = startOfDayUtcMillis(initialCalendar.timeInMillis)
+    )
+    var hourText by remember(initialTime) {
+        mutableStateOf(initialCalendar.get(Calendar.HOUR_OF_DAY).toString().padStart(2, '0'))
+    }
+    var minuteText by remember(initialTime) {
+        mutableStateOf(initialCalendar.get(Calendar.MINUTE).toString().padStart(2, '0'))
+    }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val dateMillis = datePickerState.selectedDateMillis
+                    val hour = hourText.trim().toIntOrNull()
+                    val minute = minuteText.trim().toIntOrNull()
+                    when {
+                        dateMillis == null -> errorText = "Выбери дату"
+                        hour == null || hour !in 0..23 -> errorText = "Часы: 0-23"
+                        minute == null || minute !in 0..59 -> errorText = "Минуты: 0-59"
+                        else -> onConfirm(combineDateAndTime(dateMillis, hour, minute))
+                    }
+                }
+            ) {
+                Text("Готово")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена")
+            }
+        }
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+            DatePicker(
+                state = datePickerState,
+                showModeToggle = false
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = hourText,
+                    onValueChange = {
+                        hourText = it.take(2)
+                        errorText = null
+                    },
+                    label = { Text("Часы") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = minuteText,
+                    onValueChange = {
+                        minuteText = it.take(2)
+                        errorText = null
+                    },
+                    label = { Text("Минуты") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            errorText?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopDurationDialog(
+    initialHoursText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var durationText by remember(initialHoursText) { mutableStateOf(initialHoursText) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Длительность стоянки") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = durationText,
+                    onValueChange = {
+                        durationText = it
+                        errorText = null
+                    },
+                    label = { Text("Часы") },
+                    supportingText = { Text("Например, 8 или 2.5") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    isError = errorText != null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                errorText?.let { message ->
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val normalized = durationText.trim().replace(',', '.')
+                    val hours = normalized.toDoubleOrNull()
+                    when {
+                        normalized.isBlank() -> onConfirm("")
+                        hours == null -> errorText = "Введи число часов"
+                        hours <= 0.0 -> errorText = "Должно быть больше 0"
+                        else -> onConfirm(normalized)
+                    }
+                }
+            ) {
+                Text("Готово")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onConfirm("") }) {
+                    Text("Сбросить")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Отмена")
+                }
+            }
+        }
+    )
+}
+
+private fun formatArrivalButtonText(arrivalTime: Long?): String {
+    return arrivalTime?.let(::formatShortStopTimestamp) ?: "Дата и время"
+}
+
+private fun formatDurationButtonText(durationHoursText: String): String {
+    return durationHoursText.trim()
+        .takeIf { value -> value.isNotBlank() }
+        ?.let { value -> "$value ч" }
+        ?: "Длительность"
+}
+
+private fun formatShortStopTimestamp(timestamp: Long): String {
+    return SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(timestamp))
+}
+
+private fun startOfDayUtcMillis(timeMillis: Long): Long {
+    val local = Calendar.getInstance().apply { this.timeInMillis = timeMillis }
+    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(
+            local.get(Calendar.YEAR),
+            local.get(Calendar.MONTH),
+            local.get(Calendar.DAY_OF_MONTH)
+        )
+    }.timeInMillis
+}
+
+private fun combineDateAndTime(dateUtcMillis: Long, hour: Int, minute: Int): Long {
+    val utcDate = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        timeInMillis = dateUtcMillis
+    }
+    return Calendar.getInstance().apply {
+        clear()
+        set(
+            utcDate.get(Calendar.YEAR),
+            utcDate.get(Calendar.MONTH),
+            utcDate.get(Calendar.DAY_OF_MONTH),
+            hour,
+            minute,
+            0
+        )
+    }.timeInMillis
 }
 
 @Composable
@@ -485,8 +720,8 @@ private fun RouteEditPreview() {
             onMoveGeometryPointUp = {},
             onMoveGeometryPointDown = {},
             onStopPointToggle = { _, _ -> },
-            onStopArrivalHoursChange = { _, _ -> },
-            onStopDepartureHoursChange = { _, _ -> },
+            onStopArrivalTimeSelected = { _, _ -> },
+            onStopDurationHoursChange = { _, _ -> },
             onClearGeometry = {},
             onOpenRouteForecast = {},
             onSave = {},

@@ -281,8 +281,8 @@ fun RoutePlannerApp() {
                 onMoveGeometryPointUp = viewModel::moveGeometryPointUp,
                 onMoveGeometryPointDown = viewModel::moveGeometryPointDown,
                 onStopPointToggle = viewModel::onStopPointToggle,
-                onStopArrivalHoursChange = viewModel::onStopArrivalHoursChange,
-                onStopDepartureHoursChange = viewModel::onStopDepartureHoursChange,
+                onStopArrivalTimeSelected = viewModel::onStopArrivalTimeSelected,
+                onStopDurationHoursChange = viewModel::onStopDurationHoursChange,
                 onClearGeometry = viewModel::clearGeometryPoints,
                 onOpenRouteForecast = { currentRouteId ->
                     navController.navigateSingleTop(AppDestinations.routeForecast(currentRouteId))
@@ -460,10 +460,17 @@ fun RoutePlannerApp() {
         ) {
             val viewModel: SettingsViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val onBack: () -> Unit = {
+                navController.popBackStackWithMapHomeRefresh(
+                    routeId = "",
+                    shouldRefreshMapHome = true
+                )
+            }
+            BackHandler(onBack = onBack)
 
             SettingsScreen(
                 uiState = uiState,
-                onBack = { navController.popBackStack() },
+                onBack = onBack,
                 onLogout = viewModel::logout,
                 onDemoDataEnabledChange = viewModel::onDemoDataEnabledChange,
                 onUseImperialUnitsChange = viewModel::onUseImperialUnitsChange,

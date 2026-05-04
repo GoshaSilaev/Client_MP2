@@ -32,6 +32,9 @@ object MockScenarioCatalog {
 
     private const val ROUTE_1 = "route-1"
     private const val ROUTE_2 = "route-2"
+    private const val ROUTE_3 = "route-3"
+    private val generatedWaypointIndexRegex = Regex(""".*-(\d+)-\d+$""")
+    val demoRouteIds = setOf(ROUTE_1, ROUTE_2, ROUTE_3)
 
     val weatherSourceNames = listOf(
         "Open-Meteo",
@@ -73,11 +76,15 @@ object MockScenarioCatalog {
                 updatedAt = now - 5_400_000
             ),
             Route(
-                id = "route-3",
+                id = ROUTE_3,
                 userId = userId,
-                routeName = "Тестовый маршрут",
-                geometry = emptyList(),
-                totalDistance = 0.0,
+                routeName = "Тест прогноза",
+                geometry = listOf(
+                    GeoPoint(59.9343, 30.3351),
+                    GeoPoint(59.9508, 30.3609),
+                    GeoPoint(59.9662, 30.3846)
+                ),
+                totalDistance = 5.2,
                 routeType = RouteType.HIKING,
                 createdAt = now - 16_200_000,
                 updatedAt = now - 10_800_000
@@ -110,7 +117,7 @@ object MockScenarioCatalog {
                     orderIndex = 1
                 ),
                 Waypoint(
-                    id = "wp-route-1-empty",
+                    id = "wp-route-1-dangerous",
                     routeId = routeId,
                     latitude = 61.8110,
                     longitude = 34.4558,
@@ -131,7 +138,7 @@ object MockScenarioCatalog {
                     orderIndex = 0
                 ),
                 Waypoint(
-                    id = "wp-route-2-missing",
+                    id = "wp-route-2-attention",
                     routeId = routeId,
                     latitude = 61.0140,
                     longitude = 30.1751,
@@ -140,7 +147,7 @@ object MockScenarioCatalog {
                     orderIndex = 1
                 ),
                 Waypoint(
-                    id = "wp-route-2-error",
+                    id = "wp-route-2-normal",
                     routeId = routeId,
                     latitude = 61.0285,
                     longitude = 30.2282,
@@ -150,9 +157,41 @@ object MockScenarioCatalog {
                 )
             )
 
+            ROUTE_3 -> mutableListOf(
+                Waypoint(
+                    id = "wp-route-3-normal",
+                    routeId = routeId,
+                    latitude = 59.9343,
+                    longitude = 30.3351,
+                    pointName = "Городской старт",
+                    estimatedArrivalTime = now + 1_200_000,
+                    orderIndex = 0
+                ),
+                Waypoint(
+                    id = "wp-route-3-attention",
+                    routeId = routeId,
+                    latitude = 59.9508,
+                    longitude = 30.3609,
+                    pointName = "Парк",
+                    estimatedArrivalTime = now + 4_800_000,
+                    orderIndex = 1
+                ),
+                Waypoint(
+                    id = "wp-route-3-dangerous",
+                    routeId = routeId,
+                    latitude = 59.9662,
+                    longitude = 30.3846,
+                    pointName = "Финиш",
+                    estimatedArrivalTime = now + 9_000_000,
+                    orderIndex = 2
+                )
+            )
+
             else -> mutableListOf()
         }
     }
+
+    fun isDemoRouteId(routeId: String): Boolean = routeId in demoRouteIds
 
     fun scenarioForWaypointId(waypointId: String): MockForecastScenario {
         return when {
@@ -161,7 +200,22 @@ object MockScenarioCatalog {
             waypointId.contains("missing", ignoreCase = true) -> MockForecastScenario.MISSING_PARAMS
             waypointId.contains("empty", ignoreCase = true) -> MockForecastScenario.EMPTY
             waypointId.contains("error", ignoreCase = true) -> MockForecastScenario.ERROR
-            else -> MockForecastScenario.NORMAL
+            else -> generatedRoutePointIndex(waypointId)?.toDemoScenario() ?: MockForecastScenario.NORMAL
+        }
+    }
+
+    private fun generatedRoutePointIndex(waypointId: String): Int? {
+        return generatedWaypointIndexRegex.matchEntire(waypointId)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
+    }
+
+    private fun Int.toDemoScenario(): MockForecastScenario {
+        return when (this.mod(3)) {
+            0 -> MockForecastScenario.NORMAL
+            1 -> MockForecastScenario.ATTENTION
+            else -> MockForecastScenario.DANGEROUS
         }
     }
 

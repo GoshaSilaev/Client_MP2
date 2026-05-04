@@ -5,7 +5,7 @@ import com.example.myapplication.data.mock.MockForecastMode
 data class SettingsUiState(
     val currentEmail: String = "",
     val isFirstLaunch: Boolean = true,
-    val demoDataEnabled: Boolean = true,
+    val demoDataEnabled: Boolean = false,
     val useImperialUnits: Boolean = false,
     val mockForecastMode: MockForecastMode = MockForecastMode.AUTO,
     val isUpdatingSettings: Boolean = false,
