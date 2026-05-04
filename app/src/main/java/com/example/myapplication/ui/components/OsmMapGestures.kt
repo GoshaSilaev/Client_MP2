@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.components
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.background
@@ -13,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.osmdroid.config.Configuration
 import kotlinx.coroutines.delay
 import org.osmdroid.views.MapView
 import kotlin.math.abs
@@ -90,5 +92,18 @@ internal fun OsmMapPlaceholder(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+internal fun configureOsmDroid(context: Context) {
+    Configuration.getInstance().apply {
+        userAgentValue = context.packageName
+        setMapViewRecyclerFriendly(true)
+        setTileDownloadThreads(1)
+        setTileFileSystemThreads(1)
+        setTileDownloadMaxQueueSize(8)
+        setTileFileSystemMaxQueueSize(8)
+        setCacheMapTileCount(32)
+        setCacheMapTileOvershoot(4)
     }
 }

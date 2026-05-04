@@ -19,7 +19,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.model.GeoPoint
-import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -228,19 +227,6 @@ private fun rememberEditorMapView(
             installMapGestureParentInterceptor()
             controller.setZoom(12.0)
         }
-    }
-}
-
-private fun configureOsmDroid(context: Context) {
-    Configuration.getInstance().apply {
-        userAgentValue = context.packageName
-        setMapViewRecyclerFriendly(true)
-        setTileDownloadThreads(1)
-        setTileFileSystemThreads(1)
-        setTileDownloadMaxQueueSize(8)
-        setTileFileSystemMaxQueueSize(8)
-        setCacheMapTileCount(32)
-        setCacheMapTileOvershoot(4)
     }
 }
 
