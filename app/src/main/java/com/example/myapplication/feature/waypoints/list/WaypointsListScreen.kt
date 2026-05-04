@@ -198,7 +198,8 @@ fun WaypointsListScreen(
                             route = null,
                             routeGeometry = uiState.routeGeometry,
                             markers = mapMarkers,
-                            focusedMarkerId = focusedMarkerId
+                            focusedMarkerId = focusedMarkerId,
+                            onMarkerClick = onOpenWeather
                         )
                     }
                     if (uiState.routeGeometry.isEmpty()) {

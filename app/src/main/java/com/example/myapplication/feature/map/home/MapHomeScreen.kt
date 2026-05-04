@@ -54,6 +54,7 @@ fun MapHomeScreen(
     onOpenRouteDetails: (String) -> Unit,
     onOpenRouteEdit: (String) -> Unit,
     onOpenWaypoints: (String) -> Unit,
+    onOpenWaypointForecast: (String, String) -> Unit,
     onOpenRouteForecast: (String) -> Unit,
     onCreatedRouteNavigationHandled: () -> Unit
 ) {
@@ -169,6 +170,9 @@ fun MapHomeScreen(
                         route = selected.route,
                         markers = selectedMarkers,
                         focusedMarkerId = uiState.focusedWaypointId,
+                        onMarkerClick = { waypointId ->
+                            onOpenWaypointForecast(selected.route.id, waypointId)
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -375,6 +379,7 @@ private fun MapHomePreview() {
             onOpenRouteDetails = {},
             onOpenRouteEdit = {},
             onOpenWaypoints = {},
+            onOpenWaypointForecast = { _, _ -> },
             onOpenRouteForecast = {},
             onCreatedRouteNavigationHandled = {}
         )

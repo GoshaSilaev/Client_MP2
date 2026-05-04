@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -39,10 +40,12 @@ fun OsmRouteMap(
     routeGeometry: List<GeoPoint> = route?.geometry.orEmpty(),
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String? = null,
+    onMarkerClick: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val latestOnMarkerClick = rememberUpdatedState(onMarkerClick)
     configureOsmDroid(context)
 
     val mapModifier = modifier
@@ -103,7 +106,8 @@ fun OsmRouteMap(
                 view = view,
                 routeGeometry = routeGeometry,
                 markers = markers,
-                focusedMarkerId = focusedMarkerId
+                focusedMarkerId = focusedMarkerId,
+                onMarkerClick = { markerId -> latestOnMarkerClick.value(markerId) }
             )
             fitRouteViewport(
                 view = view,
@@ -121,7 +125,8 @@ private fun renderRouteMap(
     view: MapView,
     routeGeometry: List<GeoPoint>,
     markers: List<OsmRouteMarker>,
-    focusedMarkerId: String?
+    focusedMarkerId: String?,
+    onMarkerClick: (String) -> Unit
 ) {
     view.overlays.clear()
 
@@ -146,6 +151,10 @@ private fun renderRouteMap(
                     status = markerData.status,
                     isFocused = markerData.id == focusedMarkerId
                 )
+                setOnMarkerClickListener { _, _ ->
+                    onMarkerClick(markerData.id)
+                    true
+                }
             }
         )
     }

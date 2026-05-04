@@ -167,6 +167,9 @@ fun RoutePlannerApp() {
                 onOpenWaypoints = { routeId ->
                     navController.navigateSingleTop(AppDestinations.waypoints(routeId))
                 },
+                onOpenWaypointForecast = { routeId, waypointId ->
+                    navController.navigateSingleTop(AppDestinations.weatherDetails(routeId, waypointId))
+                },
                 onOpenRouteForecast = { routeId ->
                     navController.navigateSingleTop(AppDestinations.routeForecast(routeId))
                 },
