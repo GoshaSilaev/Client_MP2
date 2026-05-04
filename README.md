@@ -1,6 +1,6 @@
 # Route Planner
 
-Android-приложение для планирования туристических маршрутов, управления ключевыми точками и просмотра прогноза погоды по маршруту.
+Android-приложение для планирования туристических маршрутов, отметки остановок и просмотра прогноза погоды по маршруту.
 
 Проект учебный. Код специально держится проще production-уровня: ручной DI вместо Hilt, прямые repository-интерфейсы вместо сложной модульности, минимальный набор доменных use case. Цель - стабильная работа, понятная архитектура и возможность быстро защитить, доработать и протестировать проект.
 
@@ -18,7 +18,7 @@ Android-приложение для планирования туристиче�
 
 ## Постановка задачи
 
-Цель мобильной части проекта - разработать Android-приложение, позволяющее пользователю планировать маршрут, фиксировать ключевые точки, получать прогноз погоды по маршруту и сохранять данные локально с возможностью синхронизации через backend.
+Цель мобильной части проекта - разработать Android-приложение, позволяющее пользователю планировать маршрут, отмечать остановки на точках маршрута, получать прогноз погоды по остановкам и сохранять данные локально с возможностью синхронизации через backend.
 
 Объект разработки - мобильное приложение для планирования туристических маршрутов.
 
@@ -28,14 +28,15 @@ Android-приложение для планирования туристиче�
 
 1. Реализовать авторизацию и гостевой режим.
 2. Реализовать CRUD маршрутов.
-3. Реализовать CRUD ключевых точек.
-4. Реализовать редактирование маршрута на карте.
-5. Реализовать расчет длины маршрута.
-6. Реализовать отображение и обновление прогноза погоды.
-7. Реализовать offline-first хранение данных.
-8. Реализовать backup/import локальных данных.
-9. Реализовать синхронизацию маршрутов с backend.
-10. Покрыть ключевую доменную и ViewModel-логику тестами.
+3. Реализовать редактирование точек маршрута на карте.
+4. Реализовать отметку точки маршрута как остановки.
+5. Реализовать выбор времени прохождения остановки и длительности стоянки.
+6. Реализовать расчет длины маршрута.
+7. Реализовать отображение и обновление прогноза погоды.
+8. Реализовать offline-first хранение данных.
+9. Реализовать backup/import локальных данных.
+10. Реализовать синхронизацию маршрутов с backend.
+11. Покрыть ключевую доменную и ViewModel-логику тестами.
 
 Практический результат - работающее Android-приложение, которое можно запускать отдельно в guest mode или вместе с backend в account mode.
 
@@ -49,15 +50,20 @@ Android-приложение для планирования туристиче�
 - создавать, редактировать, удалять маршруты;
 - редактировать геометрию маршрута вручную и через карту;
 - считать длину маршрута;
-- создавать, редактировать, удалять, переупорядочивать ключевые точки;
+- создавать, редактировать, удалять и переупорядочивать точки маршрута;
+- отмечать любую точку маршрута как остановку для прогноза;
+- выбирать дату и время прохождения остановки через date picker + native Android `TimePicker`;
+- задавать длительность стоянки в часах, чтобы прогноз строился на временной диапазон;
 - выбирать координаты точки на карте;
-- показывать главную карту с выбранным маршрутом и фокусом на ключевой точке;
-- показывать прогноз по маршруту и по отдельной точке;
+- показывать главную карту с выбранным маршрутом, остановками и погодными индикаторами;
+- открывать прогноз остановки прямо по нажатию на маркер карты;
+- показывать прогноз по маршруту, по остановке и по диапазону стоянки;
 - получать прогноз через backend для account mode;
-- использовать локальный demo-прогноз для guest/debug/fallback сценариев;
-- сохранять маршруты, точки и последний прогноз в Room;
+- использовать локальный demo-прогноз для guest/fallback/demo сценариев;
+- не создавать demo-маршруты автоматически: примеры включаются кнопкой на пустом списке или в настройках;
+- сохранять маршруты, остановки и последний прогноз в Room;
 - экспортировать и импортировать локальный backup в JSON;
-- синхронизировать маршруты и точки с backend через `/api/sync/routes`;
+- синхронизировать маршруты и остановки с backend через `/api/sync/routes`;
 - корректно переживать быстрые переходы между экранами без постоянного пересоздания тяжелых карт;
 - запускать unit/instrumented проверки Gradle.
 
@@ -312,7 +318,7 @@ Room используется как основной источник лока�
         WaypointEntity::class,
         WeatherForecastEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(GeoPointListConverter::class)
@@ -328,12 +334,12 @@ abstract class AppDatabase : RoomDatabase() {
 Пояснение:
 
 - `RouteEntity` хранит маршрут;
-- `WaypointEntity` хранит ключевые точки;
-- `WeatherForecastEntity` хранит последний полученный прогноз;
+- `WaypointEntity` хранит остановки, привязанные к точкам маршрута;
+- `WeatherForecastEntity` хранит последний полученный прогноз, включая диапазон стоянки;
 - `RouteDeletionEntity` хранит pending-delete события для backend sync;
 - `GeoPointListConverter` нужен, потому что Room не умеет хранить `List<GeoPoint>` напрямую.
 
-Пример миграции:
+Пример миграции tombstone-таблицы:
 
 ```kotlin
 val MIGRATION_7_8 = object : Migration(7, 8) {
@@ -534,7 +540,280 @@ object RouteDistanceCalculator {
 - сумма отрезков дает общую длину маршрута;
 - экран получает уже готовое число.
 
-### 10. Offline-first прогноз и fallback
+Пример миграции для диапазонов стоянки и прогноза:
+
+```kotlin
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE waypoints ADD COLUMN estimatedDepartureTime INTEGER")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN forecastWindowStart INTEGER")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN forecastWindowEnd INTEGER")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN worstForecastTime INTEGER")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN temperatureMinC REAL")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN temperatureMaxC REAL")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN windSpeedMinMs REAL")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN windSpeedMaxMs REAL")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN precipitationProbabilityMaxPct INTEGER")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN precipitationIntensityMaxMmH REAL")
+        db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN coverageWarning TEXT")
+    }
+}
+```
+
+Пояснение:
+
+- `estimatedDepartureTime` отличает обычную точку прохождения от стоянки с диапазоном;
+- `forecastWindowStart/End` позволяют показать усредненный прогноз за стоянку;
+- `worstForecastTime` показывает, когда внутри диапазона ожидается худшее условие;
+- min/max поля нужны UI, чтобы показать "температура от X до Y" и "ветер от X до Y";
+- `coverageWarning` показывает, что backend не смог покрыть весь выбранный диапазон.
+
+### 10. Точки маршрута и остановки
+
+Ранее интерфейс разделял "опорные точки" маршрута и "ключевые точки". Это было неочевидно: пользователь видел линию маршрута отдельно и остановки отдельно. Сейчас основной сценарий проще:
+
+1. Пользователь редактирует только точки маршрута.
+2. Любую точку маршрута можно отметить галочкой "Остановка для прогноза".
+3. Для остановки можно выбрать дату/время прохождения.
+4. Если человек остается на стоянке, он вводит длительность в часах.
+5. При сохранении ViewModel синхронизирует остановки с таблицей `waypoints`.
+
+Файл: `model/Waypoint.kt`
+
+```kotlin
+data class Waypoint(
+    val id: String,
+    val routeId: String,
+    val latitude: Double,
+    val longitude: Double,
+    val pointName: String,
+    val estimatedArrivalTime: Long? = null,
+    val estimatedDepartureTime: Long? = null,
+    val orderIndex: Int
+)
+```
+
+Пояснение:
+
+- `Waypoint` теперь фактически означает остановку маршрута;
+- координаты остановки берутся из точки маршрута;
+- `estimatedArrivalTime` - время прохождения/начала стоянки;
+- `estimatedDepartureTime` - конец стоянки, если пользователь ввел длительность;
+- если `estimatedDepartureTime == null`, прогноз строится на одну временную координату.
+
+Файл: `feature/route/edit/RouteEditViewModel.kt`
+
+```kotlin
+fun onStopPointToggle(index: Int, isStop: Boolean) {
+    val state = _uiState.value
+    if (index !in state.geometryPoints.indices) return
+    val nextStops = if (isStop) {
+        state.stopPointIndexes + index
+    } else {
+        state.stopPointIndexes - index
+    }
+
+    _uiState.value = state.copy(
+        stopPointIndexes = nextStops,
+        stopArrivalTimes = if (isStop) state.stopArrivalTimes else state.stopArrivalTimes - index,
+        stopDurationHourTexts = if (isStop) {
+            state.stopDurationHourTexts + (index to state.stopDurationHourTexts[index].orEmpty())
+        } else {
+            state.stopDurationHourTexts - index
+        }
+    )
+}
+```
+
+Пояснение:
+
+- остановка хранится не отдельной произвольной координатой, а индексом точки маршрута;
+- при снятии галочки очищаются время и длительность этой остановки;
+- так нельзя случайно создать остановку, не лежащую на маршруте.
+
+При сохранении остановки сопоставляются с точками линии маршрута:
+
+```kotlin
+private suspend fun syncStopWaypoints(
+    routeId: String,
+    oldGeometry: List<GeoPoint>,
+    newGeometry: List<GeoPoint>,
+    stopPointIndexes: Set<Int>,
+    timesByIndex: Map<Int, StopTimes>,
+    existingWaypoints: List<Waypoint>
+): Set<Int> {
+    val validStopIndexes = stopPointIndexes
+        .filter { index -> index in newGeometry.indices }
+        .sorted()
+    val existingByOldPointIndex = existingWaypoints.byNearestRoutePoint(oldGeometry.ifEmpty { newGeometry })
+    val existingByNewPointIndex = existingWaypoints.byNearestRoutePoint(newGeometry)
+    val savedIds = mutableSetOf<String>()
+
+    validStopIndexes.forEachIndexed { stopOrder, routePointIndex ->
+        val point = newGeometry[routePointIndex]
+        val existing = listOfNotNull(
+            existingByNewPointIndex[routePointIndex],
+            existingByOldPointIndex[routePointIndex]
+        ).firstOrNull()
+        val stopTimes = timesByIndex[routePointIndex]
+        val waypoint = existing?.copy(
+            latitude = point.latitude,
+            longitude = point.longitude,
+            estimatedArrivalTime = stopTimes?.arrivalTime,
+            estimatedDepartureTime = stopTimes?.departureTime,
+            orderIndex = stopOrder
+        ) ?: Waypoint(...)
+
+        val saved = waypointsRepository.upsertWaypoint(waypoint)
+        savedIds += saved.id
+    }
+
+    existingWaypoints
+        .filterNot { waypoint -> waypoint.id in savedIds }
+        .forEach { waypoint -> waypointsRepository.deleteWaypoint(routeId, waypoint.id) }
+}
+```
+
+Пояснение:
+
+- при редактировании геометрии старые остановки не теряются;
+- существующая остановка ищется по ближайшей старой/новой точке маршрута;
+- лишние остановки удаляются, если пользователь снял галочку или удалил точку маршрута;
+- `orderIndex` остановок нормализуется по порядку маршрута.
+
+### 11. Выбор даты, времени и длительности стоянки
+
+Для времени прохождения используется двухшаговый выбор: сначала `DatePicker`, потом нативный Android `TimePicker`. Это удобнее ручного ввода и уменьшает ошибки формата.
+
+Файл: `feature/route/edit/RouteEditScreen.kt`
+
+```kotlin
+if (showArrivalDialog) {
+    StopArrivalDateDialog(
+        initialTime = arrivalTime,
+        onDismiss = { showArrivalDialog = false },
+        onConfirm = { dateMillis ->
+            selectedDateMillis = dateMillis
+            showArrivalDialog = false
+            showArrivalTimeDialog = true
+        }
+    )
+}
+```
+
+Нативный выбор времени:
+
+```kotlin
+AndroidView(
+    factory = { context ->
+        TimePicker(
+            ContextThemeWrapper(
+                context,
+                R.style.WidgetMyApplicationSpinnerTimePicker
+            )
+        ).apply {
+            setIs24HourView(true)
+            hour = selectedHour
+            minute = selectedMinute
+            setOnTimeChangedListener { _, hourOfDay, selected ->
+                selectedHour = hourOfDay
+                selectedMinute = selected
+            }
+        }
+    }
+)
+```
+
+Пояснение:
+
+- дата выбирается календарем Material 3;
+- время выбирается системным Android-компонентом;
+- стиль `WidgetMyApplicationSpinnerTimePicker` просит spinner-режим, где он поддерживается системой;
+- длительность стоянки вводится отдельной кнопкой в часах: `8`, `2.5`, `1,5`.
+
+### 12. Прогноз на точку и на диапазон
+
+Если у остановки заполнено только `estimatedArrivalTime`, клиент просит прогноз на одну временную координату. Если заполнены `estimatedArrivalTime` и `estimatedDepartureTime`, backend возвращает прогноз по диапазону стоянки.
+
+Файл: `data/remote/BackendMappers.kt`
+
+```kotlin
+fun List<Waypoint>.toForecastRequestDto(now: Long = System.currentTimeMillis()): ForecastByWaypointsRequestDto {
+    return ForecastByWaypointsRequestDto(
+        waypoints = sortedBy { waypoint -> waypoint.orderIndex }
+            .map { waypoint ->
+                ForecastWaypointRequestDto(
+                    clientWaypointId = waypoint.id,
+                    latitude = waypoint.latitude,
+                    longitude = waypoint.longitude,
+                    pointName = waypoint.pointName,
+                    estimatedArrivalTime = BackendTime.formatMillis(waypoint.estimatedArrivalTime ?: now),
+                    estimatedDepartureTime = waypoint.estimatedDepartureTime?.let(BackendTime::formatMillis),
+                    orderIndex = waypoint.orderIndex
+                )
+            }
+    )
+}
+```
+
+DTO прогноза поддерживает поля диапазона:
+
+```kotlin
+data class WeatherForecast(
+    val forecastTime: Long,
+    val forecastWindowStart: Long? = null,
+    val forecastWindowEnd: Long? = null,
+    val worstForecastTime: Long? = null,
+    val temperatureMinC: Double? = null,
+    val temperatureMaxC: Double? = null,
+    val windSpeedMinMs: Double? = null,
+    val windSpeedMaxMs: Double? = null,
+    val coverageWarning: String? = null
+)
+```
+
+Пояснение:
+
+- UI может показать диапазон температуры и ветра;
+- `worstForecastTime` нужен для отдельной карточки "проблема ожидается в это время";
+- `coverageWarning` выводится пользователю, если backend не смог покрыть весь интервал.
+
+### 13. Погодные индикаторы на карте
+
+Главная карта показывает маршрут и остановки. Если прогноз благоприятный, маркер остается обычным. Если статус `ATTENTION` или `DANGEROUS`, marker icon получает визуальный погодный индикатор.
+
+Файл: `feature/map/home/MapHomeScreen.kt`
+
+```kotlin
+val selectedMarkers = remember(selected.waypoints) {
+    selected.waypoints.map { waypoint ->
+        OsmRouteMarker(
+            id = waypoint.id,
+            latitude = waypoint.latitude,
+            longitude = waypoint.longitude,
+            title = waypoint.title,
+            status = waypoint.status
+        )
+    }
+}
+
+OsmRouteMap(
+    route = selected.route,
+    markers = selectedMarkers,
+    focusedMarkerId = uiState.focusedWaypointId,
+    onMarkerClick = { waypointId ->
+        onOpenWaypointForecast(selected.route.id, waypointId)
+    }
+)
+```
+
+Пояснение:
+
+- прогноз остановки открывается прямо с карты;
+- карта не рисует лишний warning для благоприятного прогноза;
+- статус берется из последнего сохраненного агрегированного прогноза.
+
+### 14. Offline-first прогноз и fallback
 
 Прогноз хранится локально. Если backend недоступен, приложение не должно очищать последний прогноз.
 
@@ -592,7 +871,7 @@ private suspend fun refreshFromBackendIfAvailable(routeId: String): List<Waypoin
 - при ошибке возвращается последний сохраненный прогноз;
 - пользователь видит stale/message, но экран не ломается.
 
-### 11. Partial-data прогноз
+### 15. Partial-data прогноз
 
 Backend может вернуть прогноз без части полей. Android не падает, а помечает forecast как неполный.
 
@@ -626,9 +905,9 @@ fun WaypointForecastBundle.hasPartialData(): Boolean {
 - UI может показать предупреждение вместо crash;
 - важная стабильность для интеграционного этапа.
 
-### 12. Sync snapshot без прогнозов
+### 16. Sync snapshot без прогнозов
 
-Синхронизация переносит маршруты и точки. Прогнозы не синхронизируются, потому что они быстро устаревают и пересчитываются по требованию.
+Синхронизация переносит маршруты и остановки. Прогнозы не синхронизируются, потому что они быстро устаревают и пересчитываются по требованию.
 
 Файл: `data/sync/BackendSyncRepository.kt`
 
@@ -656,7 +935,7 @@ private fun RouteBackupSnapshot.withoutForecasts(): RouteBackupSnapshot {
 - backend sync forecast не хранит;
 - это уменьшает payload и исключает перенос устаревшей погоды между устройствами.
 
-### 13. Выбор sync-действия
+### 17. Выбор sync-действия
 
 Перед sync приложение сравнивает локальный и удаленный snapshot summary.
 
@@ -676,7 +955,7 @@ val action = if (pendingDeletes.isNotEmpty()) {
 - если удалений нет, решение принимает `SyncPlanResolver`;
 - для учебного проекта конфликтный merge UI не реализован, конфликт показывается сообщением.
 
-### 14. Backup import и сохранение порядка точек
+### 18. Backup import и сохранение порядка точек
 
 При импорте backup точки сортируются по `orderIndex`, затем индексы нормализуются. Это защищает UI от поврежденного или старого JSON.
 
@@ -701,7 +980,7 @@ waypointDao.upsertAll(normalizedWaypoints.map { waypoint -> waypoint.toEntity() 
 - после импорта порядок всегда становится `0, 1, 2...`;
 - forecast сохраняется после нормализации, чтобы не привязаться к неправильной точке.
 
-### 15. BuildConfig для backend URL
+### 19. BuildConfig для backend URL
 
 Debug-сборка использует emulator alias `10.0.2.2`. Release-сборка получает URL через Gradle property.
 
@@ -775,13 +1054,14 @@ Guest mode создает локальный профиль через `GuestSes
 5. `RoutesRepository` сохраняет маршрут в Room.
 6. ViewModel помечает, что главная карта должна обновиться при back.
 
-### Ключевые точки
+### Точки маршрута и остановки
 
-1. `WaypointsListViewModel` грузит точки маршрута.
-2. Можно выбрать точку, фокусировать ее на карте, менять порядок, удалять.
-3. `WaypointEditViewModel` создает или редактирует точку.
-4. Координаты также валидируются через `CoordinateInputParser`.
-5. Сохранение точки помечает home map на обновление.
+1. Основной сценарий редактирования находится в `RouteEditViewModel`.
+2. Пользователь добавляет точки маршрута на карте или вручную по координатам.
+3. Любую точку маршрута можно отметить как остановку.
+4. Для остановки можно выбрать дату/время прохождения и длительность стоянки.
+5. При сохранении остановки сохраняются в `waypoints`, а лишние старые остановки удаляются.
+6. `WaypointsListViewModel` остается экраном просмотра/фокуса остановок и перехода к прогнозу.
 
 ### Прогноз
 
@@ -789,10 +1069,11 @@ Guest mode создает локальный профиль через `GuestSes
 2. Use case идет в `WeatherRepository`.
 3. `RoomWeatherRepository` выбирает режим:
    - account user + backend доступен - запрос в backend forecast endpoint;
-   - guest/debug/fallback - mock forecast contract.
+   - guest/fallback/demo - mock forecast contract.
 4. Полученный прогноз сохраняется в Room.
 5. `RouteWeatherSummaryBuilder` строит итоговую сводку по маршруту.
 6. `WeatherDetailsViewModel` показывает детализацию по конкретной точке.
+7. Если у остановки есть `estimatedDepartureTime`, backend строит прогноз по диапазону стоянки.
 
 Backend может вернуть неполные погодные поля. Это не считается crash-ситуацией: `WeatherForecast` допускает nullable-поля, а UI показывает partial-data сообщение.
 
@@ -853,9 +1134,9 @@ app/src/androidTest/
 | Файл | Роль |
 | --- | --- |
 | `model/Route.kt` | `Route`, `GeoPoint`, `RouteType`. Основная модель маршрута, геометрии и типа маршрута. |
-| `model/Waypoint.kt` | Ключевая точка маршрута: координаты, имя, ETA, порядок. |
-| `model/WeatherForecast.kt` | Погодный прогноз по точке. Поддерживает nullable weather fields и partial-data состояние. |
-| `model/WaypointForecastBundle.kt` | Набор прогнозов по точке: source forecasts, aggregated forecast, stale/message flags. |
+| `model/Waypoint.kt` | Остановка маршрута: координаты из точки маршрута, имя, время прохождения, конец стоянки, порядок. |
+| `model/WeatherForecast.kt` | Погодный прогноз по остановке. Поддерживает nullable weather fields, partial-data, window forecast и warning покрытия диапазона. |
+| `model/WaypointForecastBundle.kt` | Набор прогнозов по остановке: source forecasts, aggregated forecast, stale/message flags. |
 | `model/UserProfile.kt` | Профиль пользователя и timestamp последней sync. |
 
 ## Core layer
@@ -882,20 +1163,20 @@ app/src/androidTest/
 
 | Файл | Роль |
 | --- | --- |
-| `data/local/db/AppDatabase.kt` | Room database. Версия 8. Содержит migrations 1-8. |
+| `data/local/db/AppDatabase.kt` | Room database. Версия 9. Содержит migrations 1-9. |
 | `data/local/db/entity/RouteEntity.kt` | Таблица `routes`. Хранит route fields, geometry, remote metadata. |
-| `data/local/db/entity/WaypointEntity.kt` | Таблица `waypoints`. Привязана к route id. |
-| `data/local/db/entity/WeatherForecastEntity.kt` | Таблица `weather_forecasts`. Привязана к waypoint id, удаляется cascade. |
+| `data/local/db/entity/WaypointEntity.kt` | Таблица `waypoints`. Хранит остановки route id + arrival/departure time. |
+| `data/local/db/entity/WeatherForecastEntity.kt` | Таблица `weather_forecasts`. Хранит source/aggregated forecast, ranges, worst time, coverage warning. |
 | `data/local/db/entity/UserProfileEntity.kt` | Таблица `user_profiles`. Локальная копия профиля. |
 | `data/local/db/entity/RouteDeletionEntity.kt` | Таблица `route_deletions`. Tombstones для sync удалений. |
 | `data/local/db/dao/RouteDao.kt` | SQL для маршрутов. |
-| `data/local/db/dao/WaypointDao.kt` | SQL для ключевых точек. |
+| `data/local/db/dao/WaypointDao.kt` | SQL для остановок маршрута. |
 | `data/local/db/dao/WeatherForecastDao.kt` | SQL для прогнозов. |
 | `data/local/db/dao/UserProfileDao.kt` | SQL для профилей. |
 | `data/local/db/dao/RouteDeletionDao.kt` | SQL для tombstones удаленных маршрутов. |
 | `data/local/db/converter/GeoPointListConverter.kt` | TypeConverter для списка `GeoPoint` в geometry маршрута. |
 | `data/local/db/mapper/DomainMappers.kt` | Маппинг entity <-> domain model. |
-| `data/local/seed/DemoSeedInitializer.kt` | Создает demo маршруты при первом запуске, если включен флаг demo data. |
+| `data/local/seed/DemoSeedInitializer.kt` | Создает demo маршруты только после включения примеров кнопкой/настройкой. |
 
 ## Data layer: routes and waypoints
 
@@ -904,15 +1185,15 @@ app/src/androidTest/
 | `data/routes/RoutesRepository.kt` | Контракт CRUD маршрутов. |
 | `data/routes/RoomRoutesRepository.kt` | Реализация через Room. Также вызывает demo seed при необходимости. |
 | `data/routes/FakeRoutesRepository.kt` | Fake routes для unit-тестов. |
-| `data/waypoints/WaypointsRepository.kt` | Контракт CRUD ключевых точек. |
-| `data/waypoints/RoomWaypointsRepository.kt` | Реализация через Room. Управляет order index и связью с route. |
-| `data/waypoints/FakeWaypointsRepository.kt` | Fake waypoints для unit-тестов. |
+| `data/waypoints/WaypointsRepository.kt` | Контракт CRUD остановок маршрута. |
+| `data/waypoints/RoomWaypointsRepository.kt` | Реализация через Room. Управляет order index, arrival/departure time и связью с route. |
+| `data/waypoints/FakeWaypointsRepository.kt` | Fake stops/waypoints для unit-тестов. |
 
 ## Data layer: settings
 
 | Файл | Роль |
 | --- | --- |
-| `data/settings/AppSettings.kt` | Модель настроек: первый запуск, demo data, imperial units, mock forecast mode. |
+| `data/settings/AppSettings.kt` | Модель настроек: demo data, imperial units, mock forecast mode. |
 | `data/settings/SettingsRepository.kt` | Контракт настроек. |
 | `data/settings/DataStoreSettingsRepository.kt` | Реализация через DataStore Preferences. |
 
@@ -941,7 +1222,7 @@ app/src/androidTest/
 | `data/weather/RoomWeatherRepository.kt` | Основная реализация. Читает/пишет Room, выбирает backend или mock источник. |
 | `data/weather/remote/BackendForecastDataSource.kt` | Тонкий wrapper вокруг `ForecastApi`. |
 | `data/weather/contract/WeatherForecastContract.kt` | Внутренний contract для mock/backend weather data shape. |
-| `data/weather/mock/MockWeatherContractFactory.kt` | Генерация demo-прогнозов для разных сценариев. |
+| `data/weather/mock/MockWeatherContractFactory.kt` | Генерация demo-прогнозов для одиночного времени и диапазона стоянки. |
 | `data/mock/MockForecastMode.kt` | Режимы mock forecast: auto/error/empty и т.п. |
 | `data/mock/MockScenarioCatalog.kt` | Каталог demo маршрутов и погодных сценариев. |
 
@@ -975,8 +1256,8 @@ app/src/androidTest/
 | `domain/route/RouteDistanceCalculator.kt` | Расчет длины маршрута по списку `GeoPoint`. |
 | `domain/validation/CoordinateInputParser.kt` | Единая валидация широты/долготы и сборка `GeoPoint`. |
 | `domain/sync/RouteSyncPendingResolver.kt` | Проверяет, есть ли у route/snapshot изменения после last sync. |
-| `domain/usecase/GetRoutesWithWaypointCountUseCase.kt` | Собирает маршруты с количеством точек. |
-| `domain/usecase/RouteWithWaypointCount.kt` | DTO для route list UI. |
+| `domain/usecase/GetRoutesWithWaypointCountUseCase.kt` | Собирает маршруты с количеством остановок. |
+| `domain/usecase/RouteWithWaypointCount.kt` | DTO для route list UI с количеством остановок. |
 | `domain/usecase/GetRouteWeatherSummaryUseCase.kt` | Загружает прогнозы по маршруту и строит summary. |
 | `domain/usecase/GetWaypointForecastBundleUseCase.kt` | Загружает forecast bundle по waypoint id. |
 | `domain/usecase/RefreshRouteForecastUseCase.kt` | Обновляет прогноз маршрута. |
@@ -1037,31 +1318,31 @@ app/src/androidTest/
 | `feature/route/details/RouteDetailsScreen.kt` | Карточка маршрута: данные, прогноз, переходы. |
 | `feature/route/details/RouteDetailsUiState.kt` | Состояние карточки маршрута. |
 | `feature/route/details/RouteDetailsViewModel.kt` | Загрузка route details, request forecast, map refresh flag. |
-| `feature/route/edit/RouteEditScreen.kt` | UI редактирования маршрута и геометрии. |
-| `feature/route/edit/RouteEditUiState.kt` | Состояние формы маршрута. |
-| `feature/route/edit/RouteEditViewModel.kt` | CRUD геометрии, route validation, save. |
+| `feature/route/edit/RouteEditScreen.kt` | UI редактирования маршрута, геометрии, остановок, даты/времени и длительности стоянки. |
+| `feature/route/edit/RouteEditUiState.kt` | Состояние формы маршрута, выбранной точки, stop indexes, arrival times и duration texts. |
+| `feature/route/edit/RouteEditViewModel.kt` | CRUD геометрии, route validation, sync остановок с waypoints, save. |
 
-### Waypoints
+### Stops / waypoints
 
 | Файл | Роль |
 | --- | --- |
-| `feature/waypoints/list/WaypointsListScreen.kt` | Список точек маршрута и карта контекста. |
-| `feature/waypoints/list/WaypointsListUiState.kt` | Состояние списка точек. |
-| `feature/waypoints/list/WaypointsListViewModel.kt` | Загрузка, delete, reorder, select/focus waypoint. |
-| `feature/waypoints/edit/WaypointEditScreen.kt` | Форма создания/редактирования точки и выбор координат на карте. |
-| `feature/waypoints/edit/WaypointEditUiState.kt` | Состояние формы точки. |
-| `feature/waypoints/edit/WaypointEditViewModel.kt` | Валидация, ETA, save waypoint. |
+| `feature/waypoints/list/WaypointsListScreen.kt` | Список остановок маршрута, карта контекста, фокус на остановке, переход к прогнозу. |
+| `feature/waypoints/list/WaypointsListUiState.kt` | Состояние списка остановок. |
+| `feature/waypoints/list/WaypointsListViewModel.kt` | Загрузка, delete, select/focus stop, weather navigation flag. |
+| `feature/waypoints/edit/WaypointEditScreen.kt` | Дополнительная форма правки имени/ETA остановки. Основное создание остановок теперь идет из `RouteEditScreen`. |
+| `feature/waypoints/edit/WaypointEditUiState.kt` | Состояние формы остановки. |
+| `feature/waypoints/edit/WaypointEditViewModel.kt` | Валидация имени/ETA, save waypoint. |
 
 ### Weather
 
 | Файл | Роль |
 | --- | --- |
-| `feature/weather/route/RouteForecastScreen.kt` | Прогноз по всем точкам маршрута. |
+| `feature/weather/route/RouteForecastScreen.kt` | Прогноз по всем остановкам маршрута. |
 | `feature/weather/route/RouteForecastUiState.kt` | Состояние route forecast screen. |
 | `feature/weather/route/RouteForecastViewModel.kt` | Загрузка/обновление прогноза маршрута. |
-| `feature/weather/details/WeatherDetailsScreen.kt` | Детализация прогноза одной точки. |
+| `feature/weather/details/WeatherDetailsScreen.kt` | Детализация прогноза одной остановки. |
 | `feature/weather/details/WeatherDetailsUiState.kt` | Состояние weather details. |
-| `feature/weather/details/WeatherDetailsViewModel.kt` | Загрузка forecast bundle одной точки. |
+| `feature/weather/details/WeatherDetailsViewModel.kt` | Загрузка forecast bundle одной остановки. |
 
 ### Account and settings
 
@@ -1120,15 +1401,15 @@ Map home читает эти значения только на `ON_RESUME` и �
 Room database:
 
 - имя файла: `route_planner.db`;
-- версия: `8`;
+- версия: `9`;
 - `exportSchema = false`;
-- миграции: `1 -> 2`, `2 -> 3`, `3 -> 4`, `4 -> 5`, `5 -> 6`, `6 -> 7`, `7 -> 8`.
+- миграции: `1 -> 2`, `2 -> 3`, `3 -> 4`, `4 -> 5`, `5 -> 6`, `6 -> 7`, `7 -> 8`, `8 -> 9`.
 
 Таблицы:
 
 - `user_profiles` - локальные профили;
 - `routes` - маршруты;
-- `waypoints` - ключевые точки;
+- `waypoints` - остановки маршрута;
 - `weather_forecasts` - прогнозы;
 - `route_deletions` - tombstones для sync удалений.
 
@@ -1136,7 +1417,7 @@ Room database:
 
 - route -> waypoints: один ко многим;
 - waypoint -> forecasts: один ко многим;
-- forecast удаляется cascade при удалении waypoint;
+- forecast удаляется cascade при удалении остановки;
 - route deletion хранит `clientRouteId`, `remoteRouteId`, timestamps.
 
 ## Backend integration
@@ -1176,7 +1457,7 @@ OkHttp добавляет bearer token из `AuthSessionStore`. Logging intercep
 - backend-ошибка прогноза не должна удалять последний удачный прогноз;
 - guest mode не требует backend;
 - account mode использует backend forecast, если есть активный не-гостевой пользователь;
-- sync переносит маршруты и точки, но не переносит прогнозы;
+- sync переносит маршруты и остановки, но не переносит прогнозы;
 - прогнозы пересчитываются по требованию и кэшируются локально.
 
 Почему прогнозы не sync-ятся:
@@ -1309,16 +1590,16 @@ Instrumented-тесты лежат в `app/src/androidTest`.
 | --- | --- |
 | `BackendAuthRepositoryTest.kt` | Login/register/session behavior backend auth repository. |
 | `FakeAuthRepositoryTest.kt` | Fake auth behavior. |
-| `RouteBackupJsonCodecTest.kt` | Backup JSON encode/decode. |
+| `RouteBackupJsonCodecTest.kt` | Backup JSON encode/decode, включая departure time и forecast window поля. |
 | `MockScenarioCatalogTest.kt` | Demo scenarios. |
-| `BackendMappersTest.kt` | Backend DTO <-> domain mapping. |
+| `BackendMappersTest.kt` | Backend DTO <-> domain mapping, включая forecast ranges и coverage warning. |
 | `BackendSyncErrorMessagesTest.kt` | Сообщения sync ошибок. |
-| `BackendSyncMappersTest.kt` | Local snapshot -> sync DTO mapping. |
+| `BackendSyncMappersTest.kt` | Local snapshot -> sync DTO mapping, включая `estimatedDepartureTime`. |
 | `BackendSyncRepositoryTest.kt` | Sync repository behavior. |
 | `SyncPlanResolverTest.kt` | Upload/download/no changes decision. |
 | `RoomWeatherRepositoryTest.kt` | Weather repository fallback/backend/mock logic. |
-| `MockWeatherContractFactoryTest.kt` | Mock weather data generation. |
-| `BackendForecastDataSourceTest.kt` | Forecast backend source. |
+| `MockWeatherContractFactoryTest.kt` | Mock weather data generation for point/range scenarios. |
+| `BackendForecastDataSourceTest.kt` | Forecast backend source, request arrival/departure mapping. |
 | `RouteDistanceCalculatorTest.kt` | Расчет расстояния. |
 | `RouteSyncPendingResolverTest.kt` | Pending sync timestamp logic. |
 | `GetRoutesWithWaypointCountUseCaseTest.kt` | Route count use case. |
@@ -1328,7 +1609,7 @@ Instrumented-тесты лежат в `app/src/androidTest`.
 | `WeatherStatusExplainerTest.kt` | Human-readable weather explanations. |
 | `AccountViewModelTest.kt` | Account screen state, sync, backup. |
 | `MapHomeViewModelTest.kt` | Main map screen state. |
-| `RouteEditViewModelTest.kt` | Route edit validation/save. |
+| `RouteEditViewModelTest.kt` | Route edit validation/save, stop checkbox, stop duration and departure time. |
 | `RoutesListViewModelTest.kt` | Routes list CRUD. |
 | `SplashViewModelTest.kt` | Session check navigation. |
 | `WaypointEditViewModelTest.kt` | Waypoint edit validation/save. |
@@ -1358,6 +1639,9 @@ Instrumented-тесты лежат в `app/src/androidTest`.
 ## Что важно не ломать
 
 - Не пересоздавать карту без причины. Home map reload должен происходить только при изменениях.
+- Не хранить остановки как произвольные координаты вне маршрута. Остановка должна быть привязана к точке маршрута.
+- Не сбрасывать `estimatedDepartureTime` при редактировании геометрии маршрута.
+- Не терять `forecastWindowStart/End`, `worstForecastTime` и `coverageWarning` при backup/sync mapping.
 - Не удалять последний прогноз при ошибке backend.
 - Не делать sync для guest user.
 - Не сохранять token в обычные preferences.
@@ -1388,7 +1672,7 @@ Instrumented-тесты лежат в `app/src/androidTest`.
 
 1. Запуск без backend, вход гостем.
 2. Создать маршрут, добавить геометрию, сохранить.
-3. Добавить 3-5 ключевых точек.
+3. Добавить 3-5 точек маршрута и отметить часть из них как остановки.
 4. Открыть маршрут на главной карте.
 5. Быстро походить: account/settings/routes/back.
 6. Обновить прогноз в guest mode.
