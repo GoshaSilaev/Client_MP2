@@ -321,7 +321,7 @@ private fun RouteCompactCard(
         ) {
             MetricBadge(if (isSelected) "Выбран на карте" else "Доступен")
             MetricBadge(if (item.isPendingSync) "Ждет синхронизации" else "Синхронизирован")
-            MetricBadge("${item.route.geometry.size} опорных")
+            MetricBadge("Точек: ${item.route.geometry.size}")
             if (item.isWeatherStale) {
                 MetricBadge("Прогноз устарел")
             }

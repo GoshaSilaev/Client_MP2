@@ -7,11 +7,13 @@ import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.domain.route.RouteDistanceCalculator
 import com.example.myapplication.domain.validation.CoordinateInputParser
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.Waypoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +22,8 @@ import kotlinx.coroutines.launch
 class RouteEditViewModel(
     private val routeId: String,
     private val authRepository: AuthRepository = AppContainer.authRepository,
-    private val routesRepository: RoutesRepository = AppContainer.routesRepository
+    private val routesRepository: RoutesRepository = AppContainer.routesRepository,
+    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
 ) : ViewModel() {
 
     private var loadedRoute: Route? = null
@@ -49,15 +52,14 @@ class RouteEditViewModel(
                 return@launch
             }
 
-            runCatching { routesRepository.getRouteById(userId, routeId) }
-                .onSuccess { route ->
-                    if (route == null) {
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            errorMessage = "Маршрут не найден"
-                        )
-                        return@onSuccess
-                    }
+            runCatching {
+                val route = routesRepository.getRouteById(userId, routeId)
+                    ?: throw IllegalStateException("Маршрут не найден")
+                val waypoints = waypointsRepository.getWaypoints(routeId)
+                route to waypoints
+            }
+                .onSuccess { result ->
+                    val (route, waypoints) = result
                     loadedRoute = route
                     val recalculatedDistance = RouteDistanceCalculator.calculateTotalDistanceKm(route.geometry)
                     _uiState.value = _uiState.value.copy(
@@ -66,6 +68,7 @@ class RouteEditViewModel(
                         routeNameError = null,
                         routeType = route.routeType,
                         geometryPoints = route.geometry,
+                        stopPointIndexes = route.geometry.toStopPointIndexes(waypoints),
                         selectedGeometryPointIndex = null,
                         geometryPointCount = route.geometry.size,
                         totalDistanceKm = recalculatedDistance,
@@ -185,7 +188,7 @@ class RouteEditViewModel(
         val updatedPoints = _uiState.value.geometryPoints + point
         updateGeometryState(
             points = updatedPoints,
-            infoMessage = "Опорная точка добавлена с карты",
+            infoMessage = "Точка маршрута добавлена с карты",
             selectedIndex = updatedPoints.lastIndex,
             syncInputToSelected = true
         )
@@ -199,7 +202,7 @@ class RouteEditViewModel(
         }
         updateGeometryState(
             points = updatedPoints,
-            infoMessage = "Опорная точка обновлена на карте",
+            infoMessage = "Точка маршрута обновлена на карте",
             selectedIndex = index,
             syncInputToSelected = true
         )
@@ -215,7 +218,26 @@ class RouteEditViewModel(
             newPointLongitudeText = point.longitude.toString(),
             newPointLatitudeError = null,
             newPointLongitudeError = null,
-            infoMessage = "Выбрана опорная точка ${index + 1}",
+            infoMessage = "Выбрана точка маршрута ${index + 1}",
+            errorMessage = null
+        )
+    }
+
+    fun onStopPointToggle(index: Int, isStop: Boolean) {
+        val state = _uiState.value
+        if (index !in state.geometryPoints.indices) return
+        val nextStops = if (isStop) {
+            state.stopPointIndexes + index
+        } else {
+            state.stopPointIndexes - index
+        }
+        _uiState.value = state.copy(
+            stopPointIndexes = nextStops,
+            infoMessage = if (isStop) {
+                "Точка ${index + 1} отмечена как остановка"
+            } else {
+                "Точка ${index + 1} больше не остановка"
+            },
             errorMessage = null
         )
     }
@@ -234,6 +256,7 @@ class RouteEditViewModel(
         updateGeometryState(
             points = updatedPoints,
             infoMessage = "Точка удалена",
+            stopPointIndexes = state.stopPointIndexes.shiftAfterRemove(index),
             selectedIndex = selectedIndex,
             syncInputToSelected = selectedIndex != null,
             clearInput = selectedIndex == null
@@ -252,6 +275,7 @@ class RouteEditViewModel(
         updateGeometryState(
             points = emptyList(),
             infoMessage = "Маршрут очищен",
+            stopPointIndexes = emptySet(),
             clearInput = true,
             selectedIndex = null
         )
@@ -288,7 +312,7 @@ class RouteEditViewModel(
                     ?: routesRepository.getRouteById(userId, routeId)
                     ?: throw IllegalStateException("Маршрут не найден")
                 val recalculatedDistance = RouteDistanceCalculator.calculateTotalDistanceKm(state.geometryPoints)
-                routesRepository.updateRoute(
+                val updated = routesRepository.updateRoute(
                     existing.copy(
                         routeName = state.routeName.trim(),
                         routeType = state.routeType,
@@ -296,7 +320,17 @@ class RouteEditViewModel(
                         totalDistance = recalculatedDistance
                     )
                 )
-            }.onSuccess { updated ->
+                val waypoints = waypointsRepository.getWaypoints(routeId)
+                val savedStopIndexes = syncStopWaypoints(
+                    routeId = routeId,
+                    oldGeometry = existing.geometry,
+                    newGeometry = updated.geometry,
+                    stopPointIndexes = state.stopPointIndexes,
+                    existingWaypoints = waypoints
+                )
+                updated to savedStopIndexes
+            }.onSuccess { result ->
+                val (updated, savedStopIndexes) = result
                 loadedRoute = updated
                 val selectedIndex = state.selectedGeometryPointIndex
                     ?.takeIf { index -> index in updated.geometry.indices }
@@ -305,6 +339,7 @@ class RouteEditViewModel(
                     routeName = updated.routeName,
                     routeType = updated.routeType,
                     geometryPoints = updated.geometry,
+                    stopPointIndexes = savedStopIndexes,
                     selectedGeometryPointIndex = selectedIndex,
                     geometryPointCount = updated.geometry.size,
                     totalDistanceKm = updated.totalDistance,
@@ -325,6 +360,7 @@ class RouteEditViewModel(
     private fun updateGeometryState(
         points: List<GeoPoint>,
         infoMessage: String,
+        stopPointIndexes: Set<Int> = _uiState.value.stopPointIndexes,
         clearInput: Boolean = false,
         selectedIndex: Int? = _uiState.value.selectedGeometryPointIndex,
         syncInputToSelected: Boolean = false
@@ -335,6 +371,7 @@ class RouteEditViewModel(
         val selectedPoint = resolvedSelectedIndex?.let(points::get)
         _uiState.value = state.copy(
             geometryPoints = points,
+            stopPointIndexes = stopPointIndexes.filter { index -> index in points.indices }.toSet(),
             selectedGeometryPointIndex = resolvedSelectedIndex,
             geometryPointCount = points.size,
             totalDistanceKm = distance,
@@ -368,10 +405,108 @@ class RouteEditViewModel(
 
         updateGeometryState(
             points = updatedPoints,
-            infoMessage = "Порядок опорных точек обновлен",
+            infoMessage = "Порядок точек маршрута обновлен",
+            stopPointIndexes = state.stopPointIndexes.swap(index, targetIndex),
             selectedIndex = targetIndex,
             syncInputToSelected = true
         )
+    }
+
+    private suspend fun syncStopWaypoints(
+        routeId: String,
+        oldGeometry: List<GeoPoint>,
+        newGeometry: List<GeoPoint>,
+        stopPointIndexes: Set<Int>,
+        existingWaypoints: List<Waypoint>
+    ): Set<Int> {
+        val validStopIndexes = stopPointIndexes
+            .filter { index -> index in newGeometry.indices }
+            .sorted()
+        val existingByOldPointIndex = existingWaypoints.byNearestRoutePoint(oldGeometry.ifEmpty { newGeometry })
+        val existingByNewPointIndex = existingWaypoints.byNearestRoutePoint(newGeometry)
+        val savedIds = mutableSetOf<String>()
+        val now = System.currentTimeMillis()
+
+        validStopIndexes.forEachIndexed { stopOrder, routePointIndex ->
+            val point = newGeometry[routePointIndex]
+            val existing = listOfNotNull(
+                existingByNewPointIndex[routePointIndex],
+                existingByOldPointIndex[routePointIndex]
+            ).firstOrNull { waypoint -> waypoint.id !in savedIds }
+            val waypoint = existing?.copy(
+                latitude = point.latitude,
+                longitude = point.longitude,
+                pointName = existing.pointName.ifBlank { "Точка ${routePointIndex + 1}" },
+                orderIndex = stopOrder
+            ) ?: Waypoint(
+                id = "wp-$routeId-$routePointIndex-$now",
+                routeId = routeId,
+                latitude = point.latitude,
+                longitude = point.longitude,
+                pointName = "Точка ${routePointIndex + 1}",
+                estimatedArrivalTime = now + (stopOrder + 1) * 3_600_000L,
+                orderIndex = stopOrder
+            )
+            val saved = waypointsRepository.upsertWaypoint(waypoint)
+            savedIds += saved.id
+        }
+
+        existingWaypoints
+            .filterNot { waypoint -> waypoint.id in savedIds }
+            .forEach { waypoint -> waypointsRepository.deleteWaypoint(routeId, waypoint.id) }
+
+        return validStopIndexes.toSet()
+    }
+
+    private fun List<GeoPoint>.toStopPointIndexes(waypoints: List<Waypoint>): Set<Int> {
+        if (isEmpty()) return emptySet()
+        return waypoints.mapNotNull { waypoint ->
+            nearestPointIndex(GeoPoint(waypoint.latitude, waypoint.longitude), this)
+        }.toSet()
+    }
+
+    private fun List<Waypoint>.byNearestRoutePoint(geometry: List<GeoPoint>): Map<Int, Waypoint> {
+        if (geometry.isEmpty()) return emptyMap()
+        val usedIndexes = mutableSetOf<Int>()
+        return sortedBy { waypoint -> waypoint.orderIndex }
+            .mapNotNull { waypoint ->
+                val index = nearestPointIndex(GeoPoint(waypoint.latitude, waypoint.longitude), geometry)
+                    ?.takeIf { it !in usedIndexes }
+                    ?: return@mapNotNull null
+                usedIndexes += index
+                index to waypoint
+            }
+            .toMap()
+    }
+
+    private fun nearestPointIndex(point: GeoPoint, geometry: List<GeoPoint>): Int? {
+        if (geometry.isEmpty()) return null
+        return geometry.indices.minBy { index ->
+            val candidate = geometry[index]
+            val latitudeDelta = point.latitude - candidate.latitude
+            val longitudeDelta = point.longitude - candidate.longitude
+            latitudeDelta * latitudeDelta + longitudeDelta * longitudeDelta
+        }
+    }
+
+    private fun Set<Int>.shiftAfterRemove(removedIndex: Int): Set<Int> {
+        return mapNotNull { index ->
+            when {
+                index == removedIndex -> null
+                index > removedIndex -> index - 1
+                else -> index
+            }
+        }.toSet()
+    }
+
+    private fun Set<Int>.swap(first: Int, second: Int): Set<Int> {
+        return map { index ->
+            when (index) {
+                first -> second
+                second -> first
+                else -> index
+            }
+        }.toSet()
     }
 
     companion object {

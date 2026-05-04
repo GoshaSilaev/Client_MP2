@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -44,14 +43,11 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 fun WaypointsListScreen(
     uiState: WaypointsListUiState,
     onBack: () -> Unit,
-    onAddWaypoint: () -> Unit,
     onDeleteWaypoint: (String) -> Unit,
     onSelectWaypoint: (String) -> Unit,
     onFocusSelectedWaypoint: () -> Unit,
     onShowRouteOverview: () -> Unit,
     onOpenSelectedWaypointOnMap: () -> Unit,
-    onMoveWaypointUp: (String) -> Unit,
-    onMoveWaypointDown: (String) -> Unit,
     onEditWaypoint: (String) -> Unit,
     onOpenWeather: (String) -> Unit,
     onRetry: () -> Unit
@@ -63,7 +59,7 @@ fun WaypointsListScreen(
                     val title = when (uiState) {
                         is WaypointsListUiState.Content -> uiState.routeName
                         is WaypointsListUiState.Empty -> uiState.routeName
-                        else -> "Остановки"
+                        else -> "Точки маршрута"
                     }
                     Text(title)
                 },
@@ -76,15 +72,15 @@ fun WaypointsListScreen(
         when (uiState) {
             WaypointsListUiState.Loading -> {
                 AppEmptyState(
-                    title = "Остановки загружаются",
-                    message = "Открываем места прогноза на маршруте.",
+                    title = "Точки загружаются",
+                    message = "Открываем точки маршрута с прогнозом.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
 
             is WaypointsListUiState.Error -> {
                 RetryState(
-                    title = "Не удалось открыть остановки",
+                    title = "Не удалось открыть точки маршрута",
                     message = uiState.message,
                     actionText = "Повторить",
                     onAction = onRetry,
@@ -93,7 +89,6 @@ fun WaypointsListScreen(
             }
 
             is WaypointsListUiState.Empty -> {
-                val canAddStop = uiState.routeGeometry.isNotEmpty()
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -106,10 +101,10 @@ fun WaypointsListScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = if (canAddStop) {
-                                "Линия готова. Теперь добавь остановки для времени прохождения и прогноза."
+                            text = if (uiState.routeGeometry.isNotEmpty()) {
+                                "Линия готова. Отметь нужные точки остановками в редакторе маршрута."
                             } else {
-                                "Сначала задай линию маршрута в редакторе, затем добавь остановки."
+                                "Сначала задай точки маршрута в редакторе."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -121,9 +116,7 @@ fun WaypointsListScreen(
                     }
                     AppEmptyState(
                         title = "Остановок пока нет",
-                        message = "Остановка — место на линии маршрута, для которого задается время и строится прогноз.",
-                        actionText = if (canAddStop) "Добавить остановку" else null,
-                        onAction = if (canAddStop) onAddWaypoint else null,
+                        message = "Открой редактор маршрута и отметь нужные точки галочкой «Остановка для прогноза».",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -160,7 +153,7 @@ fun WaypointsListScreen(
                 ) {
                     item {
                         AppSectionCard(
-                            title = "Линия и остановки",
+                            title = "Маршрут и остановки",
                             subtitle = uiState.routeName,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -171,7 +164,7 @@ fun WaypointsListScreen(
                                     } else {
                                         "Выбрана остановка: ${formatGeoPoint(GeoPoint(it.latitude, it.longitude))}"
                                     }
-                                } ?: "Выбери остановку, чтобы проверить место и прогноз.",
+                                } ?: "Выбери отмеченную точку, чтобы проверить место и прогноз.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -211,19 +204,10 @@ fun WaypointsListScreen(
                             )
                         }
                     }
-                    item {
-                        Button(
-                            onClick = onAddWaypoint,
-                            enabled = uiState.routeGeometry.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Добавить остановку")
-                        }
-                    }
                     if (uiState.routeGeometry.isEmpty()) {
                         item {
                             AppMessageCard(
-                                message = "Чтобы добавить остановку, сначала задай линию маршрута.",
+                                message = "Чтобы отметить остановку, сначала задай точки маршрута.",
                                 tone = MessageTone.Info
                             )
                         }
@@ -235,13 +219,9 @@ fun WaypointsListScreen(
                         WaypointCard(
                             item = item,
                             isSelected = item.waypoint.id == uiState.selectedWaypointId,
-                            canMoveUp = item.waypoint.orderIndex > 0,
-                            canMoveDown = item.waypoint.orderIndex < uiState.waypoints.lastIndex,
                             onSelect = {
                                 onSelectWaypoint(item.waypoint.id)
                             },
-                            onMoveUp = { onMoveWaypointUp(item.waypoint.id) },
-                            onMoveDown = { onMoveWaypointDown(item.waypoint.id) },
                             onEdit = { onEditWaypoint(item.waypoint.id) },
                             onWeather = { onOpenWeather(item.waypoint.id) },
                             onDelete = { onDeleteWaypoint(item.waypoint.id) }
@@ -257,11 +237,7 @@ fun WaypointsListScreen(
 private fun WaypointCard(
     item: WaypointListItem,
     isSelected: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
     onSelect: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
     onEdit: () -> Unit,
     onWeather: () -> Unit,
     onDelete: () -> Unit
@@ -299,25 +275,6 @@ private fun WaypointCard(
                 )
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onMoveUp,
-                    enabled = canMoveUp,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Выше")
-                }
-                OutlinedButton(
-                    onClick = onMoveDown,
-                    enabled = canMoveDown,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Ниже")
-                }
-            }
-            Row(
                 modifier = Modifier
                     .fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -326,7 +283,7 @@ private fun WaypointCard(
                 TextButton(onClick = onSelect) { Text(if (isSelected) "На карте" else "Показать") }
                 TextButton(onClick = onEdit) { Text("Редактировать") }
                 TextButton(onClick = onWeather) { Text("Прогноз") }
-                TextButton(onClick = onDelete) { Text("Удалить") }
+                TextButton(onClick = onDelete) { Text("Снять") }
             }
         }
     }
@@ -361,14 +318,11 @@ private fun WaypointsListPreview() {
                 selectedWaypointId = "wp-1"
             ),
             onBack = {},
-            onAddWaypoint = {},
             onDeleteWaypoint = {},
             onSelectWaypoint = {},
             onFocusSelectedWaypoint = {},
             onShowRouteOverview = {},
             onOpenSelectedWaypointOnMap = {},
-            onMoveWaypointUp = {},
-            onMoveWaypointDown = {},
             onEditWaypoint = {},
             onOpenWeather = {},
             onRetry = {}

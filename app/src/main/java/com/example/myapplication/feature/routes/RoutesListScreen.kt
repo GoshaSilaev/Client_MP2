@@ -173,7 +173,7 @@ private fun RouteCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = "Линия маршрута: ${route.geometry.size} опорных точек",
+            text = "Точек маршрута: ${route.geometry.size}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

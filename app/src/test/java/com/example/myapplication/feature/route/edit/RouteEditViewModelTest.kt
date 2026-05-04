@@ -2,10 +2,12 @@ package com.example.myapplication.feature.route.edit
 
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.UserProfile
+import com.example.myapplication.model.Waypoint
 import com.example.myapplication.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +41,8 @@ class RouteEditViewModelTest {
                     createdAt = 1L,
                     updatedAt = 2L
                 )
-            )
+            ),
+            waypointsRepository = FakeWaypointsRepository()
         )
 
         advanceUntilIdle()
@@ -72,7 +75,8 @@ class RouteEditViewModelTest {
                     createdAt = 1L,
                     updatedAt = 2L
                 )
-            )
+            ),
+            waypointsRepository = FakeWaypointsRepository()
         )
 
         advanceUntilIdle()
@@ -86,6 +90,122 @@ class RouteEditViewModelTest {
         assertEquals(61.55, state.geometryPoints.first().latitude, 0.0)
         assertEquals(30.77, state.geometryPoints.first().longitude, 0.0)
         assertTrue(state.infoMessage!!.contains("вручную"))
+    }
+
+    @Test
+    fun `load marks route points that already have stops`() = runTest {
+        val route = testRoute(
+            geometry = listOf(
+                GeoPoint(61.10, 30.10),
+                GeoPoint(61.20, 30.20),
+                GeoPoint(61.30, 30.30)
+            )
+        )
+        val viewModel = RouteEditViewModel(
+            routeId = route.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = FakeWaypointsRepository(
+                listOf(
+                    Waypoint(
+                        id = "wp-1",
+                        routeId = route.id,
+                        latitude = 61.20,
+                        longitude = 30.20,
+                        pointName = "База",
+                        estimatedArrivalTime = 1000L,
+                        orderIndex = 0
+                    )
+                )
+            )
+        )
+
+        advanceUntilIdle()
+
+        assertEquals(setOf(1), viewModel.uiState.value.stopPointIndexes)
+    }
+
+    @Test
+    fun `save keeps stop when route point coordinates change`() = runTest {
+        val route = testRoute(
+            geometry = listOf(
+                GeoPoint(61.10, 30.10),
+                GeoPoint(61.20, 30.20)
+            )
+        )
+        val waypointsRepository = FakeWaypointsRepository(
+            listOf(
+                Waypoint(
+                    id = "wp-1",
+                    routeId = route.id,
+                    latitude = 61.20,
+                    longitude = 30.20,
+                    pointName = "База",
+                    estimatedArrivalTime = 1000L,
+                    orderIndex = 0
+                )
+            )
+        )
+        val viewModel = RouteEditViewModel(
+            routeId = route.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = waypointsRepository
+        )
+
+        advanceUntilIdle()
+        viewModel.selectGeometryPoint(1)
+        viewModel.onNewLatitudeChange("61.25")
+        viewModel.onNewLongitudeChange("30.25")
+        viewModel.updateSelectedGeometryPoint()
+        viewModel.save()
+        advanceUntilIdle()
+
+        val savedStop = waypointsRepository.savedWaypoints(route.id).single()
+        assertEquals(setOf(1), viewModel.uiState.value.stopPointIndexes)
+        assertEquals(61.25, savedStop.latitude, 0.0)
+        assertEquals(30.25, savedStop.longitude, 0.0)
+        assertEquals("База", savedStop.pointName)
+    }
+
+    @Test
+    fun `moving route point moves stop flag with that point`() = runTest {
+        val route = testRoute(
+            geometry = listOf(
+                GeoPoint(61.10, 30.10),
+                GeoPoint(61.20, 30.20),
+                GeoPoint(61.30, 30.30)
+            )
+        )
+        val waypointsRepository = FakeWaypointsRepository(
+            listOf(
+                Waypoint(
+                    id = "wp-1",
+                    routeId = route.id,
+                    latitude = 61.20,
+                    longitude = 30.20,
+                    pointName = "База",
+                    estimatedArrivalTime = 1000L,
+                    orderIndex = 0
+                )
+            )
+        )
+        val viewModel = RouteEditViewModel(
+            routeId = route.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = waypointsRepository
+        )
+
+        advanceUntilIdle()
+        viewModel.moveGeometryPointDown(1)
+        viewModel.save()
+        advanceUntilIdle()
+
+        val savedStop = waypointsRepository.savedWaypoints(route.id).single()
+        assertEquals(setOf(2), viewModel.uiState.value.stopPointIndexes)
+        assertEquals(61.20, savedStop.latitude, 0.0)
+        assertEquals(30.20, savedStop.longitude, 0.0)
     }
 
     private class FakeAuthRepository(
@@ -106,15 +226,81 @@ class RouteEditViewModelTest {
         }
     }
 
+    private fun testRoute(
+        geometry: List<GeoPoint>
+    ): Route {
+        return Route(
+            id = "route-1",
+            userId = "user-1",
+            routeName = "Тестовый маршрут",
+            geometry = geometry,
+            totalDistance = 0.0,
+            routeType = RouteType.HIKING,
+            createdAt = 1L,
+            updatedAt = 2L
+        )
+    }
+
     private class FakeRoutesRepository(
-        private val route: Route?
+        route: Route?
     ) : RoutesRepository {
+        private var route: Route? = route
+
         override suspend fun getRoutes(userId: String): List<Route> = listOfNotNull(route)
         override suspend fun getRouteById(userId: String, routeId: String): Route? = route
         override suspend fun createRoute(userId: String, routeName: String, routeType: RouteType): Route {
             throw UnsupportedOperationException()
         }
-        override suspend fun updateRoute(route: Route): Route = route
+        override suspend fun updateRoute(route: Route): Route {
+            this.route = route
+            return route
+        }
         override suspend fun deleteRoute(userId: String, routeId: String) = Unit
+    }
+
+    private class FakeWaypointsRepository(
+        initialWaypoints: List<Waypoint> = emptyList()
+    ) : WaypointsRepository {
+        private val waypointsByRouteId = initialWaypoints
+            .groupBy { waypoint -> waypoint.routeId }
+            .mapValues { (_, waypoints) -> waypoints.toMutableList() }
+            .toMutableMap()
+
+        fun savedWaypoints(routeId: String): List<Waypoint> {
+            return waypointsByRouteId[routeId].orEmpty().sortedBy { waypoint -> waypoint.orderIndex }
+        }
+
+        override suspend fun getWaypoints(routeId: String): List<Waypoint> = savedWaypoints(routeId)
+
+        override suspend fun getWaypointCount(routeId: String): Int = savedWaypoints(routeId).size
+
+        override suspend fun getWaypointById(routeId: String, waypointId: String): Waypoint? {
+            return savedWaypoints(routeId).firstOrNull { waypoint -> waypoint.id == waypointId }
+        }
+
+        override suspend fun createWaypoint(routeId: String, pointName: String?): Waypoint {
+            throw UnsupportedOperationException()
+        }
+
+        override suspend fun upsertWaypoint(waypoint: Waypoint): Waypoint {
+            val waypoints = waypointsByRouteId.getOrPut(waypoint.routeId) { mutableListOf() }
+            val index = waypoints.indexOfFirst { saved -> saved.id == waypoint.id }
+            if (index >= 0) {
+                waypoints[index] = waypoint
+            } else {
+                waypoints += waypoint
+            }
+            return waypoint
+        }
+
+        override suspend fun updateWaypoint(waypoint: Waypoint): Waypoint = upsertWaypoint(waypoint)
+
+        override suspend fun moveWaypoint(routeId: String, waypointId: String, newIndex: Int): Waypoint? {
+            throw UnsupportedOperationException()
+        }
+
+        override suspend fun deleteWaypoint(routeId: String, waypointId: String) {
+            waypointsByRouteId[routeId]?.removeAll { waypoint -> waypoint.id == waypointId }
+        }
     }
 }

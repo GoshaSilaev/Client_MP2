@@ -246,7 +246,7 @@ fun RouteMapPlaceholderCard(
         )
         if (geometryPreview.isEmpty()) {
             Text(
-                text = "Линия пока не задана. Добавь опорные точки, чтобы собрать маршрут.",
+                text = "Линия пока не задана. Добавь точки, чтобы собрать маршрут.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

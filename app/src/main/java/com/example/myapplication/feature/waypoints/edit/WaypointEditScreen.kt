@@ -25,10 +25,11 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
-import com.example.myapplication.ui.components.WaypointPickerMap
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
+import com.example.myapplication.ui.components.OsmRoutePreviewMap
 import com.example.myapplication.ui.components.RetryState
+import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,7 +39,6 @@ fun WaypointEditScreen(
     onBack: () -> Unit,
     onPointNameChange: (String) -> Unit,
     onEstimatedArrivalChange: (String) -> Unit,
-    onPickPointFromMap: (GeoPoint) -> Unit,
     onSave: () -> Unit,
     onSaved: () -> Unit,
     onRetry: () -> Unit
@@ -101,17 +101,18 @@ fun WaypointEditScreen(
                         title = "Место остановки",
                         subtitle = "Порядок на маршруте: ${uiState.orderIndex + 1}"
                     ) {
-                        WaypointPickerMap(
-                            point = currentPoint,
-                            routeGeometry = uiState.routeGeometry,
-                            referencePoints = uiState.referencePoints,
-                            onPickPoint = onPickPointFromMap
+                        OsmRoutePreviewMap(
+                            geoPoints = uiState.routeGeometry,
+                            markers = currentPoint?.let { point ->
+                                listOf(RouteSketchMarker(point = point, isSelected = true))
+                            }.orEmpty(),
+                            focusedPoint = currentPoint
                         )
                         Text(
-                            text = if (uiState.routeGeometry.isNotEmpty() || uiState.referencePoints.isNotEmpty()) {
-                                "Тап по карте выбирает ближайшую опорную точку линии маршрута."
+                            text = if (uiState.routeGeometry.isNotEmpty()) {
+                                "Место задается точкой маршрута. Изменить его можно в редакторе маршрута."
                             } else {
-                                "Сначала задай линию маршрута, потом добавь остановку на ней."
+                                "Сначала задай точки маршрута, потом отметь остановку."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -178,7 +179,7 @@ fun WaypointEditScreen(
                             if (uiState.isSaving) {
                                 "Сохранение..."
                             } else if (uiState.isCreateMode) {
-                                "Создать остановку"
+                                "Сохранить остановку"
                             } else {
                                 "Сохранить изменения"
                             }
@@ -217,16 +218,11 @@ private fun WaypointEditPreview() {
                     GeoPoint(61.7865, 34.3469),
                     GeoPoint(61.7921, 34.4022),
                     GeoPoint(61.8110, 34.4558)
-                ),
-                referencePoints = listOf(
-                    GeoPoint(61.7865, 34.3469),
-                    GeoPoint(61.8110, 34.4558)
                 )
             ),
             onBack = {},
             onPointNameChange = {},
             onEstimatedArrivalChange = {},
-            onPickPointFromMap = {},
             onSave = {},
             onSaved = {},
             onRetry = {}

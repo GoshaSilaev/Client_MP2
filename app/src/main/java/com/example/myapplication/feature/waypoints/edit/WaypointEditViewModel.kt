@@ -83,10 +83,7 @@ class WaypointEditViewModel(
                     etaForecastHint = buildEtaForecastHint(formatEta(loaded.estimatedArrivalTime)),
                     latitudeText = loaded.latitude.toString(),
                     longitudeText = loaded.longitude.toString(),
-                    routeGeometry = routeMapContext.routeGeometry,
-                    referencePoints = routeMapContext.waypoints
-                        .filterNot { existing -> existing.id == loaded.id }
-                        .map { existing -> GeoPoint(existing.latitude, existing.longitude) }
+                    routeGeometry = routeMapContext.routeGeometry
                 )
             }.onFailure { error ->
                 _uiState.value = WaypointEditUiState(
@@ -126,7 +123,7 @@ class WaypointEditViewModel(
             longitudeError = null,
             errorMessage = null,
             infoMessage = if (state.routeGeometry.isNotEmpty()) {
-                "Остановка привязана к опорной точке линии."
+                "Остановка привязана к ближайшей точке маршрута."
             } else {
                 "Место выбрано на карте"
             }
@@ -138,7 +135,7 @@ class WaypointEditViewModel(
 
         if (state.isCreateMode && state.routeGeometry.isEmpty()) {
             _uiState.value = state.copy(
-                errorMessage = "Сначала задай линию маршрута, потом добавь остановку."
+                errorMessage = "Сначала задай точки маршрута, потом отметь остановку."
             )
             return
         }
@@ -251,10 +248,7 @@ class WaypointEditViewModel(
                     pointName = "Остановка ${count + 1}",
                     estimatedArrivalText = formatEta(eta),
                     etaForecastHint = buildEtaForecastHint(formatEta(eta)),
-                    referencePoints = routeMapContext.waypoints.map { waypoint ->
-                        GeoPoint(waypoint.latitude, waypoint.longitude)
-                    },
-                    infoMessage = "Сначала задай линию маршрута. Остановка создается на этой линии."
+                    infoMessage = "Сначала задай точки маршрута, потом отметь остановку."
                 )
             }
             val defaultPoint = resolveDefaultPoint(
@@ -273,10 +267,7 @@ class WaypointEditViewModel(
                 latitudeText = defaultPoint.latitude.toString(),
                 longitudeText = defaultPoint.longitude.toString(),
                 routeGeometry = routeMapContext.routeGeometry,
-                referencePoints = routeMapContext.waypoints.map { waypoint ->
-                    GeoPoint(waypoint.latitude, waypoint.longitude)
-                },
-                infoMessage = "Остановка поставлена на ближайшую опорную точку линии."
+                infoMessage = "Остановка поставлена на ближайшую точку маршрута."
             )
         }.onSuccess { state ->
             _uiState.value = state

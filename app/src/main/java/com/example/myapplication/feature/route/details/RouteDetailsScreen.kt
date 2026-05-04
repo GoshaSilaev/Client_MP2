@@ -65,7 +65,7 @@ fun RouteDetailsScreen(
             RouteDetailsUiState.Loading -> {
                 AppEmptyState(
                     title = "Маршрут загружается",
-                    message = "Открываем карту, остановки и последний прогноз.",
+                    message = "Открываем карту, точки маршрута и последний прогноз.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -169,17 +169,17 @@ fun RouteDetailsScreen(
                     item {
                         AppSectionCard(
                             title = "Быстрые действия",
-                            subtitle = "Переход к остановкам, редактированию и прогнозу."
+                            subtitle = "Редактирование точек и прогноз."
                         ) {
                             Button(
-                                onClick = { onOpenWaypoints(uiState.route.id) },
+                                onClick = { onOpenRouteEdit(uiState.route.id) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("К остановкам")
+                                Text("Редактировать точки маршрута")
                             }
                             SecondaryActionButton(
-                                text = "Редактировать маршрут",
-                                onClick = { onOpenRouteEdit(uiState.route.id) }
+                                text = "Показать остановки",
+                                onClick = { onOpenWaypoints(uiState.route.id) }
                             )
                             SecondaryActionButton(
                                 text = "Открыть прогноз по маршруту",
@@ -202,12 +202,12 @@ fun RouteDetailsScreen(
                     }
                     item {
                         AppSectionCard(
-                            title = "Остановки",
-                            subtitle = "Места на маршруте и время прохождения."
+                            title = "Отмеченные остановки",
+                            subtitle = "Точки маршрута, для которых строится прогноз."
                         ) {
                             if (uiState.waypoints.isEmpty()) {
                                 Text(
-                                    text = "Остановки пока не добавлены. Начни со списка остановок.",
+                                    text = "Остановок пока нет. Открой редактор маршрута и отметь нужные точки.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -229,7 +229,7 @@ fun RouteDetailsScreen(
                     if (uiState.waypoints.size > 3) {
                         item {
                             AppMessageCard(
-                                message = "Показаны первые 3 остановки из ${uiState.waypoints.size}. Полный список доступен на экране остановок.",
+                                message = "Показаны первые 3 остановки из ${uiState.waypoints.size}. Полный список доступен на экране точек.",
                                 tone = MessageTone.Info
                             )
                         }

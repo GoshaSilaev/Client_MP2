@@ -58,13 +58,12 @@ class WaypointEditViewModelTest {
         assertEquals("61.33", state.latitudeText)
         assertEquals("30.44", state.longitudeText)
         assertEquals(2, state.routeGeometry.size)
-        assertTrue(state.referencePoints.isEmpty())
         assertTrue(state.infoMessage!!.contains("Остановка"))
         assertTrue(state.etaForecastHint!!.contains("доступное окно"))
     }
 
     @Test
-    fun `edit mode loads route context without current point in references`() = runTest {
+    fun `edit mode loads route context`() = runTest {
         val currentWaypoint = Waypoint(
             id = "wp-1",
             routeId = "route-1",
@@ -113,9 +112,6 @@ class WaypointEditViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(!state.isCreateMode)
         assertEquals(2, state.routeGeometry.size)
-        assertEquals(1, state.referencePoints.size)
-        assertEquals(61.20, state.referencePoints.first().latitude, 0.0)
-        assertEquals(30.20, state.referencePoints.first().longitude, 0.0)
         assertTrue(state.etaForecastHint!!.contains("ближайшее доступное окно"))
     }
 
@@ -182,7 +178,7 @@ class WaypointEditViewModelTest {
         val state = viewModel.uiState.value
         assertEquals("62.0", state.latitudeText)
         assertEquals("31.0", state.longitudeText)
-        assertTrue(state.infoMessage!!.contains("опорной"))
+        assertTrue(state.infoMessage!!.contains("точке маршрута"))
     }
 
     @Test

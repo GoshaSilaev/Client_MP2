@@ -277,10 +277,8 @@ fun RoutePlannerApp() {
                 onRemoveGeometryPoint = viewModel::removeGeometryPoint,
                 onMoveGeometryPointUp = viewModel::moveGeometryPointUp,
                 onMoveGeometryPointDown = viewModel::moveGeometryPointDown,
+                onStopPointToggle = viewModel::onStopPointToggle,
                 onClearGeometry = viewModel::clearGeometryPoints,
-                onOpenWaypoints = { currentRouteId ->
-                    navController.navigateSingleTop(AppDestinations.waypoints(currentRouteId))
-                },
                 onOpenRouteForecast = { currentRouteId ->
                     navController.navigateSingleTop(AppDestinations.routeForecast(currentRouteId))
                 },
@@ -350,9 +348,6 @@ fun RoutePlannerApp() {
             WaypointsListScreen(
                 uiState = uiState,
                 onBack = onBack,
-                onAddWaypoint = {
-                    navController.navigateSingleTop(AppDestinations.newWaypointEdit(routeId))
-                },
                 onDeleteWaypoint = viewModel::deleteWaypoint,
                 onSelectWaypoint = viewModel::selectWaypoint,
                 onFocusSelectedWaypoint = viewModel::focusSelectedWaypoint,
@@ -366,8 +361,6 @@ fun RoutePlannerApp() {
                     homeEntry.savedStateHandle[AppDestinations.MAP_HOME_FOCUSED_WAYPOINT_RESULT] = waypointId
                     navController.popBackStack(AppDestinations.MAP_HOME, false)
                 },
-                onMoveWaypointUp = viewModel::moveWaypointUp,
-                onMoveWaypointDown = viewModel::moveWaypointDown,
                 onEditWaypoint = { waypointId ->
                     navController.navigateSingleTop(AppDestinations.waypointEdit(routeId, waypointId))
                 },
@@ -406,7 +399,6 @@ fun RoutePlannerApp() {
                 onBack = { navController.popBackStack() },
                 onPointNameChange = viewModel::onPointNameChange,
                 onEstimatedArrivalChange = viewModel::onEstimatedArrivalChange,
-                onPickPointFromMap = viewModel::onMapPointPicked,
                 onSave = viewModel::save,
                 onSaved = {
                     viewModel.onSavedHandled()
