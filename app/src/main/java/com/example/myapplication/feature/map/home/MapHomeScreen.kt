@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.feature.routes.RouteListItem
+import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherConditionStatus
@@ -32,9 +33,9 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.MetricBadge
-import com.example.myapplication.ui.components.OsmRouteMap
-import com.example.myapplication.ui.components.OsmRouteMarker
+import com.example.myapplication.ui.components.OsmRoutePreviewMap
 import com.example.myapplication.ui.components.RetryState
+import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.displayLabel
@@ -109,8 +110,8 @@ fun MapHomeScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OsmRouteMap(
-                        route = null,
+                    OsmRoutePreviewMap(
+                        geoPoints = emptyList(),
                         markers = emptyList(),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -147,11 +148,8 @@ fun MapHomeScreen(
                 }
                 val selectedMarkers = remember(selected.waypoints) {
                     selected.waypoints.map { waypoint ->
-                        OsmRouteMarker(
-                            id = waypoint.id,
-                            latitude = waypoint.latitude,
-                            longitude = waypoint.longitude,
-                            title = waypoint.title,
+                        RouteSketchMarker(
+                            point = GeoPoint(waypoint.latitude, waypoint.longitude),
                             status = waypoint.status
                         )
                     }
@@ -165,10 +163,12 @@ fun MapHomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        OsmRouteMap(
-                            route = selected.route,
+                        OsmRoutePreviewMap(
+                            geoPoints = selected.route.geometry,
                             markers = selectedMarkers,
-                            focusedMarkerId = uiState.focusedWaypointId,
+                            focusedPoint = focusedWaypoint?.let { waypoint ->
+                                GeoPoint(waypoint.latitude, waypoint.longitude)
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

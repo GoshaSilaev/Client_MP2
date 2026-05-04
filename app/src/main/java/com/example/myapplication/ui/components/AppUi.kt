@@ -269,7 +269,7 @@ fun RouteMapPlaceholderCard(
 }
 
 @Composable
-private fun RouteSketchMap(
+fun RouteSketchMap(
     geoPoints: List<GeoPoint>,
     markers: List<RouteSketchMarker>,
     modifier: Modifier = Modifier,

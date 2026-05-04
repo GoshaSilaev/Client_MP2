@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,85 +36,20 @@ fun OsmRoutePreviewMap(
     focusedPoint: GeoPoint? = null,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    LaunchedEffect(Unit) {
-        Configuration.getInstance().userAgentValue = context.packageName
-    }
-
-    val mapModifier = modifier
-        .fillMaxWidth()
-        .height(260.dp)
-        .clip(RoundedCornerShape(16.dp))
-
-    if (!rememberDeferredOsmMapCreation()) {
-        OsmMapPlaceholder(modifier = mapModifier)
-        return
-    }
-
-    val mapView = rememberEditorMapView(context)
-    bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
-    val viewportPoints = geoPoints + markers.map(RouteSketchMarker::point)
-    val viewportKey = remember(viewportPoints, focusedPoint) {
-        viewportKeyForPoints(viewportPoints, focusedPoint)
-    }
-    val lastViewportKey = remember { mutableStateOf<String?>(null) }
-    val renderKey = remember(geoPoints, markers, focusedPoint) {
-        previewRenderKey(
-            geoPoints = geoPoints,
-            markers = markers,
-            focusedPoint = focusedPoint
-        )
-    }
-    val lastRenderKey = remember { mutableStateOf<String?>(null) }
-
-    AndroidView(
-        factory = { mapView },
-        modifier = mapModifier,
-        update = { view ->
-            if (lastRenderKey.value == renderKey) return@AndroidView
-            lastRenderKey.value = renderKey
-            view.overlays.clear()
-
-            if (geoPoints.size > 1) {
-                val polyline = Polyline().apply {
-                    setPoints(geoPoints.map { point -> OsmGeoPoint(point.latitude, point.longitude) })
-                    outlinePaint.color = android.graphics.Color.BLUE
-                    outlinePaint.strokeWidth = 8f
-                }
-                view.overlays.add(polyline)
+    val focusedMarker = focusedPoint
+        ?.takeIf { point ->
+            markers.none { marker ->
+                marker.point.latitude == point.latitude &&
+                    marker.point.longitude == point.longitude &&
+                    marker.isSelected
             }
-
-            markers.forEachIndexed { index, markerData ->
-                val marker = Marker(view).apply {
-                    position = OsmGeoPoint(markerData.point.latitude, markerData.point.longitude)
-                    title = "Точка ${index + 1}"
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    setTintedDefaultIcon(
-                        when {
-                            markerData.isSelected -> android.graphics.Color.rgb(0, 95, 204)
-                            markerData.status == com.example.myapplication.model.WeatherConditionStatus.FAVORABLE ->
-                                android.graphics.Color.rgb(24, 104, 43)
-                            markerData.status == com.example.myapplication.model.WeatherConditionStatus.ATTENTION ->
-                                android.graphics.Color.rgb(255, 165, 0)
-                            markerData.status == com.example.myapplication.model.WeatherConditionStatus.DANGEROUS ->
-                                android.graphics.Color.RED
-                            else -> android.graphics.Color.DKGRAY
-                        }
-                    )
-                }
-                view.overlays.add(marker)
-            }
-
-            fitMapToPoints(
-                view = view,
-                geoPoints = viewportPoints,
-                focusedPoint = focusedPoint,
-                viewportKey = viewportKey,
-                lastViewportKey = lastViewportKey
-            )
         }
+        ?.let { point -> RouteSketchMarker(point = point, isSelected = true) }
+    RouteSketchMap(
+        geoPoints = geoPoints,
+        markers = markers + listOfNotNull(focusedMarker),
+        modifier = modifier.fillMaxWidth(),
+        height = 260.dp
     )
 }
 
@@ -152,10 +86,7 @@ fun RouteGeometryEditorMap(
     val latestOnAddPoint = rememberUpdatedState(onAddPoint)
     val latestOnMovePoint = rememberUpdatedState(onMovePoint)
     val latestOnSelectPoint = rememberUpdatedState(onSelectPoint)
-
-    LaunchedEffect(Unit) {
-        Configuration.getInstance().userAgentValue = context.packageName
-    }
+    configureOsmDroid(context)
 
     val mapModifier = modifier
         .fillMaxWidth()
@@ -290,12 +221,26 @@ private fun rememberEditorMapView(
     context: Context
 ): MapView {
     return remember(context) {
+        configureOsmDroid(context)
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             controller.setZoom(12.0)
         }
+    }
+}
+
+private fun configureOsmDroid(context: Context) {
+    Configuration.getInstance().apply {
+        userAgentValue = context.packageName
+        setMapViewRecyclerFriendly(true)
+        setTileDownloadThreads(1)
+        setTileFileSystemThreads(1)
+        setTileDownloadMaxQueueSize(8)
+        setTileFileSystemMaxQueueSize(8)
+        setCacheMapTileCount(32)
+        setCacheMapTileOvershoot(4)
     }
 }
 
@@ -367,23 +312,4 @@ private fun editorRenderKey(
 ): String = buildString {
     append("selected=").append(selectedIndex).append(';')
     append(viewportKeyForPoints(geoPoints))
-}
-
-private fun previewRenderKey(
-    geoPoints: List<GeoPoint>,
-    markers: List<RouteSketchMarker>,
-    focusedPoint: GeoPoint?
-): String = buildString {
-    append(viewportKeyForPoints(geoPoints, focusedPoint))
-    markers.forEach { marker ->
-        append("marker=")
-            .append(marker.point.latitude)
-            .append(',')
-            .append(marker.point.longitude)
-            .append(':')
-            .append(marker.status?.name)
-            .append(':')
-            .append(marker.isSelected)
-            .append(';')
-    }
 }

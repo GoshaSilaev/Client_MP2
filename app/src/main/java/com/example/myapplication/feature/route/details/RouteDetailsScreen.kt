@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.Waypoint
 import com.example.myapplication.ui.components.AppEmptyState
@@ -28,9 +29,9 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.MetricBadge
-import com.example.myapplication.ui.components.OsmRouteMap
-import com.example.myapplication.ui.components.OsmRouteMarker
+import com.example.myapplication.ui.components.OsmRoutePreviewMap
 import com.example.myapplication.ui.components.RetryState
+import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.displayLabel
@@ -83,11 +84,8 @@ fun RouteDetailsScreen(
             is RouteDetailsUiState.Content -> {
                 val mapMarkers = remember(uiState.waypoints, uiState.waypointStatuses) {
                     uiState.waypoints.map { waypoint ->
-                        OsmRouteMarker(
-                            id = waypoint.id,
-                            latitude = waypoint.latitude,
-                            longitude = waypoint.longitude,
-                            title = waypoint.pointName,
+                        RouteSketchMarker(
+                            point = GeoPoint(waypoint.latitude, waypoint.longitude),
                             status = uiState.waypointStatuses[waypoint.id]
                         )
                     }
@@ -138,8 +136,8 @@ fun RouteDetailsScreen(
                             title = "Карта маршрута",
                             subtitle = "Обновлено ${formatTimestamp(uiState.route.updatedAt)} · остановок: ${uiState.waypoints.size}"
                         ) {
-                            OsmRouteMap(
-                                route = uiState.route,
+                            OsmRoutePreviewMap(
+                                geoPoints = uiState.route.geometry,
                                 markers = mapMarkers,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -220,7 +218,7 @@ fun RouteDetailsScreen(
                             subtitle = "Время прохождения: ${formatTimestampOrDash(waypoint.estimatedArrivalTime)}"
                         ) {
                             Text(
-                                text = "Место: ${formatGeoPoint(com.example.myapplication.model.GeoPoint(waypoint.latitude, waypoint.longitude))}",
+                                text = "Место: ${formatGeoPoint(GeoPoint(waypoint.latitude, waypoint.longitude))}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
