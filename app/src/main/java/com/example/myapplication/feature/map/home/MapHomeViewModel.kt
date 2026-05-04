@@ -7,6 +7,7 @@ import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
 class MapHomeViewModel(
     private val authRepository: AuthRepository = AppContainer.authRepository,
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
+    private val settingsRepository: SettingsRepository = AppContainer.settingsRepository,
     private val getRoutesWithWaypointCount: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
     private val getRouteWeatherSummary: GetRouteWeatherSummaryUseCase = AppContainer.getRouteWeatherSummaryUseCase,
     private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
@@ -36,6 +38,20 @@ class MapHomeViewModel(
 
     init {
         loadHome()
+    }
+
+    fun showExamples() {
+        viewModelScope.launch {
+            runCatching { settingsRepository.setDemoDataEnabled(true) }
+                .onSuccess {
+                    loadHome(infoMessage = "Примеры маршрутов добавлены.")
+                }
+                .onFailure { error ->
+                    _uiState.value = MapHomeUiState.Error(
+                        error.toUserMessage("Не удалось добавить примеры")
+                    )
+                }
+        }
     }
 
     fun loadHome(

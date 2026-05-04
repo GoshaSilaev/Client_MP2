@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -76,35 +75,19 @@ fun SettingsScreen(
                     title = "Приложение",
                     subtitle = "Только настройки, которые влияют на работу."
                 ) {
-                    Text(
-                        text = "Режим",
-                        style = MaterialTheme.typography.titleSmall
-                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        ModeButton(
-                            text = "Обычный",
-                            selected = !uiState.demoDataEnabled,
+                        Text("Показывать примеры маршрутов")
+                        Switch(
+                            checked = uiState.demoDataEnabled,
                             enabled = !uiState.isUpdatingSettings,
-                            onClick = { onDemoDataEnabledChange(false) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ModeButton(
-                            text = "Debug",
-                            selected = uiState.demoDataEnabled,
-                            enabled = !uiState.isUpdatingSettings,
-                            onClick = { onDemoDataEnabledChange(true) },
-                            modifier = Modifier.weight(1f)
+                            onCheckedChange = onDemoDataEnabledChange
                         )
                     }
                     Text(
-                        text = if (uiState.demoDataEnabled) {
-                            "Debug добавляет 3 тестовых маршрута и mock-прогноз для них. Обычные маршруты продолжают работать как раньше."
-                        } else {
-                            "Обычный режим не создает тестовые маршруты. Прогнозы идут через backend, если аккаунт подключен."
-                        },
+                        text = "Включение добавит 3 учебных маршрута с тестовыми прогнозами.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -145,33 +128,6 @@ fun SettingsScreen(
                     Text(if (uiState.isLoggingOut) "Выход..." else "Выйти из аккаунта")
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ModeButton(
-    text: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    if (selected) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier
-        ) {
-            Text(text)
-        }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier
-        ) {
-            Text(text)
         }
     }
 }

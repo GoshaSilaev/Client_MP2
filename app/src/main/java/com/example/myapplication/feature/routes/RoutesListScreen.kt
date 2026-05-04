@@ -42,7 +42,8 @@ fun RoutesListScreen(
     onOpenRoute: (String) -> Unit,
     onRetry: () -> Unit,
     onBack: (() -> Unit)? = null,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onShowExamples: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -71,13 +72,39 @@ fun RoutesListScreen(
             }
 
             RoutesUiState.Empty -> {
-                AppEmptyState(
-                    title = "Маршрутов пока нет",
-                    message = "Создай первый маршрут, задай линию, добавь остановки и прогноз.",
-                    actionText = "Создать маршрут",
-                    onAction = onCreateRoute,
-                    modifier = Modifier.padding(innerPadding)
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Маршрутов пока нет",
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    Text(
+                        text = "Создай первый маршрут или загрузи учебные примеры.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+                    Button(
+                        onClick = onCreateRoute,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 18.dp)
+                    ) {
+                        Text("Создать маршрут")
+                    }
+                    TextButton(
+                        onClick = onShowExamples,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Показать примеры")
+                    }
+                }
             }
 
             is RoutesUiState.Error -> {
@@ -229,7 +256,8 @@ private fun RoutesListScreenContentPreview() {
             onOpenRoute = {},
             onRetry = {},
             onBack = null,
-            onOpenSettings = {}
+            onOpenSettings = {},
+            onShowExamples = {}
         )
     }
 }

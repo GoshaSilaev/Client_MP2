@@ -1,7 +1,10 @@
 package com.example.myapplication.feature.routes
 
 import com.example.myapplication.data.auth.AuthRepository
+import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.settings.AppSettings
+import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
@@ -14,6 +17,7 @@ import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -54,6 +58,22 @@ class RoutesListViewModelTest {
         override suspend fun deleteRoute(userId: String, routeId: String) {}
     }
 
+    class FakeSettingsRepository : SettingsRepository {
+        private val state = MutableStateFlow(AppSettings())
+        override val settingsFlow: Flow<AppSettings> = state
+        override suspend fun getSettings(): AppSettings = state.value
+        override suspend fun markAppLaunched() = Unit
+        override suspend fun setDemoDataEnabled(enabled: Boolean) {
+            state.value = state.value.copy(demoDataEnabled = enabled)
+        }
+        override suspend fun setUseImperialUnits(enabled: Boolean) {
+            state.value = state.value.copy(useImperialUnits = enabled)
+        }
+        override suspend fun setMockForecastMode(mode: MockForecastMode) {
+            state.value = state.value.copy(mockForecastMode = mode)
+        }
+    }
+
     class FakeWeatherRepository(
         private val bundlesByRouteId: Map<String, List<WaypointForecastBundle>> = emptyMap()
     ) : WeatherRepository {
@@ -92,6 +112,7 @@ class RoutesListViewModelTest {
         val viewModel = RoutesListViewModel(
             authRepository = authRepo,
             routesRepository = routesRepo,
+            settingsRepository = FakeSettingsRepository(),
             getRoutesWithWaypointCount = useCase,
             getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(weatherRepo)
         )
@@ -118,6 +139,7 @@ class RoutesListViewModelTest {
         val viewModel = RoutesListViewModel(
             authRepository = authRepo,
             routesRepository = routesRepo,
+            settingsRepository = FakeSettingsRepository(),
             getRoutesWithWaypointCount = useCase,
             getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(weatherRepo)
         )
@@ -171,6 +193,7 @@ class RoutesListViewModelTest {
         val viewModel = RoutesListViewModel(
             authRepository = authRepo,
             routesRepository = routesRepo,
+            settingsRepository = FakeSettingsRepository(),
             getRoutesWithWaypointCount = useCase,
             getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(weatherRepo)
         )

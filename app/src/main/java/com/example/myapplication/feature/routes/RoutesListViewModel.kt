@@ -8,6 +8,7 @@ import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.GuestSession
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.sync.RouteSyncPendingResolver
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 class RoutesListViewModel(
     private val authRepository: AuthRepository = AppContainer.authRepository,
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
+    private val settingsRepository: SettingsRepository = AppContainer.settingsRepository,
     private val getRoutesWithWaypointCount: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
     private val getRouteWeatherSummary: GetRouteWeatherSummaryUseCase = AppContainer.getRouteWeatherSummaryUseCase
 ) : ViewModel() {
@@ -30,6 +32,19 @@ class RoutesListViewModel(
 
     fun loadRoutes() {
         viewModelScope.launch {
+            loadRoutesInternal()
+        }
+    }
+
+    fun showExamples() {
+        viewModelScope.launch {
+            runCatching { settingsRepository.setDemoDataEnabled(true) }
+                .onFailure { error ->
+                    _uiState.value = RoutesUiState.Error(
+                        error.toUserMessage("Не удалось добавить примеры")
+                    )
+                    return@launch
+                }
             loadRoutesInternal()
         }
     }

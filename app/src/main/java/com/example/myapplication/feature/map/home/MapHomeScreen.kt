@@ -56,6 +56,7 @@ fun MapHomeScreen(
     onOpenWaypoints: (String) -> Unit,
     onOpenWaypointForecast: (String, String) -> Unit,
     onOpenRouteForecast: (String) -> Unit,
+    onShowExamples: () -> Unit,
     onCreatedRouteNavigationHandled: () -> Unit
 ) {
     val createdRouteId = when (uiState) {
@@ -135,6 +136,11 @@ fun MapHomeScreen(
                     SecondaryActionButton(
                         text = "Открыть сохраненные маршруты",
                         onClick = onOpenSavedRoutes,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SecondaryActionButton(
+                        text = "Показать примеры",
+                        onClick = onShowExamples,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -381,6 +387,7 @@ private fun MapHomePreview() {
             onOpenWaypoints = {},
             onOpenWaypointForecast = { _, _ -> },
             onOpenRouteForecast = {},
+            onShowExamples = {},
             onCreatedRouteNavigationHandled = {}
         )
     }

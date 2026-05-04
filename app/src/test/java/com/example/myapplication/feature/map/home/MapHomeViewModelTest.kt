@@ -2,6 +2,9 @@ package com.example.myapplication.feature.map.home
 
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
+import com.example.myapplication.data.mock.MockForecastMode
+import com.example.myapplication.data.settings.AppSettings
+import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
@@ -15,6 +18,7 @@ import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -48,6 +52,7 @@ class MapHomeViewModelTest {
         val viewModel = MapHomeViewModel(
             authRepository = FakeAuthRepository(user),
             routesRepository = FakeRoutesRepository(route),
+            settingsRepository = FakeSettingsRepository(),
             getRoutesWithWaypointCount = GetRoutesWithWaypointCountUseCase(
                 routesRepository = FakeRoutesRepository(route),
                 waypointsRepository = FakeWaypointsRepository(
@@ -161,6 +166,7 @@ class MapHomeViewModelTest {
         val viewModel = MapHomeViewModel(
             authRepository = FakeAuthRepository(user),
             routesRepository = FakeRoutesRepository(route),
+            settingsRepository = FakeSettingsRepository(),
             getRoutesWithWaypointCount = GetRoutesWithWaypointCountUseCase(
                 routesRepository = FakeRoutesRepository(route),
                 waypointsRepository = waypointsRepository
@@ -209,6 +215,7 @@ class MapHomeViewModelTest {
         val viewModel = MapHomeViewModel(
             authRepository = FakeAuthRepository(user),
             routesRepository = FakeRoutesRepository(firstRoute, secondRoute),
+            settingsRepository = FakeSettingsRepository(),
             getRoutesWithWaypointCount = GetRoutesWithWaypointCountUseCase(
                 routesRepository = FakeRoutesRepository(firstRoute, secondRoute),
                 waypointsRepository = FakeWaypointsRepository(
@@ -269,6 +276,22 @@ class MapHomeViewModelTest {
         }
         override suspend fun updateRoute(route: Route): Route = route
         override suspend fun deleteRoute(userId: String, routeId: String) = Unit
+    }
+
+    private class FakeSettingsRepository : SettingsRepository {
+        private val state = MutableStateFlow(AppSettings())
+        override val settingsFlow: Flow<AppSettings> = state
+        override suspend fun getSettings(): AppSettings = state.value
+        override suspend fun markAppLaunched() = Unit
+        override suspend fun setDemoDataEnabled(enabled: Boolean) {
+            state.value = state.value.copy(demoDataEnabled = enabled)
+        }
+        override suspend fun setUseImperialUnits(enabled: Boolean) {
+            state.value = state.value.copy(useImperialUnits = enabled)
+        }
+        override suspend fun setMockForecastMode(mode: MockForecastMode) {
+            state.value = state.value.copy(mockForecastMode = mode)
+        }
     }
 
     private class FakeWaypointsRepository(

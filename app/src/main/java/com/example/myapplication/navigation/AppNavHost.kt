@@ -173,6 +173,7 @@ fun RoutePlannerApp() {
                 onOpenRouteForecast = { routeId ->
                     navController.navigateSingleTop(AppDestinations.routeForecast(routeId))
                 },
+                onShowExamples = viewModel::showExamples,
                 onCreatedRouteNavigationHandled = viewModel::onCreatedRouteNavigationHandled
             )
         }
@@ -197,7 +198,8 @@ fun RoutePlannerApp() {
                 onBack = { navController.popBackStack() },
                 onOpenSettings = {
                     navController.navigateSingleTop(AppDestinations.SETTINGS)
-                }
+                },
+                onShowExamples = viewModel::showExamples
             )
         }
 
