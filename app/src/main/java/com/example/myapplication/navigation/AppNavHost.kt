@@ -239,6 +239,14 @@ fun RoutePlannerApp() {
                 onOpenRouteForecast = { currentRouteId ->
                     navController.navigateSingleTop(AppDestinations.routeForecast(currentRouteId))
                 },
+                onOpenWaypointForecast = { currentRouteId, waypointId ->
+                    navController.navigateSingleTop(
+                        AppDestinations.weatherDetails(
+                            routeId = currentRouteId,
+                            waypointId = waypointId
+                        )
+                    )
+                },
                 onRequestForecast = viewModel::requestForecast,
                 onRetry = viewModel::loadRoute
             )

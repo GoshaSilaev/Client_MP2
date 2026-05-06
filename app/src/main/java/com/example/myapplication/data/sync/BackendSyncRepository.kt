@@ -12,10 +12,12 @@ import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
+import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.data.remote.BackendTime
 import com.example.myapplication.data.remote.api.SyncApi
 import com.example.myapplication.data.remote.dto.RouteResponseDto
 import com.example.myapplication.data.remote.dto.SyncRoutesResponseDto
+import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.Route
 import kotlinx.coroutines.Dispatchers
@@ -28,16 +30,22 @@ class BackendSyncRepository(
     private val routeSnapshotStore: RouteSnapshotStore,
     private val routeDao: RouteDao,
     private val routeDeletionDao: RouteDeletionDao,
-    private val waypointDao: WaypointDao
+    private val waypointDao: WaypointDao,
+    private val settingsRepository: SettingsRepository? = null
 ) : SyncRepository {
 
     override suspend fun getSyncPreview(): Result<SyncPreview> = withContext(Dispatchers.IO) {
         runCatching {
             val currentUser = authRepository.currentUser.value
                 ?: throw IllegalStateException("Активная сессия не найдена")
-            val localSnapshot = routeSnapshotStore.buildSnapshot(currentUser.id).withoutForecasts()
+            val localSnapshot = routeSnapshotStore
+                .buildSnapshot(currentUser.id)
+                .withoutForecasts()
+                .withoutDemoRoutesForBackendSync()
             val localSummary = routeSnapshotStore.summarize(localSnapshot)
-            val pendingDeletes = routeDeletionDao.getByUserId(currentUser.id)
+            val pendingDeletes = routeDeletionDao
+                .getByUserId(currentUser.id)
+                .withoutDemoDeletesForBackendSync()
 
             if (GuestSession.isGuest(currentUser)) {
                 return@runCatching SyncPreview(
@@ -48,7 +56,7 @@ class BackendSyncRepository(
                 )
             }
 
-            val remote = syncApi.getRoutes()
+            val remote = syncApi.getRoutes().withoutDemoRoutesForBackendSync()
             val remoteSummary = summarizeRemote(remote)
             SyncPreview(
                 localSummary = localSummary,
@@ -74,10 +82,15 @@ class BackendSyncRepository(
                 "Гостевой режим не поддерживает синхронизацию"
             }
 
-            val localSnapshot = routeSnapshotStore.buildSnapshot(currentUser.id).withoutForecasts()
+            val localSnapshot = routeSnapshotStore
+                .buildSnapshot(currentUser.id)
+                .withoutForecasts()
+                .withoutDemoRoutesForBackendSync()
             val localSummary = routeSnapshotStore.summarize(localSnapshot)
-            val pendingDeletes = routeDeletionDao.getByUserId(currentUser.id)
-            val remote = syncApi.getRoutes()
+            val pendingDeletes = routeDeletionDao
+                .getByUserId(currentUser.id)
+                .withoutDemoDeletesForBackendSync()
+            val remote = syncApi.getRoutes().withoutDemoRoutesForBackendSync()
             val remoteSummary = summarizeRemote(remote)
             val action = if (pendingDeletes.isNotEmpty()) {
                 SyncAction.UPLOAD
@@ -90,7 +103,7 @@ class BackendSyncRepository(
                 SyncAction.UPLOAD -> {
                     localRouteIdsByRemoteId.putAll(pushLocalRoutes(localSnapshot))
                     pushLocalDeletes(currentUser.id, pendingDeletes)
-                    syncApi.getRoutes()
+                    syncApi.getRoutes().withoutDemoRoutesForBackendSync()
                 }
 
                 SyncAction.DOWNLOAD -> remote
@@ -245,6 +258,44 @@ class BackendSyncRepository(
                 )
             }
         )
+    }
+
+    private suspend fun RouteBackupSnapshot.withoutDemoRoutesForBackendSync(): RouteBackupSnapshot {
+        if (!shouldSkipDemoRoutesInBackendSync()) return this
+        return copy(
+            routes = routes.filterNot { routeItem ->
+                routeItem.isDemoRouteForBackendSync()
+            }
+        )
+    }
+
+    private suspend fun List<RouteDeletionEntity>.withoutDemoDeletesForBackendSync(): List<RouteDeletionEntity> {
+        if (!shouldSkipDemoRoutesInBackendSync()) return this
+        return filterNot { deletion ->
+            MockScenarioCatalog.isDemoRouteId(deletion.clientRouteId)
+        }
+    }
+
+    private suspend fun SyncRoutesResponseDto.withoutDemoRoutesForBackendSync(): SyncRoutesResponseDto {
+        if (!shouldSkipDemoRoutesInBackendSync()) return this
+        return copy(
+            routes = routes.filterNot { route ->
+                MockScenarioCatalog.isDemoRouteId(route.id) ||
+                    MockScenarioCatalog.isDemoRouteName(route.routeName)
+            },
+            deletedRoutes = deletedRoutes.filterNot { deleted ->
+                MockScenarioCatalog.isDemoRouteId(deleted.routeId)
+            }
+        )
+    }
+
+    private suspend fun shouldSkipDemoRoutesInBackendSync(): Boolean {
+        return settingsRepository?.getSettings()?.demoDataEnabled == true
+    }
+
+    private fun RouteBackupRoute.isDemoRouteForBackendSync(): Boolean {
+        return MockScenarioCatalog.isDemoRouteId(route.id) ||
+            MockScenarioCatalog.isDemoRouteName(route.routeName)
     }
 
     private companion object {

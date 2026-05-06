@@ -29,9 +29,9 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.MetricBadge
-import com.example.myapplication.ui.components.OsmRoutePreviewMap
+import com.example.myapplication.ui.components.OsmRouteMap
+import com.example.myapplication.ui.components.OsmRouteMarker
 import com.example.myapplication.ui.components.RetryState
-import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.displayLabel
@@ -49,6 +49,7 @@ fun RouteDetailsScreen(
     onOpenRouteEdit: (String) -> Unit,
     onOpenWaypoints: (String) -> Unit,
     onOpenRouteForecast: (String) -> Unit,
+    onOpenWaypointForecast: (String, String) -> Unit,
     onRequestForecast: () -> Unit,
     onRetry: () -> Unit
 ) {
@@ -84,8 +85,11 @@ fun RouteDetailsScreen(
             is RouteDetailsUiState.Content -> {
                 val mapMarkers = remember(uiState.waypoints, uiState.waypointStatuses) {
                     uiState.waypoints.map { waypoint ->
-                        RouteSketchMarker(
-                            point = GeoPoint(waypoint.latitude, waypoint.longitude),
+                        OsmRouteMarker(
+                            id = waypoint.id,
+                            latitude = waypoint.latitude,
+                            longitude = waypoint.longitude,
+                            title = waypoint.pointName,
                             status = uiState.waypointStatuses[waypoint.id]
                         )
                     }
@@ -136,9 +140,12 @@ fun RouteDetailsScreen(
                             title = "Карта маршрута",
                             subtitle = "Обновлено ${formatTimestamp(uiState.route.updatedAt)} · остановок: ${uiState.waypoints.size}"
                         ) {
-                            OsmRoutePreviewMap(
-                                geoPoints = uiState.route.geometry,
+                            OsmRouteMap(
+                                route = uiState.route,
                                 markers = mapMarkers,
+                                onMarkerClick = { waypointId ->
+                                    onOpenWaypointForecast(uiState.route.id, waypointId)
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
@@ -285,6 +292,7 @@ private fun RouteDetailsPreview() {
             onOpenRouteEdit = {},
             onOpenWaypoints = {},
             onOpenRouteForecast = {},
+            onOpenWaypointForecast = { _, _ -> },
             onRequestForecast = {},
             onRetry = {}
         )

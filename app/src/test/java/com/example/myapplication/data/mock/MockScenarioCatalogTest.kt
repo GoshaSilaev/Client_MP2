@@ -51,6 +51,39 @@ class MockScenarioCatalogTest {
     }
 
     @Test
+    fun `seeded demo routes cover requested forecast variants`() {
+        fun scenarios(routeId: String): List<MockForecastScenario> {
+            return MockScenarioCatalog.seedWaypoints(routeId = routeId, now = 1_800_000_000_000L)
+                .map { waypoint -> MockScenarioCatalog.scenarioForWaypointId(waypoint.id) }
+        }
+
+        assertEquals(
+            listOf(
+                MockForecastScenario.NORMAL,
+                MockForecastScenario.ATTENTION,
+                MockForecastScenario.NORMAL
+            ),
+            scenarios("route-1")
+        )
+        assertEquals(
+            listOf(
+                MockForecastScenario.NORMAL,
+                MockForecastScenario.ATTENTION,
+                MockForecastScenario.DANGEROUS
+            ),
+            scenarios("route-2")
+        )
+        assertEquals(
+            listOf(
+                MockForecastScenario.NORMAL,
+                MockForecastScenario.NORMAL,
+                MockForecastScenario.NORMAL
+            ),
+            scenarios("route-3")
+        )
+    }
+
+    @Test
     fun `invalid stored value falls back to auto`() {
         val mode = MockForecastMode.fromStorage("unknown")
 

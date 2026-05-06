@@ -5,6 +5,7 @@ import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.mapper.toEntity
 import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.data.settings.SettingsRepository
+import com.example.myapplication.model.Route
 
 class DemoSeedInitializer(
     private val routeDao: RouteDao,
@@ -18,21 +19,32 @@ class DemoSeedInitializer(
 
         val now = System.currentTimeMillis()
         val demoRoutes = MockScenarioCatalog.seedRoutes(userId = userId, now = now)
-        val missingRoutes = demoRoutes
-            .filter { route -> routeDao.getRouteById(userId, route.id) == null }
-            .map { route -> route.toEntity() }
-        if (missingRoutes.isNotEmpty()) {
-            routeDao.upsertAll(missingRoutes)
-        }
+        demoRoutes.forEach { route -> ensureDemoRoute(userId, route) }
 
-        val waypointEntities = demoRoutes
-            .filter { route -> waypointDao.getWaypointCountByRouteId(route.id) == 0 }
-            .flatMap { route ->
-                MockScenarioCatalog.seedWaypoints(routeId = route.id, now = now)
-                    .map { waypoint -> waypoint.toEntity() }
+        demoRoutes.forEach { route ->
+            val expectedWaypoints = MockScenarioCatalog
+                .seedWaypoints(routeId = route.id, now = now)
+                .map { waypoint -> waypoint.toEntity() }
+            val expectedIds = expectedWaypoints.map { waypoint -> waypoint.id }.toSet()
+            val existingIds = waypointDao.getWaypointIdsByRouteId(route.id)
+
+            if (existingIds.toSet() != expectedIds) {
+                existingIds.forEach { waypointId ->
+                    waypointDao.deleteByRouteIdAndWaypointId(route.id, waypointId)
+                }
+                waypointDao.upsertAll(expectedWaypoints)
             }
-        if (waypointEntities.isNotEmpty()) {
-            waypointDao.upsertAll(waypointEntities)
+        }
+    }
+
+    private suspend fun ensureDemoRoute(userId: String, route: Route) {
+        val existing = routeDao.getRouteById(userId, route.id)
+        val shouldRepair = existing == null ||
+            existing.remoteId != null ||
+            existing.routeName != route.routeName ||
+            existing.routeType != route.routeType.name
+        if (shouldRepair) {
+            routeDao.upsert(route.toEntity())
         }
     }
 }

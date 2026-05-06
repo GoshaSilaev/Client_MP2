@@ -12,6 +12,7 @@ import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.entity.RouteEntity
 import com.example.myapplication.data.local.db.entity.WaypointEntity
 import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
+import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.remote.api.SyncApi
 import com.example.myapplication.data.remote.dto.DeletedRouteResponseDto
 import com.example.myapplication.data.remote.dto.RouteResponseDto
@@ -23,9 +24,12 @@ import com.example.myapplication.data.remote.dto.SyncRoutePushResultResponseDto
 import com.example.myapplication.data.remote.dto.SyncRouteUpsertRequestDto
 import com.example.myapplication.data.remote.dto.SyncRoutesResponseDto
 import com.example.myapplication.data.remote.dto.WaypointResponseDto
+import com.example.myapplication.data.settings.AppSettings
+import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.UserProfile
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -155,8 +159,70 @@ class BackendSyncRepositoryTest {
         assertTrue(fixture.routeDeletionDao.deletions.containsKey("local-route"))
     }
 
+    @Test
+    fun `sync ignores demo routes while examples are enabled`() = runTest {
+        val fixture = SyncFixture(settings = AppSettings(demoDataEnabled = true))
+        fixture.insertLocalRoute(
+            id = "route-1",
+            routeName = "Карельский трек",
+            updatedAt = millis20
+        )
+        fixture.insertLocalWaypoint(routeId = "route-1", id = "wp-route-1-dangerous")
+        fixture.insertLocalRoute(
+            id = "local-route",
+            routeName = "User route",
+            updatedAt = millis20
+        )
+        fixture.insertLocalWaypoint(routeId = "local-route", id = "local-wp")
+        fixture.syncApi.getRoutesResponses += emptyRemote(serverTime = instant10)
+        fixture.syncApi.pushRoutesResponse = SyncPushRoutesResponseDto(
+            serverTime = instant20,
+            results = listOf(
+                SyncRoutePushResultResponseDto(
+                    clientRouteId = "local-route",
+                    status = "APPLIED",
+                    route = remoteRoute(
+                        id = "remote-route",
+                        updatedAt = instant20,
+                        waypointId = "remote-wp",
+                        routeName = "User route"
+                    )
+                )
+            )
+        )
+        fixture.syncApi.getRoutesResponses += SyncRoutesResponseDto(
+            serverTime = instant20,
+            routes = listOf(
+                remoteRoute(
+                    id = "remote-route",
+                    updatedAt = instant20,
+                    waypointId = "remote-wp",
+                    routeName = "User route"
+                ),
+                remoteRoute(
+                    id = "remote-demo",
+                    updatedAt = instant20,
+                    waypointId = "server-demo-wp",
+                    routeName = "Карельский трек"
+                )
+            ),
+            deletedRoutes = emptyList(),
+            forecastsIncluded = false,
+            forecastStrategy = "NONE"
+        )
+
+        val result = fixture.repository.syncAll().getOrThrow()
+
+        assertEquals(SyncAction.UPLOAD, result.action)
+        assertEquals(listOf("local-route"), fixture.syncApi.pushedRoutes.map { route -> route.clientRouteId })
+        assertTrue(fixture.routeDao.routes.containsKey("route-1"))
+        assertTrue(fixture.waypointDao.waypoints.containsKey("wp-route-1-dangerous"))
+        assertFalse(fixture.waypointDao.waypoints.containsKey("server-demo-wp"))
+    }
+
     private class SyncFixture(
-        user: UserProfile = UserProfile(id = "user-1", email = "user@example.com")
+        user: UserProfile = UserProfile(id = "user-1", email = "user@example.com"),
+        settings: AppSettings = AppSettings()
     ) {
         val syncApi = FakeSyncApi()
         val routeDao = FakeRouteDao()
@@ -164,6 +230,7 @@ class BackendSyncRepositoryTest {
         val weatherForecastDao = FakeWeatherForecastDao(waypointDao)
         val routeDeletionDao = FakeRouteDeletionDao()
         val authRepository = FakeAuthRepository(user)
+        val settingsRepository = FakeSettingsRepository(settings)
         val userProfilesRepository = FakeUserProfilesRepository().also {
             it.profiles[user.id] = user
         }
@@ -178,20 +245,22 @@ class BackendSyncRepositoryTest {
             ),
             routeDao = routeDao,
             routeDeletionDao = routeDeletionDao,
-            waypointDao = waypointDao
+            waypointDao = waypointDao,
+            settingsRepository = settingsRepository
         )
 
         fun insertLocalRoute(
             id: String,
             userId: String = "user-1",
             remoteId: String? = null,
+            routeName: String = "Local route",
             updatedAt: Long = millis10,
             remoteUpdatedAt: Long? = null
         ) {
             routeDao.routes[id] = RouteEntity(
                 id = id,
                 userId = userId,
-                routeName = "Local route",
+                routeName = routeName,
                 geometry = listOf(GeoPoint(60.0, 30.0)),
                 totalDistance = 1.0,
                 routeType = "HIKING",
@@ -212,6 +281,25 @@ class BackendSyncRepositoryTest {
                 estimatedArrivalTime = millis20,
                 orderIndex = 0
             )
+        }
+    }
+
+    private class FakeSettingsRepository(
+        initialSettings: AppSettings
+    ) : SettingsRepository {
+        private val state = MutableStateFlow(initialSettings)
+        override val settingsFlow: Flow<AppSettings> = state
+
+        override suspend fun getSettings(): AppSettings = state.value
+        override suspend fun markAppLaunched() = Unit
+        override suspend fun setDemoDataEnabled(enabled: Boolean) {
+            state.value = state.value.copy(demoDataEnabled = enabled)
+        }
+        override suspend fun setUseImperialUnits(enabled: Boolean) {
+            state.value = state.value.copy(useImperialUnits = enabled)
+        }
+        override suspend fun setMockForecastMode(mode: MockForecastMode) {
+            state.value = state.value.copy(mockForecastMode = mode)
         }
     }
 
@@ -385,11 +473,12 @@ class BackendSyncRepositoryTest {
         fun remoteRoute(
             id: String,
             updatedAt: String,
-            waypointId: String
+            waypointId: String,
+            routeName: String = "Remote route"
         ): RouteResponseDto {
             return RouteResponseDto(
                 id = id,
-                routeName = "Remote route",
+                routeName = routeName,
                 geometry = """[{"latitude":60.0,"longitude":30.0}]""",
                 totalDistance = 2.0,
                 createdAt = instant10,
