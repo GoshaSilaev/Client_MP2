@@ -174,7 +174,7 @@ fun RouteDetailsScreen(
                     item {
                         AppSectionCard(
                             title = "Быстрые действия",
-                            subtitle = "Редактирование точек и прогноз."
+                            subtitle = "Маршрут, остановки и прогноз."
                         ) {
                             Button(
                                 onClick = { onOpenRouteEdit(uiState.route.id) },
@@ -183,7 +183,7 @@ fun RouteDetailsScreen(
                                 Text("Редактировать точки маршрута")
                             }
                             SecondaryActionButton(
-                                text = "Показать остановки",
+                                text = "Остановки и время",
                                 onClick = { onOpenWaypoints(uiState.route.id) }
                             )
                             SecondaryActionButton(

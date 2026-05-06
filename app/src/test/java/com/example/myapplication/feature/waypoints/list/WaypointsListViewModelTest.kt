@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,30 +28,28 @@ class WaypointsListViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `select waypoint enables focused map mode`() = runTest {
+    fun `load waypoints exposes stop list`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.loadWaypoints()
         advanceUntilIdle()
-        viewModel.selectWaypoint("wp-2")
 
         val state = viewModel.uiState.value as WaypointsListUiState.Content
-        assertEquals("wp-2", state.selectedWaypointId)
-        assertTrue(state.isFocusedOnSelection)
+        assertEquals("Тестовый маршрут", state.routeName)
+        assertEquals(listOf("wp-1", "wp-2"), state.waypoints.map { item -> item.waypoint.id })
     }
 
     @Test
-    fun `show route overview clears focused map mode`() = runTest {
+    fun `delete waypoint marks home map for refresh`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.loadWaypoints()
         advanceUntilIdle()
-        viewModel.selectWaypoint("wp-2")
-        viewModel.showRouteOverview()
+        viewModel.deleteWaypoint("wp-2")
+        advanceUntilIdle()
 
         val state = viewModel.uiState.value as WaypointsListUiState.Content
-        assertEquals("wp-2", state.selectedWaypointId)
-        assertFalse(state.isFocusedOnSelection)
+        assertTrue(state.needsMapHomeRefresh)
     }
 
     private fun createViewModel(): WaypointsListViewModel {

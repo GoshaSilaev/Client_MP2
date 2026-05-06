@@ -15,10 +15,7 @@ sealed interface WaypointsListUiState {
     data class Content(
         val routeId: String,
         val routeName: String,
-        val routeGeometry: List<GeoPoint>,
         val waypoints: List<WaypointListItem>,
-        val selectedWaypointId: String? = null,
-        val isFocusedOnSelection: Boolean = false,
         val needsMapHomeRefresh: Boolean = false
     ) : WaypointsListUiState
 

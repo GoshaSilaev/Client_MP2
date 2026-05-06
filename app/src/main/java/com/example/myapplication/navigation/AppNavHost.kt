@@ -364,18 +364,6 @@ fun RoutePlannerApp() {
                 uiState = uiState,
                 onBack = onBack,
                 onDeleteWaypoint = viewModel::deleteWaypoint,
-                onSelectWaypoint = viewModel::selectWaypoint,
-                onFocusSelectedWaypoint = viewModel::focusSelectedWaypoint,
-                onShowRouteOverview = viewModel::showRouteOverview,
-                onOpenSelectedWaypointOnMap = openSelectedWaypointOnMap@{
-                    val state = viewModel.uiState.value as? com.example.myapplication.feature.waypoints.list.WaypointsListUiState.Content
-                        ?: return@openSelectedWaypointOnMap
-                    val waypointId = state.selectedWaypointId ?: return@openSelectedWaypointOnMap
-                    val homeEntry = navController.getBackStackEntry(AppDestinations.MAP_HOME)
-                    homeEntry.savedStateHandle[AppDestinations.MAP_HOME_SELECTED_ROUTE_RESULT] = routeId
-                    homeEntry.savedStateHandle[AppDestinations.MAP_HOME_FOCUSED_WAYPOINT_RESULT] = waypointId
-                    navController.popBackStack(AppDestinations.MAP_HOME, false)
-                },
                 onEditWaypoint = { waypointId ->
                     navController.navigateSingleTop(AppDestinations.waypointEdit(routeId, waypointId))
                 },

@@ -26,41 +26,13 @@ class WaypointsListViewModel(
     val uiState: StateFlow<WaypointsListUiState> = _uiState.asStateFlow()
     private var needsMapHomeRefresh: Boolean = false
 
-    fun loadWaypoints(
-        selectedWaypointId: String? = null,
-        focusSelection: Boolean? = null
-    ) {
+    fun loadWaypoints() {
         viewModelScope.launch {
-            loadWaypointsInternal(
-                selectedWaypointId = selectedWaypointId,
-                focusSelection = focusSelection
-            )
+            loadWaypointsInternal()
         }
     }
 
-    fun selectWaypoint(waypointId: String) {
-        val state = _uiState.value as? WaypointsListUiState.Content ?: return
-        _uiState.value = state.copy(
-            selectedWaypointId = waypointId,
-            isFocusedOnSelection = true
-        )
-    }
-
-    fun focusSelectedWaypoint() {
-        val state = _uiState.value as? WaypointsListUiState.Content ?: return
-        if (state.selectedWaypointId == null) return
-        if (state.isFocusedOnSelection) return
-        _uiState.value = state.copy(isFocusedOnSelection = true)
-    }
-
-    fun showRouteOverview() {
-        val state = _uiState.value as? WaypointsListUiState.Content ?: return
-        if (!state.isFocusedOnSelection) return
-        _uiState.value = state.copy(isFocusedOnSelection = false)
-    }
-
     fun deleteWaypoint(waypointId: String) {
-        val previouslySelected = (_uiState.value as? WaypointsListUiState.Content)?.selectedWaypointId
         viewModelScope.launch {
             runCatching {
                 waypointsRepository.deleteWaypoint(routeId, waypointId)
@@ -71,16 +43,11 @@ class WaypointsListViewModel(
                 return@launch
             }
             needsMapHomeRefresh = true
-            val nextSelected = if (previouslySelected == waypointId) null else previouslySelected
-            loadWaypointsInternal(selectedWaypointId = nextSelected)
+            loadWaypointsInternal()
         }
     }
 
-    private suspend fun loadWaypointsInternal(
-        selectedWaypointId: String? = null,
-        focusSelection: Boolean? = null
-    ) {
-        val previousContent = _uiState.value as? WaypointsListUiState.Content
+    private suspend fun loadWaypointsInternal() {
         _uiState.value = WaypointsListUiState.Loading
         val userId = authRepository.currentUser.value?.id
         if (userId == null) {
@@ -119,18 +86,10 @@ class WaypointsListViewModel(
                 return@onSuccess
             }
 
-            val targetId = selectedWaypointId ?: items.first().waypoint.id
-            val hasTarget = items.any { it.waypoint.id == targetId }
-            val preservedFocus = focusSelection
-                ?: previousContent?.isFocusedOnSelection
-                ?: false
             _uiState.value = WaypointsListUiState.Content(
                 routeId = route.id,
                 routeName = route.routeName,
-                routeGeometry = route.geometry,
                 waypoints = items,
-                selectedWaypointId = if (hasTarget) targetId else items.first().waypoint.id,
-                isFocusedOnSelection = hasTarget && preservedFocus,
                 needsMapHomeRefresh = needsMapHomeRefresh
             )
         }.onFailure { error ->
