@@ -2,7 +2,7 @@ package com.example.myapplication.feature.splash
 
 enum class SplashDestination {
     LOGIN,
-    ROUTES
+    MAP_HOME
 }
 
 data class SplashUiState(

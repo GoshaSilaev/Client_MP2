@@ -46,14 +46,13 @@ fun MapHomeScreen(
     uiState: MapHomeUiState,
     onRetry: () -> Unit,
     onCreateRoute: () -> Unit,
-    onOpenSavedRoutes: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenAccountStub: () -> Unit,
+    onOpenAccount: () -> Unit,
     onSelectRoute: (String) -> Unit,
+    onDeleteRoute: (String) -> Unit,
     onClearWaypointFocus: () -> Unit,
     onOpenRouteDetails: (String) -> Unit,
     onOpenRouteEdit: (String) -> Unit,
-    onOpenWaypoints: (String) -> Unit,
     onOpenWaypointForecast: (String, String) -> Unit,
     onOpenRouteForecast: (String) -> Unit,
     onShowExamples: () -> Unit,
@@ -77,7 +76,7 @@ fun MapHomeScreen(
             TopAppBar(
                 title = { Text("Карта маршрутов") },
                 actions = {
-                    TextButton(onClick = onOpenAccountStub) { Text("Аккаунт") }
+                    TextButton(onClick = onOpenAccount) { Text("Аккаунт") }
                     TextButton(onClick = onOpenSettings) { Text("Настройки") }
                 }
             )
@@ -133,11 +132,6 @@ fun MapHomeScreen(
                     ) {
                         Text(if (uiState.isCreatingRoute) "Создание..." else "Создать маршрут")
                     }
-                    SecondaryActionButton(
-                        text = "Открыть сохраненные маршруты",
-                        onClick = onOpenSavedRoutes,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                     SecondaryActionButton(
                         text = "Показать примеры",
                         onClick = onShowExamples,
@@ -206,22 +200,12 @@ fun MapHomeScreen(
                         tone = MessageTone.Neutral
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Button(
+                        onClick = onCreateRoute,
+                        enabled = !uiState.isCreatingRoute,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Button(
-                            onClick = onCreateRoute,
-                            enabled = !uiState.isCreatingRoute,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (uiState.isCreatingRoute) "Создание..." else "Создать")
-                        }
-                        SecondaryActionButton(
-                            text = "Маршруты",
-                            onClick = onOpenSavedRoutes,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Text(if (uiState.isCreatingRoute) "Создание..." else "Создать маршрут")
                     }
 
                     QuickActions(
@@ -229,7 +213,6 @@ fun MapHomeScreen(
                         routeName = selected.route.routeName,
                         onOpenRouteDetails = onOpenRouteDetails,
                         onOpenRouteEdit = onOpenRouteEdit,
-                        onOpenWaypoints = onOpenWaypoints,
                         onOpenRouteForecast = onOpenRouteForecast
                     )
 
@@ -243,7 +226,8 @@ fun MapHomeScreen(
                             item = item,
                             isSelected = item.route.id == selected.route.id,
                             onSelect = { onSelectRoute(item.route.id) },
-                            onOpen = { onOpenRouteDetails(item.route.id) }
+                            onOpen = { onOpenRouteDetails(item.route.id) },
+                            onDelete = { onDeleteRoute(item.route.id) }
                         )
                     }
                 }
@@ -258,7 +242,6 @@ private fun QuickActions(
     routeName: String,
     onOpenRouteDetails: (String) -> Unit,
     onOpenRouteEdit: (String) -> Unit,
-    onOpenWaypoints: (String) -> Unit,
     onOpenRouteForecast: (String) -> Unit
 ) {
     AppSectionCard(
@@ -271,21 +254,11 @@ private fun QuickActions(
         ) {
             Text("Редактировать маршрут")
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            SecondaryActionButton(
-                text = "Остановки",
-                onClick = { onOpenWaypoints(routeId) },
-                modifier = Modifier.weight(1f)
-            )
-            SecondaryActionButton(
-                text = "Прогноз",
-                onClick = { onOpenRouteForecast(routeId) },
-                modifier = Modifier.weight(1f)
-            )
-        }
+        SecondaryActionButton(
+            text = "Прогноз",
+            onClick = { onOpenRouteForecast(routeId) },
+            modifier = Modifier.fillMaxWidth()
+        )
         TextButton(
             onClick = { onOpenRouteDetails(routeId) },
             modifier = Modifier.fillMaxWidth()
@@ -300,7 +273,8 @@ private fun RouteCompactCard(
     item: RouteListItem,
     isSelected: Boolean,
     onSelect: () -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onDelete: () -> Unit
 ) {
     AppSectionCard(
         title = item.route.routeName,
@@ -345,6 +319,12 @@ private fun RouteCompactCard(
             )
             TextButton(onClick = onOpen) { Text("Открыть") }
         }
+        TextButton(
+            onClick = onDelete,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Удалить маршрут")
+        }
     }
 }
 
@@ -377,14 +357,13 @@ private fun MapHomePreview() {
             ),
             onRetry = {},
             onCreateRoute = {},
-            onOpenSavedRoutes = {},
             onOpenSettings = {},
-            onOpenAccountStub = {},
+            onOpenAccount = {},
             onSelectRoute = {},
+            onDeleteRoute = {},
             onClearWaypointFocus = {},
             onOpenRouteDetails = {},
             onOpenRouteEdit = {},
-            onOpenWaypoints = {},
             onOpenWaypointForecast = { _, _ -> },
             onOpenRouteForecast = {},
             onShowExamples = {},

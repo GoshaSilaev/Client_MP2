@@ -30,17 +30,10 @@ import com.example.myapplication.feature.route.details.RouteDetailsUiState
 import com.example.myapplication.feature.route.details.RouteDetailsViewModel
 import com.example.myapplication.feature.route.edit.RouteEditScreen
 import com.example.myapplication.feature.route.edit.RouteEditViewModel
-import com.example.myapplication.feature.routes.RoutesListScreen
-import com.example.myapplication.feature.routes.RoutesListViewModel
 import com.example.myapplication.feature.settings.SettingsScreen
 import com.example.myapplication.feature.settings.SettingsViewModel
 import com.example.myapplication.feature.splash.SplashScreen
 import com.example.myapplication.feature.splash.SplashViewModel
-import com.example.myapplication.feature.waypoints.edit.WaypointEditScreen
-import com.example.myapplication.feature.waypoints.edit.WaypointEditViewModel
-import com.example.myapplication.feature.waypoints.list.WaypointsListScreen
-import com.example.myapplication.feature.waypoints.list.WaypointsListUiState
-import com.example.myapplication.feature.waypoints.list.WaypointsListViewModel
 import com.example.myapplication.feature.weather.details.WeatherDetailsScreen
 import com.example.myapplication.feature.weather.details.WeatherDetailsUiState
 import com.example.myapplication.feature.weather.details.WeatherDetailsViewModel
@@ -68,7 +61,7 @@ fun RoutePlannerApp() {
                         popUpTo(AppDestinations.SPLASH) { inclusive = true }
                     }
                 },
-                onNavigateToRoutes = {
+                onNavigateToMapHome = {
                     navController.navigate(AppDestinations.MAP_HOME) {
                         popUpTo(AppDestinations.SPLASH) { inclusive = true }
                     }
@@ -147,25 +140,20 @@ fun RoutePlannerApp() {
                 uiState = uiState,
                 onRetry = viewModel::loadHome,
                 onCreateRoute = viewModel::createRoute,
-                onOpenSavedRoutes = {
-                    navController.navigateSingleTop(AppDestinations.ROUTES)
-                },
                 onOpenSettings = {
                     navController.navigateSingleTop(AppDestinations.SETTINGS)
                 },
-                onOpenAccountStub = {
-                    navController.navigateSingleTop(AppDestinations.ACCOUNT_STUB)
+                onOpenAccount = {
+                    navController.navigateSingleTop(AppDestinations.ACCOUNT)
                 },
                 onSelectRoute = viewModel::selectRoute,
+                onDeleteRoute = viewModel::deleteRoute,
                 onClearWaypointFocus = viewModel::clearWaypointFocus,
                 onOpenRouteDetails = { routeId ->
                     navController.navigateSingleTop(AppDestinations.routeDetails(routeId))
                 },
                 onOpenRouteEdit = { routeId ->
                     navController.navigateSingleTop(AppDestinations.routeEdit(routeId))
-                },
-                onOpenWaypoints = { routeId ->
-                    navController.navigateSingleTop(AppDestinations.waypoints(routeId))
                 },
                 onOpenWaypointForecast = { routeId, waypointId ->
                     navController.navigateSingleTop(AppDestinations.weatherDetails(routeId, waypointId))
@@ -175,31 +163,6 @@ fun RoutePlannerApp() {
                 },
                 onShowExamples = viewModel::showExamples,
                 onCreatedRouteNavigationHandled = viewModel::onCreatedRouteNavigationHandled
-            )
-        }
-
-        dialog(
-            route = AppDestinations.ROUTES,
-            dialogProperties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            val viewModel: RoutesListViewModel = viewModel()
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            OnResumeEffect(onResume = viewModel::loadRoutes)
-
-            RoutesListScreen(
-                uiState = uiState,
-                screenTitle = "Сохраненные маршруты",
-                onCreateRoute = viewModel::createRoute,
-                onDeleteRoute = viewModel::deleteRoute,
-                onOpenRoute = { routeId ->
-                    navController.navigateSingleTop(AppDestinations.routeDetails(routeId))
-                },
-                onRetry = viewModel::loadRoutes,
-                onBack = { navController.popBackStack() },
-                onOpenSettings = {
-                    navController.navigateSingleTop(AppDestinations.SETTINGS)
-                },
-                onShowExamples = viewModel::showExamples
             )
         }
 
@@ -233,9 +196,6 @@ fun RoutePlannerApp() {
                 onOpenRouteEdit = { currentRouteId ->
                     navController.navigateSingleTop(AppDestinations.routeEdit(currentRouteId))
                 },
-                onOpenWaypoints = { currentRouteId ->
-                    navController.navigateSingleTop(AppDestinations.waypoints(currentRouteId))
-                },
                 onOpenRouteForecast = { currentRouteId ->
                     navController.navigateSingleTop(AppDestinations.routeForecast(currentRouteId))
                 },
@@ -257,14 +217,21 @@ fun RoutePlannerApp() {
             arguments = listOf(
                 navArgument(AppDestinations.ROUTE_ID_ARG) {
                     type = NavType.StringType
+                },
+                navArgument(AppDestinations.FOCUS_WAYPOINT_ID_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
                 }
             )
         ) { backStackEntry ->
             val routeId = backStackEntry.arguments
                 ?.getString(AppDestinations.ROUTE_ID_ARG)
                 .orEmpty()
+            val focusWaypointId = backStackEntry.arguments
+                ?.getString(AppDestinations.FOCUS_WAYPOINT_ID_ARG)
             val viewModel: RouteEditViewModel = viewModel(
-                factory = RouteEditViewModel.factory(routeId)
+                factory = RouteEditViewModel.factory(routeId, focusWaypointId)
             )
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val onBack: () -> Unit = {
@@ -337,84 +304,6 @@ fun RoutePlannerApp() {
         }
 
         composable(
-            route = AppDestinations.WAYPOINTS_PATTERN,
-            arguments = listOf(
-                navArgument(AppDestinations.ROUTE_ID_ARG) {
-                    type = NavType.StringType
-                }
-            )
-        ) { backStackEntry ->
-            val routeId = backStackEntry.arguments
-                ?.getString(AppDestinations.ROUTE_ID_ARG)
-                .orEmpty()
-            val viewModel: WaypointsListViewModel = viewModel(
-                factory = WaypointsListViewModel.factory(routeId)
-            )
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            OnResumeEffect(onResume = viewModel::loadWaypoints)
-            val onBack: () -> Unit = {
-                navController.popBackStackWithMapHomeRefresh(
-                    routeId = routeId,
-                    shouldRefreshMapHome = viewModel.uiState.value.needsMapHomeRefreshOnBack
-                )
-            }
-            BackHandler(onBack = onBack)
-
-            WaypointsListScreen(
-                uiState = uiState,
-                onBack = onBack,
-                onDeleteWaypoint = viewModel::deleteWaypoint,
-                onEditWaypoint = { waypointId ->
-                    navController.navigateSingleTop(AppDestinations.waypointEdit(routeId, waypointId))
-                },
-                onOpenWeather = { waypointId ->
-                    navController.navigateSingleTop(AppDestinations.weatherDetails(routeId, waypointId))
-                },
-                onRetry = viewModel::loadWaypoints
-            )
-        }
-
-        composable(
-            route = AppDestinations.WAYPOINT_EDIT_PATTERN,
-            arguments = listOf(
-                navArgument(AppDestinations.ROUTE_ID_ARG) {
-                    type = NavType.StringType
-                },
-                navArgument(AppDestinations.WAYPOINT_ID_ARG) {
-                    type = NavType.StringType
-                }
-            )
-        ) { backStackEntry ->
-            val routeId = backStackEntry.arguments
-                ?.getString(AppDestinations.ROUTE_ID_ARG)
-                .orEmpty()
-            val waypointId = backStackEntry.arguments
-                ?.getString(AppDestinations.WAYPOINT_ID_ARG)
-                .orEmpty()
-
-            val viewModel: WaypointEditViewModel = viewModel(
-                factory = WaypointEditViewModel.factory(routeId, waypointId)
-            )
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-            WaypointEditScreen(
-                uiState = uiState,
-                onBack = { navController.popBackStack() },
-                onPointNameChange = viewModel::onPointNameChange,
-                onEstimatedArrivalChange = viewModel::onEstimatedArrivalChange,
-                onSave = viewModel::save,
-                onSaved = {
-                    viewModel.onSavedHandled()
-                    navController.popBackStackWithMapHomeRefresh(
-                        routeId = routeId,
-                        shouldRefreshMapHome = true
-                    )
-                },
-                onRetry = viewModel::loadWaypoint
-            )
-        }
-
-        composable(
             route = AppDestinations.WEATHER_DETAILS_PATTERN,
             arguments = listOf(
                 navArgument(AppDestinations.ROUTE_ID_ARG) {
@@ -483,7 +372,7 @@ fun RoutePlannerApp() {
         }
 
         dialog(
-            route = AppDestinations.ACCOUNT_STUB,
+            route = AppDestinations.ACCOUNT,
             dialogProperties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             val viewModel: AccountViewModel = viewModel()
@@ -562,10 +451,3 @@ private val RouteForecastUiState.needsMapHomeRefreshOnBack: Boolean
 
 private val WeatherDetailsUiState.needsMapHomeRefreshOnBack: Boolean
     get() = (this as? WeatherDetailsUiState.Content)?.needsMapHomeRefresh == true
-
-private val WaypointsListUiState.needsMapHomeRefreshOnBack: Boolean
-    get() = when (this) {
-        is WaypointsListUiState.Content -> needsMapHomeRefresh
-        is WaypointsListUiState.Empty -> needsMapHomeRefresh
-        else -> false
-    }

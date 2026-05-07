@@ -247,6 +247,53 @@ class MapHomeViewModelTest {
         assertEquals(secondRoute.id, state.selectedRouteId)
     }
 
+    @Test
+    fun `deleteRoute removes route from home list`() = runTest {
+        val user = UserProfile("u1", "test@test.com", lastSyncTimestamp = 100L)
+        val firstRoute = Route(
+            id = "r1",
+            userId = user.id,
+            routeName = "First",
+            geometry = emptyList(),
+            totalDistance = 0.0,
+            routeType = RouteType.HIKING,
+            createdAt = 0L,
+            updatedAt = 10L
+        )
+        val secondRoute = firstRoute.copy(
+            id = "r2",
+            routeName = "Second",
+            updatedAt = 20L
+        )
+        val routesRepository = FakeRoutesRepository(firstRoute, secondRoute)
+        val waypointsRepository = FakeWaypointsRepository(
+            countsByRouteId = emptyMap(),
+            waypointsByRouteId = emptyMap()
+        )
+        val viewModel = MapHomeViewModel(
+            authRepository = FakeAuthRepository(user),
+            routesRepository = routesRepository,
+            settingsRepository = FakeSettingsRepository(),
+            getRoutesWithWaypointCount = GetRoutesWithWaypointCountUseCase(
+                routesRepository = routesRepository,
+                waypointsRepository = waypointsRepository
+            ),
+            getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(
+                FakeWeatherRepository(bundlesByRouteId = emptyMap())
+            ),
+            waypointsRepository = waypointsRepository
+        )
+
+        advanceUntilIdle()
+        viewModel.deleteRoute(firstRoute.id)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as MapHomeUiState.Content
+        assertEquals(listOf(secondRoute.id), state.routes.map { item -> item.route.id })
+        assertEquals(secondRoute.id, state.selectedRouteId)
+        assertEquals("Маршрут удален.", state.infoMessage)
+    }
+
     private class FakeAuthRepository(user: UserProfile?) : AuthRepository {
         private val current = MutableStateFlow(user)
         override val currentUser: StateFlow<UserProfile?> = current
@@ -263,8 +310,10 @@ class MapHomeViewModelTest {
     }
 
     private class FakeRoutesRepository(
-        private val routes: List<Route>
+        routes: List<Route>
     ) : RoutesRepository {
+        private val routes = routes.toMutableList()
+
         constructor(vararg routes: Route) : this(routes.toList())
 
         override suspend fun getRoutes(userId: String): List<Route> = routes
@@ -275,7 +324,9 @@ class MapHomeViewModelTest {
             throw UnsupportedOperationException()
         }
         override suspend fun updateRoute(route: Route): Route = route
-        override suspend fun deleteRoute(userId: String, routeId: String) = Unit
+        override suspend fun deleteRoute(userId: String, routeId: String) {
+            routes.removeAll { route -> route.id == routeId }
+        }
     }
 
     private class FakeSettingsRepository : SettingsRepository {

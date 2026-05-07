@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 
 class RouteEditViewModel(
     private val routeId: String,
+    private val focusWaypointId: String? = null,
     private val authRepository: AuthRepository = AppContainer.authRepository,
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
     private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
@@ -62,6 +63,16 @@ class RouteEditViewModel(
                     val (route, waypoints) = result
                     loadedRoute = route
                     val recalculatedDistance = RouteDistanceCalculator.calculateTotalDistanceKm(route.geometry)
+                    val focusedWaypoint = focusWaypointId?.let { waypointId ->
+                        waypoints.firstOrNull { waypoint -> waypoint.id == waypointId }
+                    }
+                    val focusedIndex = focusedWaypoint?.let { waypoint ->
+                        nearestPointIndex(
+                            point = GeoPoint(waypoint.latitude, waypoint.longitude),
+                            geometry = route.geometry
+                        )
+                    }
+                    val focusedPoint = focusedIndex?.let(route.geometry::get)
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         routeName = route.routeName,
@@ -73,11 +84,16 @@ class RouteEditViewModel(
                         stopDurationHourTexts = route.geometry.toStopDurationHourTexts(waypoints),
                         stopArrivalTimeErrors = emptyMap(),
                         stopDurationHourErrors = emptyMap(),
-                        selectedGeometryPointIndex = null,
+                        selectedGeometryPointIndex = focusedIndex,
+                        newPointLatitudeText = focusedPoint?.latitude?.toString().orEmpty(),
+                        newPointLongitudeText = focusedPoint?.longitude?.toString().orEmpty(),
                         geometryPointCount = route.geometry.size,
                         totalDistanceKm = recalculatedDistance,
                         needsMapHomeRefresh = false,
-                        errorMessage = null
+                        errorMessage = null,
+                        infoMessage = focusedWaypoint?.let { waypoint ->
+                            "Открыта остановка «${waypoint.pointName}». Настрой дату и длительность у выбранной точки."
+                        }
                     )
                 }
                 .onFailure { error ->
@@ -691,11 +707,17 @@ class RouteEditViewModel(
     )
 
     companion object {
-        fun factory(routeId: String): ViewModelProvider.Factory {
+        fun factory(
+            routeId: String,
+            focusWaypointId: String? = null
+        ): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return RouteEditViewModel(routeId = routeId) as T
+                    return RouteEditViewModel(
+                        routeId = routeId,
+                        focusWaypointId = focusWaypointId
+                    ) as T
                 }
             }
         }

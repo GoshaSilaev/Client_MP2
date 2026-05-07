@@ -126,6 +126,44 @@ class RouteEditViewModelTest {
     }
 
     @Test
+    fun `load focuses requested stop waypoint`() = runTest {
+        val route = testRoute(
+            geometry = listOf(
+                GeoPoint(61.10, 30.10),
+                GeoPoint(61.20, 30.20),
+                GeoPoint(61.30, 30.30)
+            )
+        )
+        val viewModel = RouteEditViewModel(
+            routeId = route.id,
+            focusWaypointId = "wp-1",
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = FakeWaypointsRepository(
+                listOf(
+                    Waypoint(
+                        id = "wp-1",
+                        routeId = route.id,
+                        latitude = 61.20,
+                        longitude = 30.20,
+                        pointName = "База",
+                        estimatedArrivalTime = 1000L,
+                        orderIndex = 0
+                    )
+                )
+            )
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.selectedGeometryPointIndex)
+        assertEquals("61.2", state.newPointLatitudeText)
+        assertEquals("30.2", state.newPointLongitudeText)
+        assertTrue(state.infoMessage!!.contains("База"))
+    }
+
+    @Test
     fun `save keeps stop when route point coordinates change`() = runTest {
         val route = testRoute(
             geometry = listOf(

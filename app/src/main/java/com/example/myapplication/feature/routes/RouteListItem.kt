@@ -20,10 +20,3 @@ data class RouteListItem(
     val isWeatherStale: Boolean = false,
     val waypoints: List<WaypointMapMarker> = emptyList()
 )
-
-sealed interface RoutesUiState {
-    data object Loading : RoutesUiState
-    data class Content(val routes: List<RouteListItem>) : RoutesUiState
-    data object Empty : RoutesUiState
-    data class Error(val message: String) : RoutesUiState
-}

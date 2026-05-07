@@ -47,7 +47,6 @@ fun RouteDetailsScreen(
     uiState: RouteDetailsUiState,
     onBack: () -> Unit,
     onOpenRouteEdit: (String) -> Unit,
-    onOpenWaypoints: (String) -> Unit,
     onOpenRouteForecast: (String) -> Unit,
     onOpenWaypointForecast: (String, String) -> Unit,
     onRequestForecast: () -> Unit,
@@ -97,8 +96,7 @@ fun RouteDetailsScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
-                    ,
+                        .padding(innerPadding),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -180,12 +178,8 @@ fun RouteDetailsScreen(
                                 onClick = { onOpenRouteEdit(uiState.route.id) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Редактировать точки маршрута")
+                                Text("Редактировать маршрут и остановки")
                             }
-                            SecondaryActionButton(
-                                text = "Остановки и время",
-                                onClick = { onOpenWaypoints(uiState.route.id) }
-                            )
                             SecondaryActionButton(
                                 text = "Открыть прогноз по маршруту",
                                 onClick = { onOpenRouteForecast(uiState.route.id) }
@@ -219,7 +213,7 @@ fun RouteDetailsScreen(
                             }
                         }
                     }
-                    items(uiState.waypoints.take(3), key = { it.id }) { waypoint ->
+                    items(uiState.waypoints, key = { it.id }) { waypoint ->
                         AppSectionCard(
                             title = "${waypoint.orderIndex + 1}. ${waypoint.pointName}",
                             subtitle = "Время прохождения: ${formatTimestampOrDash(waypoint.estimatedArrivalTime)}"
@@ -228,14 +222,6 @@ fun RouteDetailsScreen(
                                 text = "Место: ${formatGeoPoint(GeoPoint(waypoint.latitude, waypoint.longitude))}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    if (uiState.waypoints.size > 3) {
-                        item {
-                            AppMessageCard(
-                                message = "Показаны первые 3 остановки из ${uiState.waypoints.size}. Полный список доступен на экране точек.",
-                                tone = MessageTone.Info
                             )
                         }
                     }
@@ -290,7 +276,6 @@ private fun RouteDetailsPreview() {
             ),
             onBack = {},
             onOpenRouteEdit = {},
-            onOpenWaypoints = {},
             onOpenRouteForecast = {},
             onOpenWaypointForecast = { _, _ -> },
             onRequestForecast = {},

@@ -452,7 +452,7 @@ private fun createHttpClient(): OkHttpClient {
 
 ### 8. Валидация координат без дублей
 
-Ввод координат используется в редактировании маршрута и точки. Чтобы не копировать одну и ту же проверку в разные ViewModel, создан общий parser.
+Ввод координат используется в редактировании маршрута. Чтобы не размазывать проверку по UI-коду, создан общий parser.
 
 Файл: `domain/validation/CoordinateInputParser.kt`
 
@@ -1061,7 +1061,7 @@ Guest mode создает локальный профиль через `GuestSes
 3. Любую точку маршрута можно отметить как остановку.
 4. Для остановки можно выбрать дату/время прохождения и длительность стоянки.
 5. При сохранении остановки сохраняются в `waypoints`, а лишние старые остановки удаляются.
-6. `WaypointsListViewModel` остается экраном просмотра/фокуса остановок и перехода к прогнозу.
+6. Отдельного экрана списка/редактирования остановок больше нет: полный список виден в карточке маршрута, а настройка выполняется в редакторе маршрута.
 
 ### Прогноз
 
@@ -1301,15 +1301,13 @@ app/src/androidTest/
 | --- | --- |
 | `feature/map/home/MapHomeScreen.kt` | Главный экран с картой, панелью маршрутов и действиями. |
 | `feature/map/home/MapHomeUiState.kt` | Состояние главной карты. |
-| `feature/map/home/MapHomeViewModel.kt` | Загрузка маршрутов, выбор маршрута, создание нового маршрута, waypoint focus. |
+| `feature/map/home/MapHomeViewModel.kt` | Загрузка маршрутов, выбор маршрута, создание/удаление маршрута, waypoint focus. |
 
-### Routes list
+### Route list models
 
 | Файл | Роль |
 | --- | --- |
-| `feature/routes/RoutesListScreen.kt` | Dialog/fullscreen список маршрутов. |
-| `feature/routes/RoutesUiState.kt` | Состояние списка маршрутов. |
-| `feature/routes/RoutesListViewModel.kt` | Загрузка, создание и удаление маршрутов. |
+| `feature/routes/RouteListItem.kt` | Легкие UI-модели `RouteListItem` и `WaypointMapMarker`, которые использует главная карта. Отдельный экран списка маршрутов удален как дубликат главной. |
 
 ### Route details/edit
 
@@ -1322,16 +1320,8 @@ app/src/androidTest/
 | `feature/route/edit/RouteEditUiState.kt` | Состояние формы маршрута, выбранной точки, stop indexes, arrival times и duration texts. |
 | `feature/route/edit/RouteEditViewModel.kt` | CRUD геометрии, route validation, sync остановок с waypoints, save. |
 
-### Stops / waypoints
-
-| Файл | Роль |
-| --- | --- |
-| `feature/waypoints/list/WaypointsListScreen.kt` | Список остановок маршрута, карта контекста, фокус на остановке, переход к прогнозу. |
-| `feature/waypoints/list/WaypointsListUiState.kt` | Состояние списка остановок. |
-| `feature/waypoints/list/WaypointsListViewModel.kt` | Загрузка, delete, select/focus stop, weather navigation flag. |
-| `feature/waypoints/edit/WaypointEditScreen.kt` | Дополнительная форма правки имени/ETA остановки. Основное создание остановок теперь идет из `RouteEditScreen`. |
-| `feature/waypoints/edit/WaypointEditUiState.kt` | Состояние формы остановки. |
-| `feature/waypoints/edit/WaypointEditViewModel.kt` | Валидация имени/ETA, save waypoint. |
+Отдельные экраны списка и редактирования остановок удалены. Остановка редактируется только через
+`RouteEditScreen`, где видна вся линия маршрута, выбранная точка, дата и длительность. Просмотр остановок остался в `RouteDetailsScreen`, прогноз по ним - в `RouteForecastScreen`.
 
 ### Weather
 
@@ -1377,17 +1367,14 @@ app/src/androidTest/
 - `login`
 - `register`
 - `map_home`
-- `routes`
 - `route_details/{routeId}`
-- `route_edit/{routeId}`
-- `waypoints/{routeId}`
-- `waypoint_edit/{routeId}/{waypointId}`
+- `route_edit/{routeId}?focusWaypointId={focusWaypointId}`
 - `route_forecast/{routeId}`
 - `weather_details/{routeId}/{waypointId}`
 - `settings`
-- `account_stub`
+- `account`
 
-`routes`, `settings`, `account_stub` открываются как `dialog` с `usePlatformDefaultWidth = false`, чтобы выглядеть как fullscreen overlay. Это снижает риск конфликтов с основной картой и сохраняет back stack понятным.
+`settings` и `account` открываются как `dialog` с `usePlatformDefaultWidth = false`, чтобы выглядеть как fullscreen overlay. Это снижает риск конфликтов с основной картой и сохраняет back stack понятным.
 
 Для возврата на главную карту используется `savedStateHandle`:
 
@@ -1608,12 +1595,9 @@ Instrumented-тесты лежат в `app/src/androidTest`.
 | `WeatherConditionEvaluatorTest.kt` | Weather status evaluation. |
 | `WeatherStatusExplainerTest.kt` | Human-readable weather explanations. |
 | `AccountViewModelTest.kt` | Account screen state, sync, backup. |
-| `MapHomeViewModelTest.kt` | Main map screen state. |
+| `MapHomeViewModelTest.kt` | Main map screen state, route selection/focus/delete. |
 | `RouteEditViewModelTest.kt` | Route edit validation/save, stop checkbox, stop duration and departure time. |
-| `RoutesListViewModelTest.kt` | Routes list CRUD. |
 | `SplashViewModelTest.kt` | Session check navigation. |
-| `WaypointEditViewModelTest.kt` | Waypoint edit validation/save. |
-| `WaypointsListViewModelTest.kt` | Waypoint list behavior. |
 | `WeatherDetailsViewModelTest.kt` | Forecast details loading. |
 | `RouteForecastViewModelTest.kt` | Route forecast loading/refresh. |
 | `UiFormattersTest.kt` | UI formatting helpers. |

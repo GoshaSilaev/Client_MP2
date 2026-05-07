@@ -230,6 +230,30 @@ class MapHomeViewModel(
         }
     }
 
+    fun deleteRoute(routeId: String) {
+        val currentUser = authRepository.currentUser.value
+        val userId = currentUser?.id
+        if (userId == null) {
+            _uiState.value = MapHomeUiState.Error("Сессия не найдена. Войдите снова.")
+            return
+        }
+
+        viewModelScope.launch {
+            runCatching {
+                routesRepository.deleteRoute(userId, routeId)
+            }.onSuccess {
+                if (preferredRouteId == routeId) {
+                    preferredRouteId = null
+                }
+                loadHome(infoMessage = "Маршрут удален.")
+            }.onFailure { error ->
+                _uiState.value = MapHomeUiState.Error(
+                    error.toUserMessage("Не удалось удалить маршрут")
+                )
+            }
+        }
+    }
+
     fun onCreatedRouteNavigationHandled() {
         val state = _uiState.value
         _uiState.value = when (state) {

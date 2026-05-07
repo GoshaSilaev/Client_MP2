@@ -61,7 +61,7 @@ class SplashViewModelTest {
 
         advanceUntilIdle()
 
-        assertEquals(SplashDestination.ROUTES, viewModel.uiState.value.destination)
+        assertEquals(SplashDestination.MAP_HOME, viewModel.uiState.value.destination)
         assertEquals(0, syncRepository.syncCalls)
     }
 
@@ -83,7 +83,7 @@ class SplashViewModelTest {
 
         advanceUntilIdle()
 
-        assertEquals(SplashDestination.ROUTES, viewModel.uiState.value.destination)
+        assertEquals(SplashDestination.MAP_HOME, viewModel.uiState.value.destination)
         assertEquals(1, syncRepository.syncCalls)
     }
 
@@ -118,7 +118,7 @@ class SplashViewModelTest {
 
         advanceUntilIdle()
 
-        assertEquals(SplashDestination.ROUTES, viewModel.uiState.value.destination)
+        assertEquals(SplashDestination.MAP_HOME, viewModel.uiState.value.destination)
         assertEquals("Нет сети", viewModel.uiState.value.errorMessage)
         assertEquals(1, syncRepository.syncCalls)
     }
@@ -152,7 +152,7 @@ class SplashViewModelTest {
 
         advanceUntilIdle()
 
-        assertEquals(SplashDestination.ROUTES, viewModel.uiState.value.destination)
+        assertEquals(SplashDestination.MAP_HOME, viewModel.uiState.value.destination)
         assertEquals(0, syncRepository.syncCalls)
         assertFalse(viewModel.uiState.value.isLoading)
     }

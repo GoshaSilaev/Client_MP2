@@ -23,12 +23,12 @@ fun SplashScreen(
     uiState: SplashUiState,
     onRetry: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    onNavigateToRoutes: () -> Unit
+    onNavigateToMapHome: () -> Unit
 ) {
     LaunchedEffect(uiState.destination) {
         when (uiState.destination) {
             SplashDestination.LOGIN -> onNavigateToLogin()
-            SplashDestination.ROUTES -> onNavigateToRoutes()
+            SplashDestination.MAP_HOME -> onNavigateToMapHome()
             null -> Unit
         }
     }
@@ -75,7 +75,7 @@ private fun SplashScreenLoadingPreview() {
             uiState = SplashUiState(isLoading = true),
             onRetry = {},
             onNavigateToLogin = {},
-            onNavigateToRoutes = {}
+            onNavigateToMapHome = {}
         )
     }
 }
@@ -91,7 +91,7 @@ private fun SplashScreenErrorPreview() {
             ),
             onRetry = {},
             onNavigateToLogin = {},
-            onNavigateToRoutes = {}
+            onNavigateToMapHome = {}
         )
     }
 }

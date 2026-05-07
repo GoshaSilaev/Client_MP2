@@ -60,7 +60,7 @@ class SplashViewModel(
 
                 SplashUiState(
                     isLoading = false,
-                    destination = SplashDestination.ROUTES,
+                    destination = SplashDestination.MAP_HOME,
                     errorMessage = syncErrorMessage
                 )
             }.onSuccess { state ->
