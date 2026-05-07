@@ -128,6 +128,7 @@ object MockScenarioCatalog {
                     longitude = 34.4558,
                     pointName = "Лагерь",
                     estimatedArrivalTime = now + 12_600_000,
+                    estimatedDepartureTime = now + 41_400_000,
                     orderIndex = 2
                 )
             )

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -27,6 +28,8 @@ import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
+import com.example.myapplication.ui.components.OsmRouteMap
+import com.example.myapplication.ui.components.OsmRouteMarker
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatPressure
@@ -89,6 +92,22 @@ fun WeatherDetailsScreen(
 
             is WeatherDetailsUiState.Content -> {
                 val aggregated = uiState.aggregatedForecast
+                val mapMarkers = remember(
+                    uiState.latitude,
+                    uiState.longitude,
+                    uiState.waypointName,
+                    aggregated?.conditionStatus
+                ) {
+                    listOf(
+                        OsmRouteMarker(
+                            id = WEATHER_DETAILS_MARKER_ID,
+                            latitude = uiState.latitude,
+                            longitude = uiState.longitude,
+                            title = uiState.waypointName,
+                            status = aggregated?.conditionStatus
+                        )
+                    )
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -102,6 +121,18 @@ fun WeatherDetailsScreen(
                             text = uiState.waypointName,
                             style = MaterialTheme.typography.headlineSmall
                         )
+                    }
+                    item {
+                        AppSectionCard(
+                            title = "Место остановки"
+                        ) {
+                            OsmRouteMap(
+                                route = null,
+                                markers = mapMarkers,
+                                focusedMarkerId = WEATHER_DETAILS_MARKER_ID,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                     item {
                         Row(
@@ -197,6 +228,8 @@ fun WeatherDetailsScreen(
         }
     }
 }
+
+private const val WEATHER_DETAILS_MARKER_ID = "weather-details-stop"
 
 @Composable
 private fun ForecastDetailsCard(
@@ -309,6 +342,8 @@ private fun WeatherDetailsPreview() {
         WeatherDetailsScreen(
             uiState = WeatherDetailsUiState.Content(
                 waypointName = "Смотровая точка",
+                latitude = 61.7921,
+                longitude = 34.4022,
                 routeType = RouteType.WATER,
                 aggregatedForecast = WeatherForecast(
                     id = "wf-1",

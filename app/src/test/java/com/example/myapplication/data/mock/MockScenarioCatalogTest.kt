@@ -84,6 +84,18 @@ class MockScenarioCatalogTest {
     }
 
     @Test
+    fun `seeded demo routes include a stop duration`() {
+        val waypoints = MockScenarioCatalog.seedWaypoints(
+            routeId = "route-1",
+            now = 1_800_000_000_000L
+        )
+
+        val camp = waypoints.first { waypoint -> waypoint.id == "wp-route-1-normal-camp" }
+        assertEquals(1_800_012_600_000L, camp.estimatedArrivalTime)
+        assertEquals(1_800_041_400_000L, camp.estimatedDepartureTime)
+    }
+
+    @Test
     fun `invalid stored value falls back to auto`() {
         val mode = MockForecastMode.fromStorage("unknown")
 

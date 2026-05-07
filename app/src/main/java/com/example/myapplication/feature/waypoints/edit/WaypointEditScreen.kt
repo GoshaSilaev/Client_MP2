@@ -27,9 +27,9 @@ import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.components.OsmRoutePreviewMap
+import com.example.myapplication.ui.components.OsmRouteMap
+import com.example.myapplication.ui.components.OsmRouteMarker
 import com.example.myapplication.ui.components.RetryState
-import com.example.myapplication.ui.components.RouteSketchMarker
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,6 +59,19 @@ fun WaypointEditScreen(
                 GeoPoint(latitude, longitude)
             }
         }
+    }
+    val mapMarkers = remember(currentPoint, uiState.pointName) {
+        currentPoint?.let { point ->
+            listOf(
+                OsmRouteMarker(
+                    id = STOP_MARKER_ID,
+                    latitude = point.latitude,
+                    longitude = point.longitude,
+                    title = uiState.pointName.ifBlank { "Остановка" },
+                    status = null
+                )
+            )
+        }.orEmpty()
     }
     val canSave = !uiState.isSaving &&
         (!uiState.isCreateMode || uiState.routeGeometry.isNotEmpty())
@@ -101,12 +114,12 @@ fun WaypointEditScreen(
                         title = "Место остановки",
                         subtitle = "Порядок на маршруте: ${uiState.orderIndex + 1}"
                     ) {
-                        OsmRoutePreviewMap(
-                            geoPoints = uiState.routeGeometry,
-                            markers = currentPoint?.let { point ->
-                                listOf(RouteSketchMarker(point = point, isSelected = true))
-                            }.orEmpty(),
-                            focusedPoint = currentPoint
+                        OsmRouteMap(
+                            route = null,
+                            routeGeometry = uiState.routeGeometry,
+                            markers = mapMarkers,
+                            focusedMarkerId = currentPoint?.let { STOP_MARKER_ID },
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Text(
                             text = if (uiState.routeGeometry.isNotEmpty()) {
@@ -190,6 +203,8 @@ fun WaypointEditScreen(
         }
     }
 }
+
+private const val STOP_MARKER_ID = "selected-stop"
 
 private fun buildEtaSupportingText(
     formatHint: String,

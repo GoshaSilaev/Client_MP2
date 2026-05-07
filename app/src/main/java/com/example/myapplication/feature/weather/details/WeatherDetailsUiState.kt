@@ -7,6 +7,8 @@ sealed interface WeatherDetailsUiState {
     data object Loading : WeatherDetailsUiState
     data class Content(
         val waypointName: String,
+        val latitude: Double,
+        val longitude: Double,
         val routeType: RouteType? = null,
         val aggregatedForecast: WeatherForecast?,
         val sourceForecasts: List<WeatherForecast>,

@@ -26,13 +26,23 @@ class DemoSeedInitializer(
                 .seedWaypoints(routeId = route.id, now = now)
                 .map { waypoint -> waypoint.toEntity() }
             val expectedIds = expectedWaypoints.map { waypoint -> waypoint.id }.toSet()
-            val existingIds = waypointDao.getWaypointIdsByRouteId(route.id)
+            val existingWaypoints = waypointDao.getWaypointsByRouteId(route.id)
+            val existingIds = existingWaypoints.map { waypoint -> waypoint.id }
 
             if (existingIds.toSet() != expectedIds) {
                 existingIds.forEach { waypointId ->
                     waypointDao.deleteByRouteIdAndWaypointId(route.id, waypointId)
                 }
                 waypointDao.upsertAll(expectedWaypoints)
+            } else {
+                val existingById = existingWaypoints.associateBy { waypoint -> waypoint.id }
+                val durationRepairs = expectedWaypoints.filter { expected ->
+                    expected.estimatedDepartureTime != null &&
+                        existingById[expected.id]?.estimatedDepartureTime == null
+                }
+                if (durationRepairs.isNotEmpty()) {
+                    waypointDao.upsertAll(durationRepairs)
+                }
             }
         }
     }

@@ -91,6 +91,8 @@ class WeatherDetailsViewModel(
         val forecastBundle = getWaypointForecastBundle(waypointId)
         return WeatherDetailsData(
             waypointName = waypoint.pointName,
+            latitude = waypoint.latitude,
+            longitude = waypoint.longitude,
             routeType = currentUserId?.let { userId ->
                 routesRepository.getRouteById(userId, routeId)?.routeType
             },
@@ -112,6 +114,8 @@ class WeatherDetailsViewModel(
         val statusSource = resolveStatusSource(bundle)
         return WeatherDetailsUiState.Content(
             waypointName = waypointName,
+            latitude = latitude,
+            longitude = longitude,
             routeType = routeType,
             aggregatedForecast = bundle?.aggregatedForecast,
             sourceForecasts = bundle?.sourceForecasts.orEmpty(),
@@ -131,6 +135,8 @@ class WeatherDetailsViewModel(
 
     private data class WeatherDetailsData(
         val waypointName: String,
+        val latitude: Double,
+        val longitude: Double,
         val routeType: com.example.myapplication.model.RouteType?,
         val bundle: WaypointForecastBundle?,
         val useImperialUnits: Boolean
