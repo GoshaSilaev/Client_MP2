@@ -61,6 +61,42 @@ class WeatherStatusExplainerTest {
         assertTrue(explanation.contains("Опасно"))
     }
 
+    @Test
+    fun `ignores range fields when forecast has no window`() {
+        val explanation = WeatherStatusExplainer.explain(
+            forecast = forecast(
+                windSpeedMs = 6.0,
+                precipitationProbabilityPct = 20,
+                precipitationIntensityMmH = 0.2,
+                status = WeatherConditionStatus.ATTENTION
+            ).copy(
+                windSpeedMaxMs = 19.0,
+                precipitationProbabilityMaxPct = 90,
+                precipitationIntensityMaxMmH = 20.0
+            )
+        )
+
+        assertTrue(explanation.contains("пороговые значения не превышены"))
+    }
+
+    @Test
+    fun `uses range fields when forecast has window`() {
+        val explanation = WeatherStatusExplainer.explain(
+            forecast = forecast(
+                windSpeedMs = 6.0,
+                precipitationProbabilityPct = 20,
+                precipitationIntensityMmH = 0.2,
+                status = WeatherConditionStatus.ATTENTION
+            ).copy(
+                forecastWindowStart = 1_000L,
+                forecastWindowEnd = 5_000L,
+                windSpeedMaxMs = 13.0
+            )
+        )
+
+        assertTrue(explanation.contains("> 12 м/с"))
+    }
+
     private fun forecast(
         windSpeedMs: Double,
         precipitationProbabilityPct: Int,

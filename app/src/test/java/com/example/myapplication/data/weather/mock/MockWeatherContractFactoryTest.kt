@@ -7,6 +7,7 @@ import com.example.myapplication.model.WeatherConditionStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +40,69 @@ class MockWeatherContractFactoryTest {
         assertEquals("AGGREGATED", response.aggregatedForecast?.sourceType)
         assertEquals("ok", response.message)
         assertFalse(response.aggregatedForecast?.isPartialData == true)
+    }
+
+    @Test
+    fun `single time aggregate does not expose ranges`() {
+        val request = WaypointForecastRequest(
+            waypointId = "wp-route-1-attention",
+            latitude = 61.7921,
+            longitude = 34.4022,
+            routeType = RouteType.HIKING,
+            estimatedArrivalTime = 10_000L,
+            estimatedDepartureTime = null,
+            forecastTime = 12_000L,
+            requestedAt = 9_000L
+        )
+
+        val response = factory.createWaypointForecastResponse(
+            request = request,
+            scenario = MockForecastScenario.ATTENTION,
+            refreshIteration = 0
+        )
+
+        val aggregated = response.aggregatedForecast
+        assertNotNull(aggregated)
+        assertNull(aggregated!!.forecastWindowStart)
+        assertNull(aggregated.forecastWindowEnd)
+        assertNull(aggregated.worstForecastTime)
+        assertNull(aggregated.temperatureMinC)
+        assertNull(aggregated.temperatureMaxC)
+        assertNull(aggregated.windSpeedMinMs)
+        assertNull(aggregated.windSpeedMaxMs)
+        assertNull(aggregated.precipitationProbabilityMaxPct)
+        assertNull(aggregated.precipitationIntensityMaxMmH)
+    }
+
+    @Test
+    fun `stop duration aggregate exposes window ranges`() {
+        val request = WaypointForecastRequest(
+            waypointId = "wp-route-1-normal-camp",
+            latitude = 61.8110,
+            longitude = 34.4558,
+            routeType = RouteType.HIKING,
+            estimatedArrivalTime = 10_000L,
+            estimatedDepartureTime = 40_000L,
+            forecastTime = 12_000L,
+            requestedAt = 9_000L
+        )
+
+        val response = factory.createWaypointForecastResponse(
+            request = request,
+            scenario = MockForecastScenario.NORMAL,
+            refreshIteration = 0
+        )
+
+        val aggregated = response.aggregatedForecast
+        assertNotNull(aggregated)
+        assertEquals(10_000L, aggregated!!.forecastWindowStart)
+        assertEquals(40_000L, aggregated.forecastWindowEnd)
+        assertEquals(12_000L, aggregated.worstForecastTime)
+        assertNotNull(aggregated.temperatureMinC)
+        assertNotNull(aggregated.temperatureMaxC)
+        assertNotNull(aggregated.windSpeedMinMs)
+        assertNotNull(aggregated.windSpeedMaxMs)
+        assertNotNull(aggregated.precipitationProbabilityMaxPct)
     }
 
     @Test

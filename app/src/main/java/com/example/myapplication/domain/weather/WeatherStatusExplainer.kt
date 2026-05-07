@@ -2,6 +2,7 @@ package com.example.myapplication.domain.weather
 
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
+import com.example.myapplication.model.hasForecastWindow
 
 object WeatherStatusExplainer {
 
@@ -18,8 +19,13 @@ object WeatherStatusExplainer {
         forecast: WeatherForecast
     ): String {
         val reasons = mutableListOf<String>()
+        val hasWindow = forecast.hasForecastWindow()
 
-        val windSpeed = forecast.windSpeedMaxMs ?: forecast.windSpeedMs
+        val windSpeed = if (hasWindow) {
+            forecast.windSpeedMaxMs ?: forecast.windSpeedMs
+        } else {
+            forecast.windSpeedMs
+        }
         when {
             windSpeed != null && windSpeed > 17.0 ->
                 reasons += "ветер ${windSpeed.format1()} м/с (> 17 м/с) => Опасно"
@@ -28,11 +34,19 @@ object WeatherStatusExplainer {
                 reasons += "ветер ${windSpeed.format1()} м/с (> 12 м/с) => минимум Внимание"
         }
 
-        val intensity = forecast.precipitationIntensityMaxMmH ?: forecast.precipitationIntensityMmH
+        val intensity = if (hasWindow) {
+            forecast.precipitationIntensityMaxMmH ?: forecast.precipitationIntensityMmH
+        } else {
+            forecast.precipitationIntensityMmH
+        }
         if (intensity != null && intensity > 15.0) {
             reasons += "интенсивность осадков ${intensity.format1()} мм/ч (> 15 мм/ч) => минимум Внимание"
         }
-        val precipitationProbability = forecast.precipitationProbabilityMaxPct ?: forecast.precipitationProbabilityPct
+        val precipitationProbability = if (hasWindow) {
+            forecast.precipitationProbabilityMaxPct ?: forecast.precipitationProbabilityPct
+        } else {
+            forecast.precipitationProbabilityPct
+        }
         if (precipitationProbability != null && precipitationProbability > 70) {
             reasons += "вероятность осадков $precipitationProbability% (> 70%) => минимум Внимание"
         }
@@ -72,4 +86,5 @@ object WeatherStatusExplainer {
     }
 
     private fun Double.format1(): String = "%.1f".format(this)
+
 }

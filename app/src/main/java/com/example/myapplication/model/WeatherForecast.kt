@@ -45,3 +45,9 @@ data class WeatherForecast(
     val status: WeatherConditionStatus
         get() = conditionStatus
 }
+
+fun WeatherForecast.hasForecastWindow(): Boolean {
+    val start = forecastWindowStart
+    val end = forecastWindowEnd
+    return start != null && end != null && end > start
+}

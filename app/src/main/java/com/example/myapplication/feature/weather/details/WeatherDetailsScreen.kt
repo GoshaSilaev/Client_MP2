@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
+import com.example.myapplication.model.hasForecastWindow
+import com.example.myapplication.feature.weather.common.WeatherIssuesBlock
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
@@ -198,8 +200,7 @@ fun WeatherDetailsScreen(
                                 ForecastDetailsCard(
                                     forecast = aggregated,
                                     routeType = uiState.routeType,
-                                    useImperialUnits = uiState.useImperialUnits,
-                                    statusExplanation = uiState.statusExplanation
+                                    useImperialUnits = uiState.useImperialUnits
                                 )
                             }
                         }
@@ -208,18 +209,6 @@ fun WeatherDetailsScreen(
                             AppMessageCard(
                                 message = "Прогноз пока недоступен. Попробуй обновить позже.",
                                 tone = MessageTone.Warning
-                            )
-                        }
-                    }
-
-                    item {
-                        AppSectionCard(
-                            title = "Объяснение статуса"
-                        ) {
-                            Text(
-                                text = uiState.statusExplanation,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -236,18 +225,18 @@ private fun ForecastDetailsCard(
     forecast: WeatherForecast,
     routeType: RouteType?,
     useImperialUnits: Boolean,
-    statusExplanation: String,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        val hasForecastWindow = forecast.hasForecastWindow()
         WeatherField(
             "Температура",
             formatTemperatureRange(
-                forecast.temperatureMinC,
-                forecast.temperatureMaxC,
+                forecast.temperatureMinC.takeIf { hasForecastWindow },
+                forecast.temperatureMaxC.takeIf { hasForecastWindow },
                 forecast.temperatureC,
                 useImperialUnits
             )
@@ -255,8 +244,8 @@ private fun ForecastDetailsCard(
         WeatherField(
             "Ветер",
             formatWindSpeedRange(
-                forecast.windSpeedMinMs,
-                forecast.windSpeedMaxMs,
+                forecast.windSpeedMinMs.takeIf { hasForecastWindow },
+                forecast.windSpeedMaxMs.takeIf { hasForecastWindow },
                 forecast.windSpeedMs,
                 useImperialUnits
             )
@@ -264,12 +253,18 @@ private fun ForecastDetailsCard(
         WeatherField("Направление ветра", formatWindDirection(forecast.windDirectionDeg))
         WeatherField(
             "Вероятность осадков",
-            formatPercent(forecast.precipitationProbabilityMaxPct ?: forecast.precipitationProbabilityPct)
+            formatPercent(
+                forecast.precipitationProbabilityMaxPct
+                    .takeIf { hasForecastWindow }
+                    ?: forecast.precipitationProbabilityPct
+            )
         )
         WeatherField(
             "Интенсивность осадков",
             formatPrecipitationIntensity(
-                forecast.precipitationIntensityMaxMmH ?: forecast.precipitationIntensityMmH,
+                forecast.precipitationIntensityMaxMmH
+                    .takeIf { hasForecastWindow }
+                    ?: forecast.precipitationIntensityMmH,
                 useImperialUnits
             )
         )
@@ -281,16 +276,14 @@ private fun ForecastDetailsCard(
         WeatherField(
             "Период прогноза",
             formatTimestampRangeOrDash(
-                forecast.forecastWindowStart ?: forecast.forecastTime,
-                forecast.forecastWindowEnd
+                forecast.forecastWindowStart.takeIf { hasForecastWindow } ?: forecast.forecastTime,
+                forecast.forecastWindowEnd.takeIf { hasForecastWindow }
             )
         )
-        if (forecast.conditionStatus != WeatherConditionStatus.FAVORABLE) {
-            AppMessageCard(
-                message = "Проблема ожидается около ${formatTimestamp(forecast.worstForecastTime ?: forecast.forecastTime)}. $statusExplanation",
-                tone = MessageTone.Warning
-            )
-        }
+        WeatherIssuesBlock(
+            forecast = forecast,
+            useImperialUnits = useImperialUnits
+        )
         WeatherField("Последнее обновление", formatTimestamp(forecast.lastUpdated))
     }
 }

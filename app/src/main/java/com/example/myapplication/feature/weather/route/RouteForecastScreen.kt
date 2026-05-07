@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
+import com.example.myapplication.model.hasForecastWindow
+import com.example.myapplication.feature.weather.common.WeatherIssuesBlock
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
@@ -197,6 +199,7 @@ private fun RouteForecastCard(
                 tone = MessageTone.Warning
             )
         } else {
+            val hasForecastWindow = aggregated.hasForecastWindow()
             WeatherStatusBadge(
                 status = aggregated.conditionStatus,
                 includePrefix = true
@@ -204,8 +207,8 @@ private fun RouteForecastCard(
             ForecastRow(
                 "Температура",
                 formatTemperatureRange(
-                    aggregated.temperatureMinC,
-                    aggregated.temperatureMaxC,
+                    aggregated.temperatureMinC.takeIf { hasForecastWindow },
+                    aggregated.temperatureMaxC.takeIf { hasForecastWindow },
                     aggregated.temperatureC,
                     useImperialUnits
                 )
@@ -213,20 +216,26 @@ private fun RouteForecastCard(
             ForecastRow(
                 "Ветер",
                 formatWindSpeedRange(
-                    aggregated.windSpeedMinMs,
-                    aggregated.windSpeedMaxMs,
+                    aggregated.windSpeedMinMs.takeIf { hasForecastWindow },
+                    aggregated.windSpeedMaxMs.takeIf { hasForecastWindow },
                     aggregated.windSpeedMs,
                     useImperialUnits
                 )
             )
             ForecastRow(
                 "Вероятность осадков",
-                formatPercent(aggregated.precipitationProbabilityMaxPct ?: aggregated.precipitationProbabilityPct)
+                formatPercent(
+                    aggregated.precipitationProbabilityMaxPct
+                        .takeIf { hasForecastWindow }
+                        ?: aggregated.precipitationProbabilityPct
+                )
             )
             ForecastRow(
                 "Интенсивность",
                 formatPrecipitationIntensity(
-                    aggregated.precipitationIntensityMaxMmH ?: aggregated.precipitationIntensityMmH,
+                    aggregated.precipitationIntensityMaxMmH
+                        .takeIf { hasForecastWindow }
+                        ?: aggregated.precipitationIntensityMmH,
                     useImperialUnits
                 )
             )
@@ -238,24 +247,15 @@ private fun RouteForecastCard(
             ForecastRow(
                 "Период прогноза",
                 formatTimestampRangeOrDash(
-                    aggregated.forecastWindowStart ?: aggregated.forecastTime,
-                    aggregated.forecastWindowEnd
+                    aggregated.forecastWindowStart.takeIf { hasForecastWindow } ?: aggregated.forecastTime,
+                    aggregated.forecastWindowEnd.takeIf { hasForecastWindow }
                 )
             )
-            if (aggregated.conditionStatus != WeatherConditionStatus.FAVORABLE) {
-                AppMessageCard(
-                    message = "Проблема ожидается около ${formatTimestamp(aggregated.worstForecastTime ?: aggregated.forecastTime)}. ${
-                        item.statusExplanation ?: "Проверь значения ветра и осадков."
-                    }",
-                    tone = MessageTone.Warning
-                )
-            }
+            WeatherIssuesBlock(
+                forecast = aggregated,
+                useImperialUnits = useImperialUnits
+            )
             ForecastRow("Обновлено", formatTimestamp(aggregated.lastUpdated))
-            Text(
-                text = item.statusExplanation ?: "Статус рассчитан по доступным погодным данным.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
         TextButton(

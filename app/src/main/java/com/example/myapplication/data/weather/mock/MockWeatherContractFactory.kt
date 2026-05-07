@@ -139,6 +139,9 @@ class MockWeatherContractFactory {
         refreshIteration: Int
     ): ForecastPayload {
         val isWaterRoute = request.routeType == RouteType.WATER
+        val hasWindow = request.estimatedArrivalTime != null &&
+            request.estimatedDepartureTime != null &&
+            request.estimatedDepartureTime > request.estimatedArrivalTime
         val missingFields = sourceForecasts
             .flatMap { payload -> payload.missingFields }
             .toSet()
@@ -152,28 +155,31 @@ class MockWeatherContractFactory {
                 id = "wf-${request.waypointId}-aggregated-$refreshIteration",
                 waypointId = request.waypointId,
                 forecastTime = request.forecastTime,
-                forecastWindowStart = request.estimatedArrivalTime
-                    ?.takeIf { request.estimatedDepartureTime != null && request.estimatedDepartureTime > it },
-                forecastWindowEnd = request.estimatedDepartureTime
-                    ?.takeIf { departure -> request.estimatedArrivalTime != null && departure > request.estimatedArrivalTime },
-                worstForecastTime = request.forecastTime.takeIf {
-                    request.estimatedDepartureTime != null && request.estimatedArrivalTime != null &&
-                        request.estimatedDepartureTime > request.estimatedArrivalTime
-                },
+                forecastWindowStart = request.estimatedArrivalTime.takeIf { hasWindow },
+                forecastWindowEnd = request.estimatedDepartureTime.takeIf { hasWindow },
+                worstForecastTime = request.forecastTime.takeIf { hasWindow },
                 temperatureC = sourceForecasts.map { payload -> payload.temperatureC }.average(),
-                temperatureMinC = sourceForecasts.mapNotNull { payload ->
-                    payload.temperatureMinC ?: payload.temperatureC
-                }.minOrNull(),
-                temperatureMaxC = sourceForecasts.mapNotNull { payload ->
-                    payload.temperatureMaxC ?: payload.temperatureC
-                }.maxOrNull(),
+                temperatureMinC = if (hasWindow) {
+                    sourceForecasts.mapNotNull { payload -> payload.temperatureMinC ?: payload.temperatureC }.minOrNull()
+                } else {
+                    null
+                },
+                temperatureMaxC = if (hasWindow) {
+                    sourceForecasts.mapNotNull { payload -> payload.temperatureMaxC ?: payload.temperatureC }.maxOrNull()
+                } else {
+                    null
+                },
                 windSpeedMs = sourceForecasts.maxOf { payload -> payload.windSpeedMs },
-                windSpeedMinMs = sourceForecasts.mapNotNull { payload ->
-                    payload.windSpeedMinMs ?: payload.windSpeedMs
-                }.minOrNull(),
-                windSpeedMaxMs = sourceForecasts.mapNotNull { payload ->
-                    payload.windSpeedMaxMs ?: payload.windSpeedMs
-                }.maxOrNull(),
+                windSpeedMinMs = if (hasWindow) {
+                    sourceForecasts.mapNotNull { payload -> payload.windSpeedMinMs ?: payload.windSpeedMs }.minOrNull()
+                } else {
+                    null
+                },
+                windSpeedMaxMs = if (hasWindow) {
+                    sourceForecasts.mapNotNull { payload -> payload.windSpeedMaxMs ?: payload.windSpeedMs }.maxOrNull()
+                } else {
+                    null
+                },
                 windDirectionDeg = sourceForecasts
                     .map { payload -> payload.windDirectionDeg }
                     .average()
@@ -181,15 +187,23 @@ class MockWeatherContractFactory {
                 precipitationProbabilityPct = sourceForecasts.maxOf { payload ->
                     payload.precipitationProbabilityPct
                 },
-                precipitationProbabilityMaxPct = sourceForecasts.maxOfOrNull { payload ->
-                    payload.precipitationProbabilityMaxPct ?: payload.precipitationProbabilityPct
+                precipitationProbabilityMaxPct = if (hasWindow) {
+                    sourceForecasts.maxOfOrNull { payload ->
+                        payload.precipitationProbabilityMaxPct ?: payload.precipitationProbabilityPct
+                    }
+                } else {
+                    null
                 },
                 precipitationIntensityMmH = sourceForecasts
                     .mapNotNull { payload -> payload.precipitationIntensityMmH }
                     .maxOrNull(),
-                precipitationIntensityMaxMmH = sourceForecasts
-                    .mapNotNull { payload -> payload.precipitationIntensityMaxMmH ?: payload.precipitationIntensityMmH }
-                    .maxOrNull(),
+                precipitationIntensityMaxMmH = if (hasWindow) {
+                    sourceForecasts
+                        .mapNotNull { payload -> payload.precipitationIntensityMaxMmH ?: payload.precipitationIntensityMmH }
+                        .maxOrNull()
+                } else {
+                    null
+                },
                 pressureHpa = sourceForecasts.map { payload -> payload.pressureHpa }.average(),
                 waveHeightM = if (isWaterRoute) {
                     sourceForecasts.mapNotNull { payload -> payload.waveHeightM }.maxOrNull()
