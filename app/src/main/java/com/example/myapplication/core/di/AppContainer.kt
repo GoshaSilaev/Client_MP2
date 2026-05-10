@@ -11,6 +11,8 @@ import com.example.myapplication.data.backup.RouteBackupRepository
 import com.example.myapplication.data.backup.RouteSnapshotStore
 import com.example.myapplication.data.local.db.AppDatabase
 import com.example.myapplication.data.local.seed.DemoSeedInitializer
+import com.example.myapplication.data.offline.OfflineMapRegionRepository
+import com.example.myapplication.data.offline.RoomOfflineMapRegionRepository
 import com.example.myapplication.data.routes.RoomRoutesRepository
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.remote.BackendApiFactory
@@ -113,6 +115,10 @@ object AppContainer {
 
     private val backendForecastDataSource: BackendForecastDataSource by lazy {
         BackendForecastDataSource(forecastApi = backendApiFactory.forecastApi)
+    }
+
+    val offlineMapRegionRepository: OfflineMapRegionRepository by lazy {
+        RoomOfflineMapRegionRepository(dao = database.offlineMapRegionDao())
     }
 
     val routeBackupRepository: RouteBackupRepository by lazy {

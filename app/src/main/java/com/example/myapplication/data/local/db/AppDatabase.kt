@@ -8,11 +8,13 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.myapplication.data.local.db.converter.GeoPointListConverter
+import com.example.myapplication.data.local.db.dao.OfflineMapRegionDao
 import com.example.myapplication.data.local.db.dao.RouteDeletionDao
 import com.example.myapplication.data.local.db.dao.RouteDao
 import com.example.myapplication.data.local.db.dao.UserProfileDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.dao.WeatherForecastDao
+import com.example.myapplication.data.local.db.entity.OfflineMapRegionEntity
 import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.entity.RouteEntity
 import com.example.myapplication.data.local.db.entity.UserProfileEntity
@@ -25,9 +27,10 @@ import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
         RouteEntity::class,
         RouteDeletionEntity::class,
         WaypointEntity::class,
-        WeatherForecastEntity::class
+        WeatherForecastEntity::class,
+        OfflineMapRegionEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 @TypeConverters(GeoPointListConverter::class)
@@ -38,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun routeDeletionDao(): RouteDeletionDao
     abstract fun waypointDao(): WaypointDao
     abstract fun weatherForecastDao(): WeatherForecastDao
+    abstract fun offlineMapRegionDao(): OfflineMapRegionDao
 
     companion object {
         private const val DB_NAME = "route_planner.db"
@@ -212,6 +216,37 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN coverageWarning TEXT")
             }
         }
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS offline_map_regions (
+                        id TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        tileSource TEXT NOT NULL,
+                        north REAL NOT NULL,
+                        east REAL NOT NULL,
+                        south REAL NOT NULL,
+                        west REAL NOT NULL,
+                        minZoom INTEGER NOT NULL,
+                        maxZoom INTEGER NOT NULL,
+                        tileCount INTEGER NOT NULL,
+                        downloadedTileCount INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        lastDownloadedAt INTEGER,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS index_offline_map_regions_updatedAt
+                    ON offline_map_regions(updatedAt)
+                    """.trimIndent()
+                )
+            }
+        }
 
         fun create(context: Context): AppDatabase {
             return Room.databaseBuilder(
@@ -226,7 +261,8 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_5_6,
                 MIGRATION_6_7,
                 MIGRATION_7_8,
-                MIGRATION_8_9
+                MIGRATION_8_9,
+                MIGRATION_9_10
             )
                 .build()
         }

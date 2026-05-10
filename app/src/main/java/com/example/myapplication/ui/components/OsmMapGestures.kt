@@ -17,43 +17,27 @@ import androidx.compose.ui.Modifier
 import org.osmdroid.config.Configuration
 import kotlinx.coroutines.delay
 import org.osmdroid.views.MapView
-import kotlin.math.abs
+import java.io.File
+
+private const val OFFLINE_TILE_CACHE_MAX_BYTES = 300L * 1024L * 1024L
+private const val OFFLINE_TILE_CACHE_TRIM_BYTES = 260L * 1024L * 1024L
 
 @SuppressLint("ClickableViewAccessibility")
 internal fun MapView.installMapGestureParentInterceptor() {
-    var startX = 0f
-    var startY = 0f
-    var isMapGesture = false
-
     setOnTouchListener { view, event ->
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                startX = event.x
-                startY = event.y
-                isMapGesture = false
-                view.requestParentTouchInterception(disallow = false)
+                view.requestParentTouchInterception(disallow = true)
             }
 
-            MotionEvent.ACTION_MOVE -> {
-                val dx = abs(event.x - startX)
-                val dy = abs(event.y - startY)
-                if (event.pointerCount > 1 || isMapGesture || dx > dy * 1.2f) {
-                    isMapGesture = true
-                    view.requestParentTouchInterception(disallow = true)
-                } else {
-                    view.requestParentTouchInterception(disallow = false)
-                }
-            }
-
+            MotionEvent.ACTION_MOVE,
             MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_POINTER_UP -> {
-                isMapGesture = true
                 view.requestParentTouchInterception(disallow = true)
             }
 
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL -> {
-                isMapGesture = false
                 view.requestParentTouchInterception(disallow = false)
             }
         }
@@ -96,8 +80,16 @@ internal fun OsmMapPlaceholder(
 }
 
 internal fun configureOsmDroid(context: Context) {
+    val basePath = File(context.filesDir, "osmdroid")
+    val tileCachePath = File(basePath, "tiles")
+    basePath.mkdirs()
+    tileCachePath.mkdirs()
     Configuration.getInstance().apply {
         userAgentValue = context.packageName
+        setOsmdroidBasePath(basePath)
+        setOsmdroidTileCache(tileCachePath)
+        setTileFileSystemCacheMaxBytes(OFFLINE_TILE_CACHE_MAX_BYTES)
+        setTileFileSystemCacheTrimBytes(OFFLINE_TILE_CACHE_TRIM_BYTES)
         setMapViewRecyclerFriendly(true)
         setTileDownloadThreads(1)
         setTileFileSystemThreads(1)

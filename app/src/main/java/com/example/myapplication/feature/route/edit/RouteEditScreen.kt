@@ -119,35 +119,33 @@ fun RouteEditScreen(
             return@Scaffold
         }
 
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            AppSectionCard(
-                title = "Точки маршрута",
-                subtitle = uiState.routeType.displayLabel(),
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
-            ) {
-                EditableRouteMap(
-                    geoPoints = uiState.geometryPoints,
-                    selectedIndex = uiState.selectedGeometryPointIndex,
-                    onAddPoint = onAddGeometryPointFromMap,
-                    onMovePoint = onUpdateGeometryPointFromMap,
-                    onSelectPoint = onSelectGeometryPoint
-                )
-                Text(
-                    text = "Тап добавляет точку маршрута. Длина: ${formatDistanceKm(uiState.totalDistanceKm)}.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            item {
+                AppSectionCard(
+                    title = "Точки маршрута",
+                    subtitle = uiState.routeType.displayLabel()
+                ) {
+                    EditableRouteMap(
+                        geoPoints = uiState.geometryPoints,
+                        selectedIndex = uiState.selectedGeometryPointIndex,
+                        onAddPoint = onAddGeometryPointFromMap,
+                        onMovePoint = onUpdateGeometryPointFromMap,
+                        onSelectPoint = onSelectGeometryPoint
+                    )
+                    Text(
+                        text = "Тап добавляет точку маршрута. Длина: ${formatDistanceKm(uiState.totalDistanceKm)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
                 item {
                     AppSectionCard(
                         title = "Основные параметры",
@@ -338,7 +336,6 @@ fun RouteEditScreen(
                         Text(if (uiState.isSaving) "Сохранение..." else "Сохранить маршрут")
                     }
                 }
-            }
         }
     }
 }

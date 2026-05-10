@@ -13,7 +13,7 @@ import java.io.File
 class AppDatabaseMigrationTest {
 
     @Test
-    fun migrate2To9_addsWeatherMetadataColumns_andKeepsExistingRow() {
+    fun migrate2To10_addsWeatherMetadataAndOfflineMapColumns_andKeepsExistingRow() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbFile = context.getDatabasePath(TEST_DB_NAME)
         if (dbFile.exists()) {
@@ -35,7 +35,8 @@ class AppDatabaseMigrationTest {
             AppDatabase.MIGRATION_5_6,
             AppDatabase.MIGRATION_6_7,
             AppDatabase.MIGRATION_7_8,
-            AppDatabase.MIGRATION_8_9
+            AppDatabase.MIGRATION_8_9,
+            AppDatabase.MIGRATION_9_10
         )
             .build()
 
@@ -75,6 +76,25 @@ class AppDatabaseMigrationTest {
             }
         }
         assertTrue(waypointColumns.contains("estimatedDepartureTime"))
+
+        val offlineRegionColumns = mutableSetOf<String>()
+        checkDb.rawQuery("PRAGMA table_info(offline_map_regions)", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                offlineRegionColumns += cursor.getString(cursor.getColumnIndexOrThrow("name"))
+            }
+        }
+        assertTrue(offlineRegionColumns.contains("id"))
+        assertTrue(offlineRegionColumns.contains("name"))
+        assertTrue(offlineRegionColumns.contains("tileSource"))
+        assertTrue(offlineRegionColumns.contains("north"))
+        assertTrue(offlineRegionColumns.contains("east"))
+        assertTrue(offlineRegionColumns.contains("south"))
+        assertTrue(offlineRegionColumns.contains("west"))
+        assertTrue(offlineRegionColumns.contains("minZoom"))
+        assertTrue(offlineRegionColumns.contains("maxZoom"))
+        assertTrue(offlineRegionColumns.contains("tileCount"))
+        assertTrue(offlineRegionColumns.contains("downloadedTileCount"))
+        assertTrue(offlineRegionColumns.contains("lastDownloadedAt"))
 
         checkDb.rawQuery(
             """

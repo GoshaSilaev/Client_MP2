@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -45,7 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.myapplication.model.OfflineMapRegion
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
@@ -54,6 +59,8 @@ import com.example.myapplication.ui.components.RoutePlannerTileSource
 import com.example.myapplication.ui.components.configureOsmDroid
 import com.example.myapplication.ui.components.installMapGestureParentInterceptor
 import com.example.myapplication.ui.components.rememberDeferredOsmMapCreation
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -61,6 +68,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.osmdroid.events.MapListener
@@ -83,6 +91,9 @@ private const val SQUARE_HEIGHT_LIMIT = 0.78f
 fun OfflineMapDownloadScreen(
     onBack: () -> Unit
 ) {
+    val viewModel: OfflineMapDownloadViewModel = viewModel()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -102,7 +113,10 @@ fun OfflineMapDownloadScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (rememberDeferredOsmMapCreation()) {
-                OfflineMapDownloadContent()
+                OfflineMapDownloadContent(
+                    uiState = uiState,
+                    viewModel = viewModel
+                )
             } else {
                 OsmMapPlaceholder(
                     modifier = Modifier
@@ -116,7 +130,10 @@ fun OfflineMapDownloadScreen(
 }
 
 @Composable
-private fun OfflineMapDownloadContent() {
+private fun OfflineMapDownloadContent(
+    uiState: OfflineMapUiState,
+    viewModel: OfflineMapDownloadViewModel
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
@@ -127,8 +144,11 @@ private fun OfflineMapDownloadContent() {
     var selection by remember { mutableStateOf<OfflineMapSelection?>(null) }
     var downloadState by remember { mutableStateOf<OfflineDownloadState>(OfflineDownloadState.Idle) }
     var activeTask by remember { mutableStateOf<CacheManager.CacheManagerTask?>(null) }
+    var activeOperationJob by remember { mutableStateOf<Job?>(null) }
     var selectionUpdateJob by remember { mutableStateOf<Job?>(null) }
+    var pendingDeleteRegion by remember { mutableStateOf<OfflineMapRegion?>(null) }
     val latestTask = rememberUpdatedState(activeTask)
+    val latestOperationJob = rememberUpdatedState(activeOperationJob)
     val latestSelectionUpdateJob = rememberUpdatedState(selectionUpdateJob)
 
     val cacheManagerResult = remember(mapView) {
@@ -140,6 +160,7 @@ private fun OfflineMapDownloadContent() {
     DisposableEffect(Unit) {
         onDispose {
             latestTask.value?.cancelDownload()
+            latestOperationJob.value?.cancel()
             latestSelectionUpdateJob.value?.cancel()
         }
     }
@@ -207,87 +228,163 @@ private fun OfflineMapDownloadContent() {
         mapView.post { scheduleSelectionUpdate() }
     }
 
-    OfflineMapSelector(
-        mapView = mapView,
-        shape = shape,
-        selectionScale = selectionScale,
-        onShapeChange = { nextShape -> shape = nextShape },
-        onSelectionScaleChange = { nextScale -> selectionScale = nextScale },
-        selection = selection,
-        downloadState = downloadState,
-        isCacheAvailable = cacheManager != null,
-        isDownloading = activeTask != null,
-        onCancelDownload = {
-            activeTask?.cancelDownload()
-            activeTask = null
-            downloadState = OfflineDownloadState.Canceled
-        },
-        onDownload = {
-            val selectedArea = selection ?: return@OfflineMapSelector
-            val manager = cacheManager ?: return@OfflineMapSelector
-            activeTask?.cancelDownload()
-            downloadState = OfflineDownloadState.Downloading(
-                totalTiles = selectedArea.tileCount,
-                completedTiles = 0,
-                currentZoom = selectedArea.minZoom,
-                minZoom = selectedArea.minZoom,
-                maxZoom = selectedArea.maxZoom
-            )
-            activeTask = manager.downloadAreaAsyncNoUI(
+    fun stopActiveOperation() {
+        activeOperationJob?.cancel()
+        activeOperationJob = null
+        activeTask?.cancelDownload()
+        activeTask = null
+        downloadState = OfflineDownloadState.Canceled
+    }
+
+    fun startDownload(request: OfflineRegionDownloadRequest) {
+        val manager = cacheManager ?: return
+        activeOperationJob?.cancel()
+        activeTask?.cancelDownload()
+        downloadState = OfflineDownloadState.Downloading(
+            areaName = request.name,
+            totalTiles = request.tileCount,
+            completedTiles = 0,
+            currentZoom = request.minZoom,
+            minZoom = request.minZoom,
+            maxZoom = request.maxZoom
+        )
+        activeTask = manager.downloadAreaAsyncNoUI(
+            context.applicationContext,
+            request.boundingBox,
+            request.minZoom,
+            request.maxZoom,
+            object : CacheManager.CacheManagerCallback {
+                @Volatile
+                private var totalTiles = request.tileCount
+
+                override fun downloadStarted() {
+                    postToMain {
+                        downloadState = OfflineDownloadState.Downloading(
+                            areaName = request.name,
+                            totalTiles = totalTiles,
+                            completedTiles = 0,
+                            currentZoom = request.minZoom,
+                            minZoom = request.minZoom,
+                            maxZoom = request.maxZoom
+                        )
+                    }
+                }
+
+                override fun setPossibleTilesInArea(possibleTilesInArea: Int) {
+                    totalTiles = possibleTilesInArea
+                    postToMain {
+                        downloadState = OfflineDownloadState.Downloading(
+                            areaName = request.name,
+                            totalTiles = totalTiles,
+                            completedTiles = 0,
+                            currentZoom = request.minZoom,
+                            minZoom = request.minZoom,
+                            maxZoom = request.maxZoom
+                        )
+                    }
+                }
+
+                override fun updateProgress(
+                    progress: Int,
+                    currentZoom: Int,
+                    zoomMin: Int,
+                    zoomMax: Int
+                ) {
+                    postToMain {
+                        downloadState = OfflineDownloadState.Downloading(
+                            areaName = request.name,
+                            totalTiles = totalTiles,
+                            completedTiles = progress,
+                            currentZoom = currentZoom,
+                            minZoom = zoomMin,
+                            maxZoom = zoomMax
+                        )
+                    }
+                }
+
+                override fun onTaskComplete() {
+                    postToMain {
+                        activeTask = null
+                        viewModel.saveDownloadedRegion(
+                            regionId = request.regionId,
+                            name = request.name,
+                            tileSource = RoutePlannerTileSource.name(),
+                            north = request.boundingBox.latNorth,
+                            east = request.boundingBox.lonEast,
+                            south = request.boundingBox.latSouth,
+                            west = request.boundingBox.lonWest,
+                            minZoom = request.minZoom,
+                            maxZoom = request.maxZoom,
+                            tileCount = totalTiles
+                        )
+                        downloadState = OfflineDownloadState.Success(
+                            message = "Тайлы для \"${request.name}\" загружены."
+                        )
+                        mapView.invalidate()
+                    }
+                }
+
+                override fun onTaskFailed(errors: Int) {
+                    postToMain {
+                        activeTask = null
+                        downloadState = OfflineDownloadState.Error(
+                            message = "Не удалось загрузить \"${request.name}\": ошибок $errors."
+                        )
+                    }
+                }
+            }
+        )
+    }
+
+    fun startDelete(region: OfflineMapRegion) {
+        val manager = cacheManager ?: return
+        activeTask?.cancelDownload()
+        activeOperationJob?.cancel()
+        downloadState = OfflineDownloadState.Cleaning(region.name)
+        val deleteJob = coroutineScope.launch {
+            val retainedRegions = uiState.regions.filterNot { it.id == region.id }
+            val tileIds = withContext(Dispatchers.Default) {
+                val retainedTileIds = retainedRegions
+                    .flatMap { savedRegion -> savedRegion.tileIds() }
+                    .toHashSet()
+                region.tileIds().filterNot { tileId -> tileId in retainedTileIds }
+            }
+            if (!isActive) return@launch
+            if (tileIds.isEmpty()) {
+                activeOperationJob = null
+                viewModel.deleteRegion(region.id, region.name)
+                downloadState = OfflineDownloadState.Success(
+                    message = "Область \"${region.name}\" удалена из списка."
+                )
+                return@launch
+            }
+
+            val task = manager.cleanAreaAsync(
                 context.applicationContext,
-                selectedArea.boundingBox,
-                selectedArea.minZoom,
-                selectedArea.maxZoom,
+                tileIds,
+                region.minZoom,
+                region.maxZoom
+            )
+            activeTask = task
+            activeOperationJob = null
+            task.addCallback(
                 object : CacheManager.CacheManagerCallback {
-                    @Volatile
-                    private var totalTiles = selectedArea.tileCount
-
-                    override fun downloadStarted() {
-                        postToMain {
-                            downloadState = OfflineDownloadState.Downloading(
-                                totalTiles = totalTiles,
-                                completedTiles = 0,
-                                currentZoom = selectedArea.minZoom,
-                                minZoom = selectedArea.minZoom,
-                                maxZoom = selectedArea.maxZoom
-                            )
-                        }
-                    }
-
-                    override fun setPossibleTilesInArea(possibleTilesInArea: Int) {
-                        totalTiles = possibleTilesInArea
-                        postToMain {
-                            downloadState = OfflineDownloadState.Downloading(
-                                totalTiles = totalTiles,
-                                completedTiles = 0,
-                                currentZoom = selectedArea.minZoom,
-                                minZoom = selectedArea.minZoom,
-                                maxZoom = selectedArea.maxZoom
-                            )
-                        }
-                    }
-
+                    override fun downloadStarted() = Unit
+                    override fun setPossibleTilesInArea(possibleTilesInArea: Int) = Unit
                     override fun updateProgress(
                         progress: Int,
                         currentZoom: Int,
                         zoomMin: Int,
                         zoomMax: Int
-                    ) {
-                        postToMain {
-                            downloadState = OfflineDownloadState.Downloading(
-                                totalTiles = totalTiles,
-                                completedTiles = progress,
-                                currentZoom = currentZoom,
-                                minZoom = zoomMin,
-                                maxZoom = zoomMax
-                            )
-                        }
-                    }
+                    ) = Unit
 
                     override fun onTaskComplete() {
                         postToMain {
                             activeTask = null
-                            downloadState = OfflineDownloadState.Success(totalTiles)
+                            viewModel.deleteRegion(region.id, region.name)
+                            downloadState = OfflineDownloadState.Success(
+                                message = "Область \"${region.name}\" удалена. Тайлов очищено: ${tileIds.size}."
+                            )
                             mapView.invalidate()
                         }
                     }
@@ -296,14 +393,103 @@ private fun OfflineMapDownloadContent() {
                         postToMain {
                             activeTask = null
                             downloadState = OfflineDownloadState.Error(
-                                message = "Не удалось загрузить тайлы: ошибок $errors."
+                                message = "Не удалось удалить \"${region.name}\": ошибок $errors."
                             )
                         }
                     }
                 }
             )
         }
+        activeOperationJob = deleteJob
+    }
+
+    pendingDeleteRegion?.let { region ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteRegion = null },
+            title = { Text("Удалить область?") },
+            text = {
+                Text("Будут удалены запись \"${region.name}\" и тайлы, которые не нужны другим областям.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteRegion = null
+                        startDelete(region)
+                    }
+                ) {
+                    Text("Удалить")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteRegion = null }) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
+
+    val isBusy = activeTask != null || activeOperationJob != null
+    OfflineMapSelector(
+        mapView = mapView,
+        shape = shape,
+        selectionScale = selectionScale,
+        onShapeChange = { nextShape -> shape = nextShape },
+        onSelectionScaleChange = { nextScale -> selectionScale = nextScale },
+        selection = selection,
+        regions = uiState.regions,
+        draftName = uiState.draftName,
+        onDraftNameChange = viewModel::onDraftNameChange,
+        downloadState = downloadState,
+        isCacheAvailable = cacheManager != null,
+        isBusy = isBusy,
+        onCancelDownload = ::stopActiveOperation,
+        onDownload = {
+            val selectedArea = selection ?: return@OfflineMapSelector
+            val name = uiState.draftName.trim().ifBlank {
+                "Область ${uiState.regions.size + 1}"
+            }
+            startDownload(
+                OfflineRegionDownloadRequest(
+                    regionId = null,
+                    name = name,
+                    boundingBox = selectedArea.boundingBox,
+                    minZoom = selectedArea.minZoom,
+                    maxZoom = selectedArea.maxZoom,
+                    tileCount = selectedArea.tileCount
+                )
+            )
+        },
+        onFocusRegion = { region ->
+            mapView.controller.setZoom(region.maxZoom.toDouble().coerceIn(MIN_OFFLINE_ZOOM.toDouble(), MAX_OFFLINE_ZOOM.toDouble()))
+            mapView.controller.setCenter(
+                OsmGeoPoint(
+                    (region.north + region.south) / 2.0,
+                    (region.east + region.west) / 2.0
+                )
+            )
+            mapView.post { scheduleSelectionUpdate(debounceMs = 0L) }
+        },
+        onUpdateRegion = { region ->
+            startDownload(
+                OfflineRegionDownloadRequest(
+                    regionId = region.id,
+                    name = region.name,
+                    boundingBox = region.toBoundingBox(),
+                    minZoom = region.minZoom,
+                    maxZoom = region.maxZoom,
+                    tileCount = region.tileCount
+                )
+            )
+        },
+        onDeleteRegion = { region -> pendingDeleteRegion = region }
     )
+
+    uiState.message?.let { message ->
+        AppMessageCard(message = message, tone = MessageTone.Success)
+    }
+    uiState.errorMessage?.let { message ->
+        AppMessageCard(message = message, tone = MessageTone.Error)
+    }
 
     if (cacheManager == null) {
         AppMessageCard(
@@ -322,11 +508,17 @@ private fun OfflineMapSelector(
     onShapeChange: (SelectionShape) -> Unit,
     onSelectionScaleChange: (Float) -> Unit,
     selection: OfflineMapSelection?,
+    regions: List<OfflineMapRegion>,
+    draftName: String,
+    onDraftNameChange: (String) -> Unit,
     downloadState: OfflineDownloadState,
     isCacheAvailable: Boolean,
-    isDownloading: Boolean,
+    isBusy: Boolean,
     onCancelDownload: () -> Unit,
-    onDownload: () -> Unit
+    onDownload: () -> Unit,
+    onFocusRegion: (OfflineMapRegion) -> Unit,
+    onUpdateRegion: (OfflineMapRegion) -> Unit,
+    onDeleteRegion: (OfflineMapRegion) -> Unit
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -392,11 +584,21 @@ private fun OfflineMapSelector(
 
     DownloadPanel(
         selection = selection,
+        draftName = draftName,
+        onDraftNameChange = onDraftNameChange,
         downloadState = downloadState,
         isCacheAvailable = isCacheAvailable,
-        isDownloading = isDownloading,
+        isBusy = isBusy,
         onCancelDownload = onCancelDownload,
         onDownload = onDownload
+    )
+
+    SavedRegionsPanel(
+        regions = regions,
+        isBusy = isBusy,
+        onFocusRegion = onFocusRegion,
+        onUpdateRegion = onUpdateRegion,
+        onDeleteRegion = onDeleteRegion
     )
 }
 
@@ -452,9 +654,11 @@ private fun ShapeButton(
 @Composable
 private fun DownloadPanel(
     selection: OfflineMapSelection?,
+    draftName: String,
+    onDraftNameChange: (String) -> Unit,
     downloadState: OfflineDownloadState,
     isCacheAvailable: Boolean,
-    isDownloading: Boolean,
+    isBusy: Boolean,
     onCancelDownload: () -> Unit,
     onDownload: () -> Unit
 ) {
@@ -470,11 +674,16 @@ private fun DownloadPanel(
             is OfflineDownloadState.Downloading -> {
                 SimpleProgressBar(progress = downloadState.progress)
                 Text(
-                    text = "${downloadState.completedTiles}/${downloadState.totalTiles} · zoom ${downloadState.currentZoom}",
+                    text = "\"${downloadState.areaName}\": ${downloadState.completedTiles}/${downloadState.totalTiles} · zoom ${downloadState.currentZoom}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            is OfflineDownloadState.Cleaning -> AppMessageCard(
+                message = "Удаляем \"${downloadState.areaName}\".",
+                tone = MessageTone.Neutral
+            )
 
             is OfflineDownloadState.Error -> AppMessageCard(
                 message = downloadState.message,
@@ -482,7 +691,7 @@ private fun DownloadPanel(
             )
 
             is OfflineDownloadState.Success -> AppMessageCard(
-                message = "Сохранено тайлов: ${downloadState.totalTiles}.",
+                message = downloadState.message,
                 tone = MessageTone.Success
             )
 
@@ -494,7 +703,16 @@ private fun DownloadPanel(
             OfflineDownloadState.Idle -> Unit
         }
 
-        if (isDownloading) {
+        OutlinedTextField(
+            value = draftName,
+            onValueChange = onDraftNameChange,
+            enabled = !isBusy,
+            singleLine = true,
+            label = { Text("Название новой области") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (isBusy) {
             OutlinedButton(
                 onClick = onCancelDownload,
                 modifier = Modifier.fillMaxWidth()
@@ -507,7 +725,80 @@ private fun DownloadPanel(
                 enabled = isAreaReady,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Скачать область")
+                Text("Скачать новую область")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedRegionsPanel(
+    regions: List<OfflineMapRegion>,
+    isBusy: Boolean,
+    onFocusRegion: (OfflineMapRegion) -> Unit,
+    onUpdateRegion: (OfflineMapRegion) -> Unit,
+    onDeleteRegion: (OfflineMapRegion) -> Unit
+) {
+    AppSectionCard(
+        title = "Сохраненные области",
+        subtitle = if (regions.isEmpty()) {
+            "Пока нет загруженных областей"
+        } else {
+            "Областей: ${regions.size}. Пересечения используют общий кэш тайлов."
+        }
+    ) {
+        regions.forEach { region ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = region.name,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = region.summaryLabel(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Обновлено: ${region.lastUpdatedLabel()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { onFocusRegion(region) },
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Показать")
+                    }
+                    OutlinedButton(
+                        onClick = { onUpdateRegion(region) },
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Обновить")
+                    }
+                }
+                OutlinedButton(
+                    onClick = { onDeleteRegion(region) },
+                    enabled = !isBusy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Удалить")
+                }
             }
         }
     }
@@ -650,11 +941,40 @@ private fun OfflineMapSelection.boundsLabel(): String {
     )
 }
 
+private fun OfflineMapRegion.summaryLabel(): String {
+    return String.format(
+        Locale.US,
+        "N %.4f · S %.4f · E %.4f · W %.4f · zoom %d-%d · тайлов %d",
+        north,
+        south,
+        east,
+        west,
+        minZoom,
+        maxZoom,
+        downloadedTileCount
+    )
+}
+
+private fun OfflineMapRegion.lastUpdatedLabel(): String {
+    val timestamp = lastDownloadedAt ?: updatedAt
+    return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+        .format(Date(timestamp))
+}
+
+private fun OfflineMapRegion.toBoundingBox(): BoundingBox {
+    return BoundingBox(north, east, south, west)
+}
+
+private fun OfflineMapRegion.tileIds(): List<Long> {
+    return CacheManager.getTilesCoverage(toBoundingBox(), minZoom, maxZoom)
+}
+
 private fun OfflineDownloadState.statusText(): String {
     return when (this) {
-        OfflineDownloadState.Idle -> "Выбранная область сохранится в кэш карты"
+        OfflineDownloadState.Idle -> "Выбранная область сохранится в постоянный кэш карты"
         OfflineDownloadState.Canceled -> "Остановлено"
         is OfflineDownloadState.Downloading -> "Идет загрузка"
+        is OfflineDownloadState.Cleaning -> "Идет удаление"
         is OfflineDownloadState.Error -> "Ошибка"
         is OfflineDownloadState.Success -> "Готово"
     }
@@ -680,11 +1000,21 @@ private data class OfflineMapSelectionBounds(
     val maxZoom: Int
 )
 
+private data class OfflineRegionDownloadRequest(
+    val regionId: String?,
+    val name: String,
+    val boundingBox: BoundingBox,
+    val minZoom: Int,
+    val maxZoom: Int,
+    val tileCount: Int
+)
+
 private sealed interface OfflineDownloadState {
     data object Idle : OfflineDownloadState
     data object Canceled : OfflineDownloadState
 
     data class Downloading(
+        val areaName: String,
         val totalTiles: Int,
         val completedTiles: Int,
         val currentZoom: Int,
@@ -695,8 +1025,12 @@ private sealed interface OfflineDownloadState {
             get() = if (totalTiles <= 0) 0f else completedTiles.toFloat() / totalTiles.toFloat()
     }
 
+    data class Cleaning(
+        val areaName: String
+    ) : OfflineDownloadState
+
     data class Success(
-        val totalTiles: Int
+        val message: String
     ) : OfflineDownloadState
 
     data class Error(
