@@ -191,8 +191,7 @@ class BackendSyncRepository(
                 ?: remote.id
             val syncedRoute = remote.toSyncedRoute(
                 userId = userId,
-                localRouteId = localRouteId,
-                routeType = existing?.routeType ?: com.example.myapplication.model.RouteType.HIKING
+                localRouteId = localRouteId
             )
             routeDao.upsert(syncedRoute.toEntity())
 

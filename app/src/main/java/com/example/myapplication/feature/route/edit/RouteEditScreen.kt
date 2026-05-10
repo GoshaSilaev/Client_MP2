@@ -77,6 +77,7 @@ fun RouteEditScreen(
     onMoveGeometryPointUp: (Int) -> Unit,
     onMoveGeometryPointDown: (Int) -> Unit,
     onStopPointToggle: (Int, Boolean) -> Unit,
+    onStopPointNameChange: (Int, String) -> Unit,
     onStopArrivalTimeSelected: (Int, Long) -> Unit,
     onStopDurationHoursChange: (Int, String) -> Unit,
     onClearGeometry: () -> Unit,
@@ -136,7 +137,7 @@ fun RouteEditScreen(
                     onSelectPoint = onSelectGeometryPoint
                 )
                 Text(
-                    text = "Тап добавляет точку маршрута. Длина: ${formatDistanceKm(uiState.totalDistanceKm, digits = 2)}.",
+                    text = "Тап добавляет точку маршрута. Длина: ${formatDistanceKm(uiState.totalDistanceKm)}.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -278,6 +279,7 @@ fun RouteEditScreen(
                             index = index,
                             point = point,
                             isStop = index in uiState.stopPointIndexes,
+                            pointName = uiState.stopPointNames[index].orEmpty(),
                             arrivalTime = uiState.stopArrivalTimes[index],
                             arrivalTimeError = uiState.stopArrivalTimeErrors[index],
                             durationHoursText = uiState.stopDurationHourTexts[index].orEmpty(),
@@ -285,6 +287,7 @@ fun RouteEditScreen(
                             isSelected = uiState.selectedGeometryPointIndex == index,
                             onSelect = { onSelectGeometryPoint(index) },
                             onStopChange = { checked -> onStopPointToggle(index, checked) },
+                            onStopPointNameChange = { value -> onStopPointNameChange(index, value) },
                             onArrivalTimeSelected = { value -> onStopArrivalTimeSelected(index, value) },
                             onDurationHoursChange = { value -> onStopDurationHoursChange(index, value) },
                             canMoveUp = index > 0,
@@ -345,6 +348,7 @@ private fun GeometryPointCard(
     index: Int,
     point: GeoPoint,
     isStop: Boolean,
+    pointName: String,
     arrivalTime: Long?,
     arrivalTimeError: String?,
     durationHoursText: String,
@@ -352,6 +356,7 @@ private fun GeometryPointCard(
     isSelected: Boolean,
     onSelect: () -> Unit,
     onStopChange: (Boolean) -> Unit,
+    onStopPointNameChange: (String) -> Unit,
     onArrivalTimeSelected: (Long) -> Unit,
     onDurationHoursChange: (String) -> Unit,
     canMoveUp: Boolean,
@@ -396,6 +401,13 @@ private fun GeometryPointCard(
             )
         }
         if (isStop) {
+            OutlinedTextField(
+                value = pointName,
+                onValueChange = onStopPointNameChange,
+                label = { Text("Название ключевой точки") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -803,6 +815,7 @@ private fun RouteEditPreview() {
             onMoveGeometryPointUp = {},
             onMoveGeometryPointDown = {},
             onStopPointToggle = { _, _ -> },
+            onStopPointNameChange = { _, _ -> },
             onStopArrivalTimeSelected = { _, _ -> },
             onStopDurationHoursChange = { _, _ -> },
             onClearGeometry = {},

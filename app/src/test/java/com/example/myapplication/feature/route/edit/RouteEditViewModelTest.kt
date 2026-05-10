@@ -123,6 +123,7 @@ class RouteEditViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setOf(1), viewModel.uiState.value.stopPointIndexes)
+        assertEquals("База", viewModel.uiState.value.stopPointNames[1])
     }
 
     @Test
@@ -270,6 +271,31 @@ class RouteEditViewModelTest {
         val savedStop = waypointsRepository.savedWaypoints(route.id).single()
         assertEquals(arrivalTime, savedStop.estimatedArrivalTime)
         assertEquals(arrivalTime + 8 * 3_600_000L, savedStop.estimatedDepartureTime)
+    }
+
+    @Test
+    fun `save stores edited stop point name`() = runTest {
+        val route = testRoute(
+            geometry = listOf(GeoPoint(61.10, 30.10))
+        )
+        val arrivalTime = 1_800_000_000_000L
+        val waypointsRepository = FakeWaypointsRepository()
+        val viewModel = RouteEditViewModel(
+            routeId = route.id,
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(route),
+            waypointsRepository = waypointsRepository
+        )
+
+        advanceUntilIdle()
+        viewModel.onStopPointToggle(index = 0, isStop = true)
+        viewModel.onStopPointNameChange(index = 0, value = "Стоянка у мыса")
+        viewModel.onStopArrivalTimeSelected(index = 0, value = arrivalTime)
+        viewModel.save()
+        advanceUntilIdle()
+
+        val savedStop = waypointsRepository.savedWaypoints(route.id).single()
+        assertEquals("Стоянка у мыса", savedStop.pointName)
     }
 
     @Test

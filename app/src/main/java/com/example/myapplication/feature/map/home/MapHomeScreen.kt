@@ -48,6 +48,7 @@ fun MapHomeScreen(
     onCreateRoute: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAccount: () -> Unit,
+    onOpenOfflineMaps: () -> Unit,
     onSelectRoute: (String) -> Unit,
     onDeleteRoute: (String) -> Unit,
     onClearWaypointFocus: () -> Unit,
@@ -77,6 +78,7 @@ fun MapHomeScreen(
                 title = { Text("Карта маршрутов") },
                 actions = {
                     TextButton(onClick = onOpenAccount) { Text("Аккаунт") }
+                    TextButton(onClick = onOpenOfflineMaps) { Text("Офлайн") }
                     TextButton(onClick = onOpenSettings) { Text("Настройки") }
                 }
             )
@@ -359,6 +361,7 @@ private fun MapHomePreview() {
             onCreateRoute = {},
             onOpenSettings = {},
             onOpenAccount = {},
+            onOpenOfflineMaps = {},
             onSelectRoute = {},
             onDeleteRoute = {},
             onClearWaypointFocus = {},

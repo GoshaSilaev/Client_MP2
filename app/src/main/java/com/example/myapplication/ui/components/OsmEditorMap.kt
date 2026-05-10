@@ -20,7 +20,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.model.GeoPoint
 import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
@@ -222,7 +221,7 @@ private fun rememberEditorMapView(
     return remember(context) {
         configureOsmDroid(context)
         MapView(context).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(RoutePlannerTileSource)
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             controller.setZoom(12.0)

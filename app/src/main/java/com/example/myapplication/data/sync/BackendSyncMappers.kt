@@ -4,13 +4,13 @@ import com.example.myapplication.data.backup.RouteBackupRoute
 import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.remote.BackendGeometryMapper
 import com.example.myapplication.data.remote.BackendTime
+import com.example.myapplication.data.remote.toRouteType
 import com.example.myapplication.data.remote.dto.RouteResponseDto
 import com.example.myapplication.data.remote.dto.SyncRouteDeleteRequestDto
 import com.example.myapplication.data.remote.dto.SyncRouteUpsertRequestDto
 import com.example.myapplication.data.remote.dto.WaypointRequestDto
 import com.example.myapplication.data.remote.dto.WaypointResponseDto
 import com.example.myapplication.model.Route
-import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.Waypoint
 
 fun RouteBackupRoute.toSyncUpsertRequestDto(): SyncRouteUpsertRequestDto {
@@ -19,6 +19,7 @@ fun RouteBackupRoute.toSyncUpsertRequestDto(): SyncRouteUpsertRequestDto {
         routeId = route.remoteId,
         baseUpdatedAt = route.remoteUpdatedAt?.let(BackendTime::formatMillis),
         routeName = route.routeName,
+        routeType = route.routeType.name,
         geometry = BackendGeometryMapper.encode(route.geometry),
         totalDistance = route.totalDistance,
         waypoints = waypoints
@@ -51,8 +52,7 @@ private fun Waypoint.toWaypointRequestDto(): WaypointRequestDto {
 
 fun RouteResponseDto.toSyncedRoute(
     userId: String,
-    localRouteId: String = id,
-    routeType: RouteType = RouteType.HIKING
+    localRouteId: String = id
 ): Route {
     val remoteUpdated = BackendTime.parseMillis(updatedAt)
     return Route(
@@ -61,7 +61,7 @@ fun RouteResponseDto.toSyncedRoute(
         routeName = routeName,
         geometry = BackendGeometryMapper.decode(geometry),
         totalDistance = totalDistance ?: 0.0,
-        routeType = routeType,
+        routeType = routeType.toRouteType(),
         createdAt = BackendTime.parseMillis(createdAt),
         updatedAt = remoteUpdated,
         remoteId = id,

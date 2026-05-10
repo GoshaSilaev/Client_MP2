@@ -240,6 +240,7 @@ private fun RouteForecastCard(
                 )
             )
             ForecastRow("Давление", formatPressure(aggregated.pressureHpa))
+            ForecastRow("Источников", item.sourceCount.toString())
             if (routeType == RouteType.WATER) {
                 ForecastRow("Высота волн", formatWaveHeight(aggregated.waveHeightM, useImperialUnits))
                 ForecastRow("Период волнения", formatWavePeriod(aggregated.wavePeriodSeconds))

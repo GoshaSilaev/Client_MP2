@@ -19,7 +19,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.WeatherConditionStatus
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
@@ -61,7 +60,7 @@ fun OsmRouteMap(
     val mapView = remember(context) {
         configureOsmDroid(context)
         MapView(context).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(RoutePlannerTileSource)
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             controller.setZoom(12.0)

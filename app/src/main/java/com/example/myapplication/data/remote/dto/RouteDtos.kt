@@ -12,6 +12,7 @@ data class WaypointRequestDto(
 
 data class CreateRouteRequestDto(
     val routeName: String,
+    val routeType: String,
     val geometry: String? = null,
     val totalDistance: Double? = null,
     val waypoints: List<WaypointRequestDto> = emptyList()
@@ -19,6 +20,7 @@ data class CreateRouteRequestDto(
 
 data class UpdateRouteRequestDto(
     val routeName: String,
+    val routeType: String,
     val geometry: String? = null,
     val totalDistance: Double? = null,
     val waypoints: List<WaypointRequestDto> = emptyList()
@@ -38,6 +40,7 @@ data class WaypointResponseDto(
 data class RouteResponseDto(
     val id: String,
     val routeName: String,
+    val routeType: String = "HIKING",
     val geometry: String? = null,
     val totalDistance: Double? = null,
     val createdAt: String,

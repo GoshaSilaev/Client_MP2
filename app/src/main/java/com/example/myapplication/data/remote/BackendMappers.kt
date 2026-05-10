@@ -28,8 +28,7 @@ fun UserProfileResponseDto.toDomain(lastSyncTimestamp: Long? = null): UserProfil
 }
 
 fun RouteResponseDto.toDomain(
-    userId: String,
-    routeType: RouteType = RouteType.HIKING
+    userId: String
 ): Route {
     return Route(
         id = id,
@@ -37,7 +36,7 @@ fun RouteResponseDto.toDomain(
         routeName = routeName,
         geometry = BackendGeometryMapper.decode(geometry),
         totalDistance = totalDistance ?: 0.0,
-        routeType = routeType,
+        routeType = routeType.toRouteType(),
         createdAt = BackendTime.parseMillis(createdAt),
         updatedAt = BackendTime.parseMillis(updatedAt),
         remoteId = id,
@@ -64,6 +63,7 @@ fun Route.toCreateRequestDto(
 ): CreateRouteRequestDto {
     return CreateRouteRequestDto(
         routeName = routeName,
+        routeType = routeType.name,
         geometry = BackendGeometryMapper.encode(geometry),
         totalDistance = totalDistance,
         waypoints = waypoints.map { waypoint -> waypoint.toRequestDto(now) }
@@ -76,6 +76,7 @@ fun Route.toUpdateRequestDto(
 ): UpdateRouteRequestDto {
     return UpdateRouteRequestDto(
         routeName = routeName,
+        routeType = routeType.name,
         geometry = BackendGeometryMapper.encode(geometry),
         totalDistance = totalDistance,
         waypoints = waypoints.map { waypoint -> waypoint.toRequestDto(now) }
@@ -94,8 +95,12 @@ fun Waypoint.toRequestDto(now: Long = System.currentTimeMillis()): WaypointReque
     )
 }
 
-fun List<Waypoint>.toForecastRequestDto(now: Long = System.currentTimeMillis()): ForecastByWaypointsRequestDto {
+fun List<Waypoint>.toForecastRequestDto(
+    routeType: RouteType,
+    now: Long = System.currentTimeMillis()
+): ForecastByWaypointsRequestDto {
     return ForecastByWaypointsRequestDto(
+        routeType = routeType.name,
         waypoints = sortedBy { waypoint -> waypoint.orderIndex }
             .map { waypoint ->
                 ForecastWaypointRequestDto(
@@ -165,8 +170,8 @@ private fun BackendWeatherForecastDto.toDomainForecast(localWaypointId: String):
         precipitationIntensityMmH = precipitationIntensityMmH,
         precipitationIntensityMaxMmH = precipitationIntensityMaxMmH,
         pressureHpa = pressureHpa,
-        waveHeightM = null,
-        wavePeriodSeconds = null,
+        waveHeightM = waveHeightMaxM ?: waveHeightM,
+        wavePeriodSeconds = wavePeriodMaxSeconds ?: wavePeriodSeconds,
         sourceType = sourceType,
         sourceName = sourceName,
         lastUpdated = BackendTime.parseMillis(lastUpdated),
@@ -178,6 +183,13 @@ private fun BackendWeatherForecastDto.toDomainForecast(localWaypointId: String):
             .takeIf { message -> message.isNotBlank() },
         coverageWarning = coverageWarning
     )
+}
+
+fun String?.toRouteType(): RouteType {
+    return when (this?.uppercase()) {
+        "WATER" -> RouteType.WATER
+        else -> RouteType.HIKING
+    }
 }
 
 private fun BackendWeatherForecastDto.missingRequiredFields(): List<String> {

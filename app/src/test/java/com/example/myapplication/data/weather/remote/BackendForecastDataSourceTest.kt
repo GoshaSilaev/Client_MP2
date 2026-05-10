@@ -5,6 +5,7 @@ import com.example.myapplication.data.remote.dto.BackendWeatherForecastDto
 import com.example.myapplication.data.remote.dto.ForecastByWaypointsRequestDto
 import com.example.myapplication.data.remote.dto.WaypointForecastResponseDto
 import com.example.myapplication.model.Waypoint
+import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherConditionStatus
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -29,9 +30,11 @@ class BackendForecastDataSourceTest {
                     estimatedDepartureTime = 1_767_290_400_000L,
                     orderIndex = 0
                 )
-            )
+            ),
+            routeType = RouteType.WATER
         )
 
+        assertEquals("WATER", api.lastRequest!!.routeType)
         assertEquals("wp-1", api.lastRequest!!.waypoints.first().clientWaypointId)
         assertEquals("2026-01-01T10:00:00.000Z", api.lastRequest!!.waypoints.first().estimatedArrivalTime)
         assertEquals("2026-01-01T18:00:00.000Z", api.lastRequest!!.waypoints.first().estimatedDepartureTime)

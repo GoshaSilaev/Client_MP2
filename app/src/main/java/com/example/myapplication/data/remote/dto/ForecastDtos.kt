@@ -11,6 +11,7 @@ data class ForecastWaypointRequestDto(
 )
 
 data class ForecastByWaypointsRequestDto(
+    val routeType: String,
     val waypoints: List<ForecastWaypointRequestDto>
 )
 
@@ -38,6 +39,10 @@ data class BackendWeatherForecastDto(
     val precipitationIntensityMmH: Double? = null,
     val precipitationIntensityMaxMmH: Double? = null,
     val pressureHpa: Double? = null,
+    val waveHeightM: Double? = null,
+    val waveHeightMaxM: Double? = null,
+    val wavePeriodSeconds: Double? = null,
+    val wavePeriodMaxSeconds: Double? = null,
     val sourceType: String,
     val sourceName: String? = null,
     val status: String? = null,

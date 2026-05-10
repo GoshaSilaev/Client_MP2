@@ -68,6 +68,10 @@ class BackendMappersTest {
                 precipitationIntensityMmH = null,
                 precipitationIntensityMaxMmH = 1.5,
                 pressureHpa = null,
+                waveHeightM = 0.8,
+                waveHeightMaxM = 1.4,
+                wavePeriodSeconds = 3.0,
+                wavePeriodMaxSeconds = 4.6,
                 sourceType = "AGGREGATED",
                 sourceName = "Backend Aggregator",
                 status = "ATTENTION",
@@ -90,6 +94,8 @@ class BackendMappersTest {
         assertEquals(9.0, forecast.temperatureMaxC!!, 0.0)
         assertEquals(18.0, forecast.windSpeedMaxMs!!, 0.0)
         assertEquals(82, forecast.precipitationProbabilityMaxPct)
+        assertEquals(1.4, forecast.waveHeightM!!, 0.0)
+        assertEquals(4.6, forecast.wavePeriodSeconds!!, 0.0)
         assertTrue(forecast.isPartialData)
         assertTrue(forecast.partialDataExplanation!!.contains("давление"))
         assertTrue(forecast.partialDataExplanation!!.contains("раньше конца"))

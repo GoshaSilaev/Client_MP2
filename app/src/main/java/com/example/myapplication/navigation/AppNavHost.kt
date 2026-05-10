@@ -25,6 +25,7 @@ import com.example.myapplication.feature.auth.register.RegisterScreen
 import com.example.myapplication.feature.auth.register.RegisterViewModel
 import com.example.myapplication.feature.map.home.MapHomeScreen
 import com.example.myapplication.feature.map.home.MapHomeViewModel
+import com.example.myapplication.feature.map.offline.OfflineMapDownloadScreen
 import com.example.myapplication.feature.route.details.RouteDetailsScreen
 import com.example.myapplication.feature.route.details.RouteDetailsUiState
 import com.example.myapplication.feature.route.details.RouteDetailsViewModel
@@ -146,6 +147,9 @@ fun RoutePlannerApp() {
                 onOpenAccount = {
                     navController.navigateSingleTop(AppDestinations.ACCOUNT)
                 },
+                onOpenOfflineMaps = {
+                    navController.navigateSingleTop(AppDestinations.OFFLINE_MAPS)
+                },
                 onSelectRoute = viewModel::selectRoute,
                 onDeleteRoute = viewModel::deleteRoute,
                 onClearWaypointFocus = viewModel::clearWaypointFocus,
@@ -163,6 +167,12 @@ fun RoutePlannerApp() {
                 },
                 onShowExamples = viewModel::showExamples,
                 onCreatedRouteNavigationHandled = viewModel::onCreatedRouteNavigationHandled
+            )
+        }
+
+        composable(AppDestinations.OFFLINE_MAPS) {
+            OfflineMapDownloadScreen(
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -258,6 +268,7 @@ fun RoutePlannerApp() {
                 onMoveGeometryPointUp = viewModel::moveGeometryPointUp,
                 onMoveGeometryPointDown = viewModel::moveGeometryPointDown,
                 onStopPointToggle = viewModel::onStopPointToggle,
+                onStopPointNameChange = viewModel::onStopPointNameChange,
                 onStopArrivalTimeSelected = viewModel::onStopArrivalTimeSelected,
                 onStopDurationHoursChange = viewModel::onStopDurationHoursChange,
                 onClearGeometry = viewModel::clearGeometryPoints,

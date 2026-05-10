@@ -11,6 +11,7 @@ data class RouteEditUiState(
     val routeType: RouteType = RouteType.HIKING,
     val geometryPoints: List<GeoPoint> = emptyList(),
     val stopPointIndexes: Set<Int> = emptySet(),
+    val stopPointNames: Map<Int, String> = emptyMap(),
     val stopArrivalTimes: Map<Int, Long> = emptyMap(),
     val stopDurationHourTexts: Map<Int, String> = emptyMap(),
     val stopArrivalTimeErrors: Map<Int, String> = emptyMap(),

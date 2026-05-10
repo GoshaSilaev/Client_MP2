@@ -16,6 +16,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
@@ -210,6 +211,34 @@ fun WeatherDetailsScreen(
                                 message = "Прогноз пока недоступен. Попробуй обновить позже.",
                                 tone = MessageTone.Warning
                             )
+                        }
+                    }
+
+                    if (uiState.sourceForecasts.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Источники",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                        items(
+                            items = uiState.sourceForecasts,
+                            key = { forecast -> forecast.id }
+                        ) { forecast ->
+                            AppSectionCard(
+                                title = forecast.sourceName ?: "Источник",
+                                subtitle = "Обновлено ${formatTimestamp(forecast.lastUpdated)}"
+                            ) {
+                                WeatherStatusBadge(
+                                    status = forecast.conditionStatus,
+                                    includePrefix = true
+                                )
+                                ForecastDetailsCard(
+                                    forecast = forecast,
+                                    routeType = uiState.routeType,
+                                    useImperialUnits = uiState.useImperialUnits
+                                )
+                            }
                         }
                     }
                 }

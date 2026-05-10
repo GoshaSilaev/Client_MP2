@@ -270,7 +270,11 @@ class RoomWeatherRepository(
         if (waypoints.isEmpty()) return emptyList()
 
         return runCatching {
-            val remoteBundles = dataSource.requestForecastByWaypoints(waypoints)
+            val routeType = resolveRouteType(routeId)
+            val remoteBundles = dataSource.requestForecastByWaypoints(
+                waypoints = waypoints,
+                routeType = routeType
+            )
             remoteBundles
                 .filter { bundle -> bundle.hasForecastData() }
                 .forEach { bundle -> persistBundle(bundle) }

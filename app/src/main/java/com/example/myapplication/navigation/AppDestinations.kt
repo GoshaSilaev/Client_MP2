@@ -6,6 +6,7 @@ object AppDestinations {
     const val REGISTER = "register"
     const val MAP_HOME = "map_home"
     const val ACCOUNT = "account"
+    const val OFFLINE_MAPS = "offline_maps"
 
     const val ROUTE_ID_ARG = "routeId"
     const val WAYPOINT_ID_ARG = "waypointId"

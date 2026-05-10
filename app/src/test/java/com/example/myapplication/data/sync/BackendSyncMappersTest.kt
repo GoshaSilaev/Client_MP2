@@ -23,6 +23,7 @@ class BackendSyncMappersTest {
             routeName = "Lake Route",
             geometry = listOf(GeoPoint(60.1, 30.2), GeoPoint(60.3, 30.4)),
             totalDistance = 12.5,
+            routeType = RouteType.WATER,
             createdAt = 1_767_261_000_000L,
             updatedAt = 1_767_261_100_000L,
             remoteId = "server-route-1",
@@ -65,6 +66,7 @@ class BackendSyncMappersTest {
         assertEquals("server-route-1", request.routeId)
         assertEquals("2026-01-01T10:00:00.000Z", request.baseUpdatedAt)
         assertEquals("Lake Route", request.routeName)
+        assertEquals("WATER", request.routeType)
         assertEquals(route.geometry, BackendGeometryMapper.decode(request.geometry))
         assertEquals(12.5, request.totalDistance ?: 0.0, 0.0)
         assertEquals(listOf("wp-1", "wp-2"), request.waypoints.map { item -> item.id })
@@ -78,6 +80,7 @@ class BackendSyncMappersTest {
         val response = RouteResponseDto(
             id = "server-route-2",
             routeName = "River Route",
+            routeType = "WATER",
             geometry = BackendGeometryMapper.encode(geometry),
             totalDistance = 34.2,
             createdAt = "2026-01-01T08:00:00Z",
@@ -98,8 +101,7 @@ class BackendSyncMappersTest {
 
         val route = response.toSyncedRoute(
             userId = "user-1",
-            localRouteId = "local-route-2",
-            routeType = RouteType.WATER
+            localRouteId = "local-route-2"
         )
         val waypoint = response.waypoints.first().toLocalWaypoint(localRouteId = route.id)
 

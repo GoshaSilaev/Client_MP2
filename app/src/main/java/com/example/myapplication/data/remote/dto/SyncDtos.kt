@@ -18,6 +18,7 @@ data class SyncRouteUpsertRequestDto(
     val routeId: String? = null,
     val baseUpdatedAt: String? = null,
     val routeName: String,
+    val routeType: String,
     val geometry: String? = null,
     val totalDistance: Double? = null,
     val waypoints: List<WaypointRequestDto> = emptyList()
