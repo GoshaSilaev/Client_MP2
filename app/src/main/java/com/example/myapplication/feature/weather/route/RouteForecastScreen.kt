@@ -19,10 +19,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.RouteType
-import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.model.hasForecastWindow
 import com.example.myapplication.feature.weather.common.WeatherIssuesBlock
@@ -42,7 +40,6 @@ import com.example.myapplication.ui.format.formatTimestampRangeOrDash
 import com.example.myapplication.ui.format.formatWaveHeight
 import com.example.myapplication.ui.format.formatWavePeriod
 import com.example.myapplication.ui.format.formatWindSpeedRange
-import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -151,7 +148,6 @@ fun RouteForecastScreen(
                             RouteForecastCard(
                                 item = item,
                                 routeType = uiState.routeType,
-                                useImperialUnits = uiState.useImperialUnits,
                                 onOpenDetails = { onOpenWaypointForecastDetails(item.waypointId) }
                             )
                         }
@@ -166,7 +162,6 @@ fun RouteForecastScreen(
 private fun RouteForecastCard(
     item: RouteForecastItem,
     routeType: RouteType,
-    useImperialUnits: Boolean,
     onOpenDetails: () -> Unit
 ) {
     AppSectionCard(
@@ -209,8 +204,7 @@ private fun RouteForecastCard(
                 formatTemperatureRange(
                     aggregated.temperatureMinC.takeIf { hasForecastWindow },
                     aggregated.temperatureMaxC.takeIf { hasForecastWindow },
-                    aggregated.temperatureC,
-                    useImperialUnits
+                    aggregated.temperatureC
                 )
             )
             ForecastRow(
@@ -218,8 +212,7 @@ private fun RouteForecastCard(
                 formatWindSpeedRange(
                     aggregated.windSpeedMinMs.takeIf { hasForecastWindow },
                     aggregated.windSpeedMaxMs.takeIf { hasForecastWindow },
-                    aggregated.windSpeedMs,
-                    useImperialUnits
+                    aggregated.windSpeedMs
                 )
             )
             ForecastRow(
@@ -235,14 +228,13 @@ private fun RouteForecastCard(
                 formatPrecipitationIntensity(
                     aggregated.precipitationIntensityMaxMmH
                         .takeIf { hasForecastWindow }
-                        ?: aggregated.precipitationIntensityMmH,
-                    useImperialUnits
+                        ?: aggregated.precipitationIntensityMmH
                 )
             )
             ForecastRow("Давление", formatPressure(aggregated.pressureHpa))
             ForecastRow("Источников", item.sourceCount.toString())
             if (routeType == RouteType.WATER) {
-                ForecastRow("Высота волн", formatWaveHeight(aggregated.waveHeightM, useImperialUnits))
+                ForecastRow("Высота волн", formatWaveHeight(aggregated.waveHeightM))
                 ForecastRow("Период волнения", formatWavePeriod(aggregated.wavePeriodSeconds))
             }
             ForecastRow(
@@ -252,10 +244,7 @@ private fun RouteForecastCard(
                     aggregated.forecastWindowEnd.takeIf { hasForecastWindow }
                 )
             )
-            WeatherIssuesBlock(
-                forecast = aggregated,
-                useImperialUnits = useImperialUnits
-            )
+            WeatherIssuesBlock(forecast = aggregated)
             ForecastRow("Обновлено", formatTimestamp(aggregated.lastUpdated))
         }
 
@@ -285,52 +274,6 @@ private fun ForecastRow(label: String, value: String) {
             text = value,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun RouteForecastPreview() {
-    MyApplicationTheme {
-        RouteForecastScreen(
-            uiState = RouteForecastUiState.Content(
-                routeId = "route-1",
-                routeName = "Карельский трек",
-                routeType = RouteType.WATER,
-                items = listOf(
-                    RouteForecastItem(
-                        waypointId = "wp-1",
-                        pointName = "Старт",
-                        estimatedArrivalTime = System.currentTimeMillis() + 3_600_000,
-                        estimatedDepartureTime = System.currentTimeMillis() + 10_800_000,
-                        sourceCount = 3,
-                        isStale = true,
-                        message = "Показан последний сохраненный прогноз.",
-                        aggregatedForecast = WeatherForecast(
-                            id = "wf-1",
-                            waypointId = "wp-1",
-                            forecastTime = System.currentTimeMillis() + 3_600_000,
-                            temperatureC = 12.4,
-                            windSpeedMs = 9.1,
-                            windDirectionDeg = 120,
-                            precipitationProbabilityPct = 41,
-                            precipitationIntensityMmH = 1.2,
-                            pressureHpa = 1013.0,
-                            waveHeightM = 1.4,
-                            wavePeriodSeconds = 4.8,
-                            sourceType = "AGGREGATED",
-                            sourceName = "Демо-агрегатор",
-                            lastUpdated = System.currentTimeMillis(),
-                            conditionStatus = WeatherConditionStatus.ATTENTION
-                        )
-                    )
-                )
-            ),
-            onBack = {},
-            onRefresh = {},
-            onOpenWaypointForecastDetails = {},
-            onRetry = {}
         )
     }
 }

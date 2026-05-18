@@ -7,7 +7,6 @@ import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
-import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
@@ -29,8 +28,7 @@ class WeatherDetailsViewModel(
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
     private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository,
     private val getWaypointForecastBundle: GetWaypointForecastBundleUseCase = AppContainer.getWaypointForecastBundleUseCase,
-    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository,
-    private val settingsRepository: SettingsRepository = AppContainer.settingsRepository
+    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<WeatherDetailsUiState>(WeatherDetailsUiState.Loading)
@@ -96,8 +94,7 @@ class WeatherDetailsViewModel(
             routeType = currentUserId?.let { userId ->
                 routesRepository.getRouteById(userId, routeId)?.routeType
             },
-            bundle = forecastBundle,
-            useImperialUnits = settingsRepository.getSettings().useImperialUnits
+            bundle = forecastBundle
         )
     }
 
@@ -124,8 +121,6 @@ class WeatherDetailsViewModel(
                 ?: "Недостаточно данных для объяснения статуса",
             hasPartialData = bundle?.hasPartialData() == true,
             partialDataMessage = bundle?.partialDataExplanation(),
-            isMockData = statusSource?.isMockForecast() == true,
-            useImperialUnits = useImperialUnits,
             isStale = bundle?.isStale == true,
             message = bundle?.message,
             refreshMessage = refreshMessage,
@@ -138,8 +133,7 @@ class WeatherDetailsViewModel(
         val latitude: Double,
         val longitude: Double,
         val routeType: com.example.myapplication.model.RouteType?,
-        val bundle: WaypointForecastBundle?,
-        val useImperialUnits: Boolean
+        val bundle: WaypointForecastBundle?
     )
 
     private fun resolveStatusSource(bundle: WaypointForecastBundle?): WeatherForecast? {
@@ -154,13 +148,6 @@ class WeatherDetailsViewModel(
                     WeatherConditionStatus.DANGEROUS -> 2
                 }
             }
-    }
-
-    private fun WeatherForecast.isMockForecast(): Boolean {
-        return sourceName?.contains("Mock", ignoreCase = true) == true ||
-            sourceName?.contains("Демо", ignoreCase = true) == true ||
-            statusExplanation?.contains("Mock", ignoreCase = true) == true ||
-            statusExplanation?.contains("Демо", ignoreCase = true) == true
     }
 
     companion object {

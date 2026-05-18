@@ -7,10 +7,13 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
+private val RussianLocale = Locale.forLanguageTag("ru-RU")
+
 fun formatTimestamp(timestamp: Long): String {
     return DateFormat.getDateTimeInstance(
         DateFormat.SHORT,
-        DateFormat.SHORT
+        DateFormat.SHORT,
+        RussianLocale
     ).format(Date(timestamp))
 }
 
@@ -39,70 +42,52 @@ fun formatDistanceKm(distanceKm: Double, digits: Int = 1): String {
     return "%.${digits}f км".format(Locale.US, distanceKm)
 }
 
-fun formatTemperature(valueC: Double?, useImperialUnits: Boolean): String {
+fun formatTemperature(valueC: Double?): String {
     if (valueC == null) return "Нет данных"
-    return if (useImperialUnits) {
-        "%.1f °F".format(Locale.US, valueC * 9.0 / 5.0 + 32.0)
-    } else {
-        "%.1f °C".format(Locale.US, valueC)
-    }
+    return "%.1f °C".format(RussianLocale, valueC)
 }
 
 fun formatTemperatureRange(
     minC: Double?,
     maxC: Double?,
-    fallbackC: Double?,
-    useImperialUnits: Boolean
+    fallbackC: Double?
 ): String {
     if (minC == null || maxC == null || minC == maxC) {
-        return formatTemperature(fallbackC ?: minC ?: maxC, useImperialUnits)
+        return formatTemperature(fallbackC ?: minC ?: maxC)
     }
-    return "${formatTemperature(minC, useImperialUnits)} - ${formatTemperature(maxC, useImperialUnits)}"
+    return "${formatTemperature(minC)} - ${formatTemperature(maxC)}"
 }
 
-fun formatWindSpeed(valueMs: Double?, useImperialUnits: Boolean): String {
+fun formatWindSpeed(valueMs: Double?): String {
     if (valueMs == null) return "Нет данных"
-    return if (useImperialUnits) {
-        "%.1f mph".format(Locale.US, valueMs * 2.2369362921)
-    } else {
-        "%.1f м/с".format(Locale.US, valueMs)
-    }
+    return "%.1f м/с".format(RussianLocale, valueMs)
 }
 
 fun formatWindSpeedRange(
     minMs: Double?,
     maxMs: Double?,
-    fallbackMs: Double?,
-    useImperialUnits: Boolean
+    fallbackMs: Double?
 ): String {
     if (minMs == null || maxMs == null || minMs == maxMs) {
-        return formatWindSpeed(fallbackMs ?: minMs ?: maxMs, useImperialUnits)
+        return formatWindSpeed(fallbackMs ?: minMs ?: maxMs)
     }
-    return "${formatWindSpeed(minMs, useImperialUnits)} - ${formatWindSpeed(maxMs, useImperialUnits)}"
+    return "${formatWindSpeed(minMs)} - ${formatWindSpeed(maxMs)}"
 }
 
-fun formatPrecipitationIntensity(valueMmH: Double?, useImperialUnits: Boolean): String {
-    return when {
-        valueMmH == null -> "Нет данных"
-        useImperialUnits -> "%.2f in/h".format(Locale.US, valueMmH / 25.4)
-        else -> "%.1f мм/ч".format(Locale.US, valueMmH)
-    }
+fun formatPrecipitationIntensity(valueMmH: Double?): String {
+    return valueMmH?.let { "%.1f мм/ч".format(RussianLocale, it) } ?: "Нет данных"
 }
 
 fun formatPressure(valueHpa: Double?): String {
-    return valueHpa?.let { "%.0f гПа".format(Locale.US, it) } ?: "Нет данных"
+    return valueHpa?.let { "%.0f мм рт. ст.".format(RussianLocale, it * 0.750061683) } ?: "Нет данных"
 }
 
 fun formatPercent(value: Int?): String {
     return value?.let { "$it%" } ?: "Нет данных"
 }
 
-fun formatWaveHeight(valueM: Double?, useImperialUnits: Boolean): String {
-    return when {
-        valueM == null -> "Нет данных"
-        useImperialUnits -> "%.1f ft".format(Locale.US, valueM * 3.280839895)
-        else -> "%.1f м".format(Locale.US, valueM)
-    }
+fun formatWaveHeight(valueM: Double?): String {
+    return valueM?.let { "%.1f м".format(RussianLocale, it) } ?: "Нет данных"
 }
 
 fun formatWavePeriod(valueSeconds: Double?): String {

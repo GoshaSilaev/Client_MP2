@@ -20,12 +20,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.feature.routes.RouteListItem
-import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
-import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
@@ -38,7 +35,6 @@ import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
-import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -327,50 +323,5 @@ private fun RouteCompactCard(
         ) {
             Text("Удалить маршрут")
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun MapHomePreview() {
-    MyApplicationTheme {
-        MapHomeScreen(
-            uiState = MapHomeUiState.Content(
-                userEmail = "demo@route.app",
-                routes = listOf(
-                    RouteListItem(
-                        route = Route(
-                            id = "route-1",
-                            userId = "u1",
-                            routeName = "Карельский трек",
-                            totalDistance = 12.7,
-                            routeType = RouteType.HIKING,
-                            createdAt = 0L,
-                            updatedAt = 0L
-                        ),
-                        waypointCount = 3,
-                        isPendingSync = true,
-                        weatherStatus = WeatherConditionStatus.ATTENTION,
-                        weatherSummary = "Часть остановок с устаревшим прогнозом",
-                        isWeatherStale = true
-                    )
-                ),
-                selectedRouteId = "route-1"
-            ),
-            onRetry = {},
-            onCreateRoute = {},
-            onOpenSettings = {},
-            onOpenAccount = {},
-            onOpenOfflineMaps = {},
-            onSelectRoute = {},
-            onDeleteRoute = {},
-            onClearWaypointFocus = {},
-            onOpenRouteDetails = {},
-            onOpenRouteEdit = {},
-            onOpenWaypointForecast = { _, _ -> },
-            onOpenRouteForecast = {},
-            onShowExamples = {},
-            onCreatedRouteNavigationHandled = {}
-        )
     }
 }

@@ -17,13 +17,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @Composable
 fun LoginScreen(
@@ -59,7 +57,7 @@ fun LoginScreen(
                 value = uiState.email,
                 onValueChange = onEmailChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Email") },
+                label = { Text("Почта") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
             )
@@ -104,24 +102,5 @@ fun LoginScreen(
                 Text("Нет аккаунта? Зарегистрироваться")
             }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun LoginScreenPreview() {
-    MyApplicationTheme {
-        LoginScreen(
-            uiState = LoginUiState(
-                email = "user@example.com",
-                password = "123456"
-            ),
-            onEmailChange = {},
-            onPasswordChange = {},
-            onLoginClick = {},
-            onContinueAsGuest = {},
-            onNavigateToRegister = {},
-            onLoginSuccess = {}
-        )
     }
 }

@@ -1,10 +1,7 @@
 package com.example.myapplication.feature.weather.route
 
 import com.example.myapplication.data.auth.AuthRepository
-import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.routes.RoutesRepository
-import com.example.myapplication.data.settings.AppSettings
-import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.model.GeoPoint
@@ -69,10 +66,10 @@ class RouteForecastViewModelTest {
             waveHeightM = 1.7,
             wavePeriodSeconds = 5.0,
             sourceType = "AGGREGATED",
-            sourceName = "Демо-агрегатор",
+            sourceName = "Серверный агрегатор",
             lastUpdated = 90L,
             conditionStatus = WeatherConditionStatus.ATTENTION,
-            statusExplanation = "Итоговый статус пришел из mock API."
+            statusExplanation = "Итоговый статус пришел от сервера."
         )
 
         val viewModel = RouteForecastViewModel(
@@ -92,9 +89,6 @@ class RouteForecastViewModelTest {
                         )
                     )
                 )
-            ),
-            settingsRepository = FakeSettingsRepository(
-                AppSettings(useImperialUnits = false, mockForecastMode = MockForecastMode.AUTO)
             )
         )
 
@@ -106,7 +100,7 @@ class RouteForecastViewModelTest {
         assertEquals(1, state.items.size)
         assertTrue(state.infoMessage!!.contains("последнего сохраненного прогноза"))
         assertEquals(1.7, state.items.first().aggregatedForecast!!.waveHeightM!!, 0.0)
-        assertEquals("Итоговый статус пришел из mock API.", state.items.first().statusExplanation)
+        assertEquals("Итоговый статус пришел от сервера.", state.items.first().statusExplanation)
         assertTrue(!state.items.first().hasPartialData)
     }
 
@@ -144,7 +138,7 @@ class RouteForecastViewModelTest {
             waveHeightM = null,
             wavePeriodSeconds = null,
             sourceType = "AGGREGATED",
-            sourceName = "Демо-агрегатор",
+            sourceName = "Серверный агрегатор",
             lastUpdated = 90L,
             conditionStatus = WeatherConditionStatus.ATTENTION,
             isPartialData = true,
@@ -166,8 +160,7 @@ class RouteForecastViewModelTest {
                         )
                     )
                 )
-            ),
-            settingsRepository = FakeSettingsRepository(AppSettings())
+            )
         )
 
         advanceUntilIdle()
@@ -213,7 +206,7 @@ class RouteForecastViewModelTest {
             waveHeightM = null,
             wavePeriodSeconds = null,
             sourceType = "AGGREGATED",
-            sourceName = "Демо-агрегатор",
+            sourceName = "Серверный агрегатор",
             lastUpdated = 90L,
             conditionStatus = WeatherConditionStatus.ATTENTION
         )
@@ -233,8 +226,7 @@ class RouteForecastViewModelTest {
                         )
                     )
                 )
-            ),
-            settingsRepository = FakeSettingsRepository(AppSettings())
+            )
         )
 
         advanceUntilIdle()
@@ -251,8 +243,7 @@ class RouteForecastViewModelTest {
             authRepository = FakeAuthRepository(currentUser = null),
             routesRepository = FakeRoutesRepository(null),
             waypointsRepository = FakeWaypointsRepository(emptyList()),
-            weatherRepository = FakeWeatherRepository(),
-            settingsRepository = FakeSettingsRepository(AppSettings())
+            weatherRepository = FakeWeatherRepository()
         )
 
         advanceUntilIdle()
@@ -319,24 +310,4 @@ class RouteForecastViewModelTest {
         }
     }
 
-    private class FakeSettingsRepository(
-        initial: AppSettings
-    ) : SettingsRepository {
-        private val state = MutableStateFlow(initial)
-        override val settingsFlow = state
-
-        override suspend fun getSettings(): AppSettings = state.value
-        override suspend fun markAppLaunched() {
-            state.value = state.value.copy(isFirstLaunch = false)
-        }
-        override suspend fun setDemoDataEnabled(enabled: Boolean) {
-            state.value = state.value.copy(demoDataEnabled = enabled)
-        }
-        override suspend fun setUseImperialUnits(enabled: Boolean) {
-            state.value = state.value.copy(useImperialUnits = enabled)
-        }
-        override suspend fun setMockForecastMode(mode: MockForecastMode) {
-            state.value = state.value.copy(mockForecastMode = mode)
-        }
-    }
 }

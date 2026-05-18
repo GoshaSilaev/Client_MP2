@@ -21,12 +21,12 @@ class WeatherIssuesBlockTest {
             precipitationIntensityMmH = 16.0,
             pressureHpa = 1008.0,
             sourceType = "AGGREGATED",
-            sourceName = "test",
+            sourceName = "Тест",
             lastUpdated = 9_000L,
             conditionStatus = WeatherConditionStatus.DANGEROUS
         )
 
-        val issues = buildWeatherIssueUi(forecast, useImperialUnits = false)
+        val issues = buildWeatherIssueUi(forecast)
 
         assertEquals(3, issues.size)
         assertTrue(issues.any { issue -> issue.title == "Сильный ветер" })
@@ -47,12 +47,12 @@ class WeatherIssuesBlockTest {
             precipitationIntensityMmH = 0.0,
             pressureHpa = 1008.0,
             sourceType = "AGGREGATED",
-            sourceName = "test",
+            sourceName = "Тест",
             lastUpdated = 9_000L,
             conditionStatus = WeatherConditionStatus.FAVORABLE
         )
 
-        val issues = buildWeatherIssueUi(forecast, useImperialUnits = false)
+        val issues = buildWeatherIssueUi(forecast)
 
         assertTrue(issues.isEmpty())
     }
@@ -73,12 +73,12 @@ class WeatherIssuesBlockTest {
             precipitationIntensityMaxMmH = 20.0,
             pressureHpa = 1008.0,
             sourceType = "AGGREGATED",
-            sourceName = "test",
+            sourceName = "Тест",
             lastUpdated = 9_000L,
             conditionStatus = WeatherConditionStatus.ATTENTION
         )
 
-        val issues = buildWeatherIssueUi(forecast, useImperialUnits = false)
+        val issues = buildWeatherIssueUi(forecast)
 
         assertEquals(1, issues.size)
         assertEquals("Неблагоприятный статус", issues.single().title)

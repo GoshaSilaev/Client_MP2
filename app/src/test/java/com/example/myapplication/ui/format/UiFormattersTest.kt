@@ -8,24 +8,24 @@ import org.junit.Test
 class UiFormattersTest {
 
     @Test
-    fun `format temperature uses celsius by default`() {
-        assertEquals("10.0 °C", formatTemperature(10.0, useImperialUnits = false))
+    fun `format temperature uses celsius`() {
+        assertEquals("10,0 °C", formatTemperature(10.0))
     }
 
     @Test
-    fun `format temperature converts to fahrenheit`() {
-        assertEquals("50.0 °F", formatTemperature(10.0, useImperialUnits = true))
+    fun `format wind uses meters per second`() {
+        assertEquals("10,0 м/с", formatWindSpeed(10.0))
     }
 
     @Test
-    fun `format wind converts to mph`() {
-        assertEquals("22.4 mph", formatWindSpeed(10.0, useImperialUnits = true))
+    fun `format pressure uses millimeters of mercury`() {
+        assertEquals("760 мм рт. ст.", formatPressure(1013.25))
     }
 
     @Test
     fun `nullable weather values show no data`() {
-        assertEquals("Нет данных", formatTemperature(null, useImperialUnits = false))
-        assertEquals("Нет данных", formatWindSpeed(null, useImperialUnits = false))
+        assertEquals("Нет данных", formatTemperature(null))
+        assertEquals("Нет данных", formatWindSpeed(null))
         assertEquals("Нет данных", formatPressure(null))
         assertEquals("Нет данных", formatPercent(null))
     }

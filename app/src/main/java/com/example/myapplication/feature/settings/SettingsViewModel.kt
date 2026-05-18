@@ -58,10 +58,6 @@ class SettingsViewModel : ViewModel() {
         updateSettings { settingsRepository.setDemoDataEnabled(enabled) }
     }
 
-    fun onUseImperialUnitsChange(enabled: Boolean) {
-        updateSettings { settingsRepository.setUseImperialUnits(enabled) }
-    }
-
     fun onLogoutHandled() {
         _uiState.value = _uiState.value.copy(logoutCompleted = false)
     }
@@ -82,9 +78,7 @@ class SettingsViewModel : ViewModel() {
                 _uiState.update { state ->
                     state.copy(
                         isFirstLaunch = settings.isFirstLaunch,
-                        demoDataEnabled = settings.demoDataEnabled,
-                        useImperialUnits = settings.useImperialUnits,
-                        mockForecastMode = settings.mockForecastMode
+                        demoDataEnabled = settings.demoDataEnabled
                     )
                 }
             }

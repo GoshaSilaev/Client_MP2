@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.sync.SyncAction
 import com.example.myapplication.ui.components.AppEmptyState
@@ -30,7 +29,6 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.format.formatTimestampOrDash
-import com.example.myapplication.ui.theme.MyApplicationTheme
 import androidx.compose.foundation.text.KeyboardOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +120,7 @@ fun AccountScreen(
                                     value = uiState.editableEmail,
                                     onValueChange = onEditableEmailChange,
                                     modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Email") },
+                                    label = { Text("Почта") },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Email
@@ -156,7 +154,7 @@ fun AccountScreen(
                                     )
                                 }
                             }
-                            ProfileField("User ID", uiState.userId)
+                            ProfileField("ID пользователя", uiState.userId)
                             ProfileField(
                                 "Последняя синхронизация",
                                 uiState.lastSyncTimestamp?.let(::formatTimestampOrDash) ?: "Еще не выполнялась"
@@ -447,39 +445,6 @@ private fun StatsCard(
             text = "На устройстве",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun AccountScreenPreview() {
-    MyApplicationTheme {
-        AccountScreen(
-            uiState = AccountUiState(
-                isLoading = false,
-                isAuthorized = true,
-                userId = "demo-user-1",
-                email = "demo@route.app",
-                editableEmail = "demo@route.app",
-                routeCount = 3,
-                waypointCount = 8,
-                routeSummaries = listOf(
-                    "Карельский трек · остановок 3",
-                    "Ладожский берег · остановок 2"
-                )
-            ),
-            onBack = {},
-            onEditableEmailChange = {},
-            onSaveProfile = {},
-            onSyncNow = {},
-            onExportBackup = {},
-            onImportBackup = {},
-            onExportBackupToDocument = {},
-            onImportBackupFromDocument = {},
-            onLogout = {},
-            onOpenSettings = {},
-            onLogoutSuccess = {}
         )
     }
 }

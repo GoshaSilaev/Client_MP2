@@ -7,7 +7,6 @@ import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
-import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.weather.hasPartialData
@@ -27,8 +26,7 @@ class RouteForecastViewModel(
     private val authRepository: AuthRepository = AppContainer.authRepository,
     private val routesRepository: RoutesRepository = AppContainer.routesRepository,
     private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository,
-    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository,
-    private val settingsRepository: SettingsRepository = AppContainer.settingsRepository
+    private val weatherRepository: WeatherRepository = AppContainer.weatherRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RouteForecastUiState>(RouteForecastUiState.Loading)
@@ -55,7 +53,6 @@ class RouteForecastViewModel(
                     }
                     val waypointsDeferred = async { waypointsRepository.getWaypoints(routeId) }
                     val bundlesDeferred = async { weatherRepository.getForecastBundlesByRouteId(routeId) }
-                    val settingsDeferred = async { settingsRepository.getSettings() }
                     val route = routeDeferred.await()
                     ForecastScreenData(
                         routeName = route.routeName,
@@ -63,8 +60,7 @@ class RouteForecastViewModel(
                         items = buildItems(
                             waypoints = waypointsDeferred.await(),
                             bundles = bundlesDeferred.await()
-                        ),
-                        useImperialUnits = settingsDeferred.await().useImperialUnits
+                        )
                     )
                 }
             }.onSuccess { data ->
@@ -76,7 +72,6 @@ class RouteForecastViewModel(
                         routeName = data.routeName,
                         routeType = data.routeType,
                         items = data.items,
-                        useImperialUnits = data.useImperialUnits,
                         infoMessage = buildInfoMessage(data.items)
                     )
                 }
@@ -98,11 +93,10 @@ class RouteForecastViewModel(
             runCatching {
                 val bundles = weatherRepository.refreshForecastByRouteId(routeId)
                 val waypoints = waypointsRepository.getWaypoints(routeId)
-                buildItems(waypoints, bundles) to settingsRepository.getSettings().useImperialUnits
-            }.onSuccess { (items, useImperialUnits) ->
+                buildItems(waypoints, bundles)
+            }.onSuccess { items ->
                 _uiState.value = current.copy(
                     items = items,
-                    useImperialUnits = useImperialUnits,
                     isRefreshing = false,
                     needsMapHomeRefresh = current.needsMapHomeRefresh || items.isNotEmpty(),
                     infoMessage = buildRefreshMessage(items),
@@ -172,8 +166,7 @@ class RouteForecastViewModel(
     private data class ForecastScreenData(
         val routeName: String,
         val routeType: RouteType,
-        val items: List<RouteForecastItem>,
-        val useImperialUnits: Boolean
+        val items: List<RouteForecastItem>
     )
 
     companion object {

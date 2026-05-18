@@ -2,7 +2,6 @@ package com.example.myapplication.feature.splash
 
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.GuestSession
-import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.routes.RoutesRepository
 import com.example.myapplication.data.settings.AppSettings
 import com.example.myapplication.data.settings.SettingsRepository
@@ -195,10 +194,6 @@ class SplashViewModelTest {
         override suspend fun markAppLaunched() = Unit
 
         override suspend fun setDemoDataEnabled(enabled: Boolean) = Unit
-
-        override suspend fun setUseImperialUnits(enabled: Boolean) = Unit
-
-        override suspend fun setMockForecastMode(mode: MockForecastMode) = Unit
     }
 
     private class FakeSyncRepository(

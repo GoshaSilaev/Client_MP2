@@ -371,7 +371,6 @@ fun RoutePlannerApp() {
                 onBack = onBack,
                 onLogout = viewModel::logout,
                 onDemoDataEnabledChange = viewModel::onDemoDataEnabledChange,
-                onUseImperialUnitsChange = viewModel::onUseImperialUnitsChange,
                 onLogoutSuccess = {
                     viewModel.onLogoutHandled()
                     navController.navigate(AppDestinations.LOGIN) {

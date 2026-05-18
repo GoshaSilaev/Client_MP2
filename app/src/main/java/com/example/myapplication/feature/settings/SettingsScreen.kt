@@ -17,12 +17,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,7 +29,6 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onDemoDataEnabledChange: (Boolean) -> Unit,
-    onUseImperialUnitsChange: (Boolean) -> Unit,
     onLogoutSuccess: () -> Unit
 ) {
     LaunchedEffect(uiState.logoutCompleted) {
@@ -91,17 +88,6 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Мили и °F")
-                        Switch(
-                            checked = uiState.useImperialUnits,
-                            enabled = !uiState.isUpdatingSettings,
-                            onCheckedChange = onUseImperialUnitsChange
-                        )
-                    }
                     Text(
                         text = "Маршруты и последний прогноз остаются доступны на устройстве.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -129,20 +115,5 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreview() {
-    MyApplicationTheme {
-        SettingsScreen(
-            uiState = SettingsUiState(currentEmail = "demo@route.app"),
-            onBack = {},
-            onLogout = {},
-            onDemoDataEnabledChange = {},
-            onUseImperialUnitsChange = {},
-            onLogoutSuccess = {}
-        )
     }
 }

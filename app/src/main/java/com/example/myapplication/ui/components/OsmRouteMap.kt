@@ -1,10 +1,21 @@
 package com.example.myapplication.ui.components
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -13,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,6 +57,7 @@ fun OsmRouteMap(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnMarkerClick = rememberUpdatedState(onMarkerClick)
+    val userLocation = remember { mutableStateOf(currentUserLocation(context)) }
     configureOsmDroid(context)
 
     val mapModifier = modifier
@@ -66,12 +79,13 @@ fun OsmRouteMap(
             controller.setZoom(12.0)
         }
     }
-    val viewportKey = remember(route, routeGeometry, markers, focusedMarkerId) {
+    val viewportKey = remember(route, routeGeometry, markers, focusedMarkerId, userLocation.value) {
         routeViewportKey(
             routeId = route?.id,
             routeGeometry = routeGeometry,
             markers = markers,
-            focusedMarkerId = focusedMarkerId
+            focusedMarkerId = focusedMarkerId,
+            userLocation = userLocation.value
         )
     }
     val lastViewportKey = remember { mutableStateOf<String?>(null) }
@@ -95,6 +109,11 @@ fun OsmRouteMap(
         }
     }
 
+    ObserveUserLocation(
+        context = context,
+        userLocation = userLocation
+    )
+
     AndroidView(
         factory = { mapView },
         modifier = mapModifier,
@@ -106,6 +125,7 @@ fun OsmRouteMap(
                 routeGeometry = routeGeometry,
                 markers = markers,
                 focusedMarkerId = focusedMarkerId,
+                userLocation = userLocation.value,
                 onMarkerClick = { markerId -> latestOnMarkerClick.value(markerId) }
             )
             fitRouteViewport(
@@ -113,6 +133,7 @@ fun OsmRouteMap(
                 routeGeometry = routeGeometry,
                 markers = markers,
                 focusedMarkerId = focusedMarkerId,
+                userLocation = userLocation.value,
                 viewportKey = viewportKey,
                 lastViewportKey = lastViewportKey
             )
@@ -125,6 +146,7 @@ private fun renderRouteMap(
     routeGeometry: List<GeoPoint>,
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String?,
+    userLocation: GeoPoint?,
     onMarkerClick: (String) -> Unit
 ) {
     view.overlays.clear()
@@ -135,6 +157,29 @@ private fun renderRouteMap(
                 setPoints(routeGeometry.map { point -> point.toOsmPoint() })
                 outlinePaint.color = android.graphics.Color.BLUE
                 outlinePaint.strokeWidth = 8f
+            }
+        )
+    }
+
+    val continuation = buildUserContinuation(userLocation, routeGeometry)
+    if (continuation.size > 1) {
+        view.overlays.add(
+            Polyline().apply {
+                setPoints(continuation.map { point -> point.toOsmPoint() })
+                outlinePaint.color = Color.rgb(0, 120, 80)
+                outlinePaint.strokeWidth = 7f
+                outlinePaint.pathEffect = DashPathEffect(floatArrayOf(18f, 12f), 0f)
+            }
+        )
+    }
+
+    if (userLocation != null) {
+        view.overlays.add(
+            Marker(view).apply {
+                position = userLocation.toOsmPoint()
+                title = "Вы здесь"
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                setTintedDefaultIcon(Color.rgb(0, 120, 80))
             }
         )
     }
@@ -164,6 +209,7 @@ private fun fitRouteViewport(
     routeGeometry: List<GeoPoint>,
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String?,
+    userLocation: GeoPoint?,
     viewportKey: String,
     lastViewportKey: androidx.compose.runtime.MutableState<String?>
 ) {
@@ -179,7 +225,7 @@ private fun fitRouteViewport(
 
     val points = routeGeometry + markers.map { marker ->
         GeoPoint(marker.latitude, marker.longitude)
-    }
+    } + listOfNotNull(userLocation)
     when {
         points.isEmpty() -> {
             view.controller.setZoom(12.0)
@@ -212,10 +258,14 @@ private fun routeViewportKey(
     routeId: String?,
     routeGeometry: List<GeoPoint>,
     markers: List<OsmRouteMarker>,
-    focusedMarkerId: String?
+    focusedMarkerId: String?,
+    userLocation: GeoPoint?
 ): String = buildString {
     append("route=").append(routeId).append(';')
     append("focus=").append(focusedMarkerId).append(';')
+    userLocation?.let { point ->
+        append("user=").append(point.latitude).append(',').append(point.longitude).append(';')
+    }
     routeGeometry.forEach { point ->
         append(point.latitude).append(',').append(point.longitude).append(';')
     }
@@ -229,4 +279,142 @@ private fun routeViewportKey(
     }
 }
 
+internal fun buildUserContinuation(
+    userLocation: GeoPoint?,
+    routeGeometry: List<GeoPoint>
+): List<GeoPoint> {
+    if (userLocation == null || routeGeometry.isEmpty()) return emptyList()
+    if (routeGeometry.size == 1) return listOf(userLocation, routeGeometry.first())
+
+    val nearest = routeGeometry
+        .zipWithNext()
+        .mapIndexed { index, segment ->
+            val projected = projectToSegment(
+                point = userLocation,
+                start = segment.first,
+                end = segment.second
+            )
+            SegmentProjection(
+                index = index,
+                point = projected,
+                distanceSquared = distanceSquared(userLocation, projected)
+            )
+        }
+        .minBy { projection -> projection.distanceSquared }
+
+    return buildList {
+        add(userLocation)
+        add(nearest.point)
+        routeGeometry.drop(nearest.index + 1).forEach { point ->
+            if (last().distanceTo(point) > 0.000001) add(point)
+        }
+    }
+}
+
+private fun projectToSegment(
+    point: GeoPoint,
+    start: GeoPoint,
+    end: GeoPoint
+): GeoPoint {
+    val latitudeScale = kotlin.math.cos(Math.toRadians((start.latitude + end.latitude) / 2.0))
+        .coerceAtLeast(0.01)
+    val startX = start.longitude * latitudeScale
+    val startY = start.latitude
+    val endX = end.longitude * latitudeScale
+    val endY = end.latitude
+    val pointX = point.longitude * latitudeScale
+    val pointY = point.latitude
+    val dx = endX - startX
+    val dy = endY - startY
+    val lengthSquared = dx * dx + dy * dy
+    if (lengthSquared == 0.0) return start
+    val fraction = (((pointX - startX) * dx + (pointY - startY) * dy) / lengthSquared)
+        .coerceIn(0.0, 1.0)
+    return GeoPoint(
+        latitude = start.latitude + (end.latitude - start.latitude) * fraction,
+        longitude = start.longitude + (end.longitude - start.longitude) * fraction
+    )
+}
+
+private fun distanceSquared(first: GeoPoint, second: GeoPoint): Double {
+    val latitudeScale = kotlin.math.cos(Math.toRadians((first.latitude + second.latitude) / 2.0))
+        .coerceAtLeast(0.01)
+    val dx = (first.longitude - second.longitude) * latitudeScale
+    val dy = first.latitude - second.latitude
+    return dx * dx + dy * dy
+}
+
+private fun GeoPoint.distanceTo(other: GeoPoint): Double {
+    return kotlin.math.sqrt(distanceSquared(this, other))
+}
+
+private data class SegmentProjection(
+    val index: Int,
+    val point: GeoPoint,
+    val distanceSquared: Double
+)
+
+@SuppressLint("MissingPermission")
+@Composable
+private fun ObserveUserLocation(
+    context: Context,
+    userLocation: MutableState<GeoPoint?>
+) {
+    DisposableEffect(context) {
+        if (!hasLocationAccess(context)) return@DisposableEffect onDispose { }
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return@DisposableEffect onDispose { }
+        val provider = LOCATION_PROVIDERS.firstOrNull { providerName ->
+            runCatching { locationManager.isProviderEnabled(providerName) }.getOrDefault(false)
+        } ?: return@DisposableEffect onDispose { }
+        val listener = LocationListener { location ->
+            userLocation.value = location.toGeoPoint()
+        }
+        runCatching {
+            locationManager.requestLocationUpdates(
+                provider,
+                5_000L,
+                5f,
+                listener,
+                Looper.getMainLooper()
+            )
+        }
+        onDispose {
+            locationManager.removeUpdates(listener)
+        }
+    }
+}
+
+@SuppressLint("MissingPermission")
+private fun currentUserLocation(context: Context): GeoPoint? {
+    if (!hasLocationAccess(context)) return null
+    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        ?: return null
+    val locations = LOCATION_PROVIDERS
+        .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
+        .mapNotNull { provider -> runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull() }
+    return locations.maxByOrNull { location -> location.time }?.toGeoPoint()
+}
+
+private fun hasLocationAccess(context: Context): Boolean {
+    return ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_FINE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+}
+
+private fun Location.toGeoPoint(): GeoPoint {
+    return GeoPoint(latitude = latitude, longitude = longitude)
+}
+
 private fun GeoPoint.toOsmPoint(): OsmGeoPoint = OsmGeoPoint(latitude, longitude)
+
+private val LOCATION_PROVIDERS = listOf(
+    LocationManager.GPS_PROVIDER,
+    LocationManager.NETWORK_PROVIDER,
+    LocationManager.PASSIVE_PROVIDER
+)

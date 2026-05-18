@@ -20,10 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.RouteType
-import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
 import com.example.myapplication.model.hasForecastWindow
 import com.example.myapplication.feature.weather.common.WeatherIssuesBlock
@@ -44,7 +42,6 @@ import com.example.myapplication.ui.format.formatTimestampRangeOrDash
 import com.example.myapplication.ui.format.formatWaveHeight
 import com.example.myapplication.ui.format.formatWavePeriod
 import com.example.myapplication.ui.format.formatWindSpeedRange
-import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -200,8 +197,7 @@ fun WeatherDetailsScreen(
                                 )
                                 ForecastDetailsCard(
                                     forecast = aggregated,
-                                    routeType = uiState.routeType,
-                                    useImperialUnits = uiState.useImperialUnits
+                                    routeType = uiState.routeType
                                 )
                             }
                         }
@@ -235,8 +231,7 @@ fun WeatherDetailsScreen(
                                 )
                                 ForecastDetailsCard(
                                     forecast = forecast,
-                                    routeType = uiState.routeType,
-                                    useImperialUnits = uiState.useImperialUnits
+                                    routeType = uiState.routeType
                                 )
                             }
                         }
@@ -253,7 +248,6 @@ private const val WEATHER_DETAILS_MARKER_ID = "weather-details-stop"
 private fun ForecastDetailsCard(
     forecast: WeatherForecast,
     routeType: RouteType?,
-    useImperialUnits: Boolean,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -266,8 +260,7 @@ private fun ForecastDetailsCard(
             formatTemperatureRange(
                 forecast.temperatureMinC.takeIf { hasForecastWindow },
                 forecast.temperatureMaxC.takeIf { hasForecastWindow },
-                forecast.temperatureC,
-                useImperialUnits
+                forecast.temperatureC
             )
         )
         WeatherField(
@@ -275,8 +268,7 @@ private fun ForecastDetailsCard(
             formatWindSpeedRange(
                 forecast.windSpeedMinMs.takeIf { hasForecastWindow },
                 forecast.windSpeedMaxMs.takeIf { hasForecastWindow },
-                forecast.windSpeedMs,
-                useImperialUnits
+                forecast.windSpeedMs
             )
         )
         WeatherField("Направление ветра", formatWindDirection(forecast.windDirectionDeg))
@@ -293,13 +285,12 @@ private fun ForecastDetailsCard(
             formatPrecipitationIntensity(
                 forecast.precipitationIntensityMaxMmH
                     .takeIf { hasForecastWindow }
-                    ?: forecast.precipitationIntensityMmH,
-                useImperialUnits
+                    ?: forecast.precipitationIntensityMmH
             )
         )
         WeatherField("Давление", formatPressure(forecast.pressureHpa))
         if (routeType == RouteType.WATER) {
-            WeatherField("Высота волн", formatWaveHeight(forecast.waveHeightM, useImperialUnits))
+            WeatherField("Высота волн", formatWaveHeight(forecast.waveHeightM))
             WeatherField("Период волнения", formatWavePeriod(forecast.wavePeriodSeconds))
         }
         WeatherField(
@@ -309,10 +300,7 @@ private fun ForecastDetailsCard(
                 forecast.forecastWindowEnd.takeIf { hasForecastWindow }
             )
         )
-        WeatherIssuesBlock(
-            forecast = forecast,
-            useImperialUnits = useImperialUnits
-        )
+        WeatherIssuesBlock(forecast = forecast)
         WeatherField("Последнее обновление", formatTimestamp(forecast.lastUpdated))
     }
 }
@@ -354,63 +342,5 @@ private fun directionLabel(degrees: Int): String {
         in 203..247 -> "ЮЗ"
         in 248..292 -> "З"
         else -> "СЗ"
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun WeatherDetailsPreview() {
-    MyApplicationTheme {
-        WeatherDetailsScreen(
-            uiState = WeatherDetailsUiState.Content(
-                waypointName = "Смотровая точка",
-                latitude = 61.7921,
-                longitude = 34.4022,
-                routeType = RouteType.WATER,
-                aggregatedForecast = WeatherForecast(
-                    id = "wf-1",
-                    waypointId = "wp-1",
-                    forecastTime = System.currentTimeMillis() + 3_600_000,
-                    temperatureC = 12.6,
-                    windSpeedMs = 13.8,
-                    windDirectionDeg = 122,
-                    precipitationProbabilityPct = 74,
-                    precipitationIntensityMmH = 1.2,
-                    pressureHpa = 1011.3,
-                    waveHeightM = 1.5,
-                    wavePeriodSeconds = 4.9,
-                    sourceType = "AGGREGATED",
-                    sourceName = "Демо-агрегатор",
-                    lastUpdated = System.currentTimeMillis(),
-                    conditionStatus = WeatherConditionStatus.ATTENTION
-                ),
-                sourceForecasts = listOf(
-                    WeatherForecast(
-                        id = "wf-1-openmeteo",
-                        waypointId = "wp-1",
-                        forecastTime = System.currentTimeMillis() + 3_600_000,
-                        temperatureC = 12.1,
-                        windSpeedMs = 12.9,
-                        windDirectionDeg = 118,
-                        precipitationProbabilityPct = 73,
-                        precipitationIntensityMmH = 1.0,
-                        pressureHpa = 1011.1,
-                        waveHeightM = 1.4,
-                        wavePeriodSeconds = 4.6,
-                        sourceType = "SOURCE",
-                        sourceName = "Open-Meteo",
-                        lastUpdated = System.currentTimeMillis(),
-                        conditionStatus = WeatherConditionStatus.ATTENTION
-                    )
-                ),
-                statusExplanation = "Итоговый статус: Внимание. Причины: ветер > 12 м/с",
-                hasPartialData = false,
-                isStale = true,
-                message = "Показан последний сохраненный прогноз."
-            ),
-            onBack = {},
-            onRetry = {},
-            onRefresh = {}
-        )
     }
 }

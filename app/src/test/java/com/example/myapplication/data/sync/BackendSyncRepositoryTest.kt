@@ -12,7 +12,6 @@ import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.entity.RouteEntity
 import com.example.myapplication.data.local.db.entity.WaypointEntity
 import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
-import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.remote.api.SyncApi
 import com.example.myapplication.data.remote.dto.DeletedRouteResponseDto
 import com.example.myapplication.data.remote.dto.RouteResponseDto
@@ -294,12 +293,6 @@ class BackendSyncRepositoryTest {
         override suspend fun markAppLaunched() = Unit
         override suspend fun setDemoDataEnabled(enabled: Boolean) {
             state.value = state.value.copy(demoDataEnabled = enabled)
-        }
-        override suspend fun setUseImperialUnits(enabled: Boolean) {
-            state.value = state.value.copy(useImperialUnits = enabled)
-        }
-        override suspend fun setMockForecastMode(mode: MockForecastMode) {
-            state.value = state.value.copy(mockForecastMode = mode)
         }
     }
 

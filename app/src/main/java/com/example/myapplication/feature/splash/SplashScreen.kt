@@ -12,11 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @Composable
 fun SplashScreen(
@@ -64,34 +62,5 @@ fun SplashScreen(
                 Text("Повторить")
             }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SplashScreenLoadingPreview() {
-    MyApplicationTheme {
-        SplashScreen(
-            uiState = SplashUiState(isLoading = true),
-            onRetry = {},
-            onNavigateToLogin = {},
-            onNavigateToMapHome = {}
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SplashScreenErrorPreview() {
-    MyApplicationTheme {
-        SplashScreen(
-            uiState = SplashUiState(
-                isLoading = false,
-                errorMessage = "Ошибка инициализации"
-            ),
-            onRetry = {},
-            onNavigateToLogin = {},
-            onNavigateToMapHome = {}
-        )
     }
 }

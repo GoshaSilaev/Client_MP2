@@ -1,10 +1,7 @@
 package com.example.myapplication.feature.weather.details
 
 import com.example.myapplication.data.auth.AuthRepository
-import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.routes.RoutesRepository
-import com.example.myapplication.data.settings.AppSettings
-import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
@@ -22,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,10 +53,10 @@ class WeatherDetailsViewModelTest {
             waveHeightM = 2.4,
             wavePeriodSeconds = 5.9,
             sourceType = "AGGREGATED",
-            sourceName = "Демо-агрегатор",
+            sourceName = "Серверный агрегатор",
             lastUpdated = 150L,
             conditionStatus = WeatherConditionStatus.DANGEROUS,
-            statusExplanation = "Демо API: Опасно из-за волн и периода.",
+            statusExplanation = "Опасно из-за волн и периода.",
             isPartialData = true,
             partialDataExplanation = "Часть источников не вернула: интенсивность осадков."
         )
@@ -95,8 +91,7 @@ class WeatherDetailsViewModelTest {
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
                 weatherRepository = weatherRepository
             ),
-            weatherRepository = weatherRepository,
-            settingsRepository = FakeSettingsRepository(AppSettings())
+            weatherRepository = weatherRepository
         )
 
         advanceUntilIdle()
@@ -106,8 +101,7 @@ class WeatherDetailsViewModelTest {
         assertEquals(RouteType.WATER, state.routeType)
         assertTrue(state.isStale)
         assertTrue(state.message!!.contains("последний сохраненный прогноз"))
-        assertEquals("Демо API: Опасно из-за волн и периода.", state.statusExplanation)
-        assertTrue(state.isMockData)
+        assertEquals("Опасно из-за волн и периода.", state.statusExplanation)
         assertTrue(state.hasPartialData)
         assertTrue(state.partialDataMessage!!.contains("интенсивность осадков"))
     }
@@ -152,8 +146,7 @@ class WeatherDetailsViewModelTest {
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
                 weatherRepository = weatherRepository
             ),
-            weatherRepository = weatherRepository,
-            settingsRepository = FakeSettingsRepository(AppSettings())
+            weatherRepository = weatherRepository
         )
 
         advanceUntilIdle()
@@ -186,7 +179,7 @@ class WeatherDetailsViewModelTest {
             waveHeightM = null,
             wavePeriodSeconds = null,
             sourceType = "AGGREGATED",
-            sourceName = "Демо-агрегатор",
+            sourceName = "Серверный агрегатор",
             lastUpdated = 150L,
             conditionStatus = WeatherConditionStatus.FAVORABLE
         )
@@ -219,8 +212,7 @@ class WeatherDetailsViewModelTest {
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
                 weatherRepository = weatherRepository
             ),
-            weatherRepository = weatherRepository,
-            settingsRepository = FakeSettingsRepository(AppSettings())
+            weatherRepository = weatherRepository
         )
 
         advanceUntilIdle()
@@ -229,71 +221,6 @@ class WeatherDetailsViewModelTest {
         assertEquals(RouteType.HIKING, state.routeType)
         assertTrue(!state.hasPartialData)
         assertEquals(null, state.partialDataMessage)
-    }
-
-    @Test
-    fun `backend source is not marked as mock data`() = runTest {
-        val waypoint = Waypoint(
-            id = "wp-4",
-            routeId = "route-1",
-            latitude = 60.0,
-            longitude = 31.0,
-            pointName = "Лес",
-            estimatedArrivalTime = null,
-            orderIndex = 0
-        )
-        val aggregated = WeatherForecast(
-            id = "wf-4",
-            waypointId = waypoint.id,
-            forecastTime = 200L,
-            temperatureC = 10.0,
-            windSpeedMs = 4.0,
-            windDirectionDeg = 90,
-            precipitationProbabilityPct = 15,
-            precipitationIntensityMmH = null,
-            pressureHpa = 1012.0,
-            sourceType = "AGGREGATED",
-            sourceName = "Backend Aggregator",
-            lastUpdated = 150L,
-            conditionStatus = WeatherConditionStatus.FAVORABLE
-        )
-
-        val weatherRepository = FakeWeatherRepository(
-            WaypointForecastBundle(
-                waypointId = waypoint.id,
-                sourceForecasts = emptyList(),
-                aggregatedForecast = aggregated
-            )
-        )
-
-        val viewModel = WeatherDetailsViewModel(
-            routeId = waypoint.routeId,
-            waypointId = waypoint.id,
-            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
-            routesRepository = FakeRoutesRepository(
-                Route(
-                    id = waypoint.routeId,
-                    userId = "user-1",
-                    routeName = "Лес",
-                    geometry = emptyList(),
-                    totalDistance = 1.0,
-                    routeType = RouteType.HIKING,
-                    createdAt = 1L,
-                    updatedAt = 2L
-                )
-            ),
-            waypointsRepository = FakeWaypointsRepository(waypoint),
-            getWaypointForecastBundle = GetWaypointForecastBundleUseCase(
-                weatherRepository = weatherRepository
-            ),
-            weatherRepository = weatherRepository,
-            settingsRepository = FakeSettingsRepository(AppSettings())
-        )
-
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value as WeatherDetailsUiState.Content
-        assertFalse(state.isMockData)
     }
 
     @Test
@@ -318,7 +245,7 @@ class WeatherDetailsViewModelTest {
             precipitationIntensityMmH = 0.0,
             pressureHpa = 1011.0,
             sourceType = "AGGREGATED",
-            sourceName = "Backend Aggregator",
+            sourceName = "Серверный агрегатор",
             lastUpdated = 500L,
             conditionStatus = WeatherConditionStatus.FAVORABLE
         )
@@ -352,8 +279,7 @@ class WeatherDetailsViewModelTest {
             ),
             waypointsRepository = FakeWaypointsRepository(waypoint),
             getWaypointForecastBundle = GetWaypointForecastBundleUseCase(weatherRepository),
-            weatherRepository = weatherRepository,
-            settingsRepository = FakeSettingsRepository(AppSettings())
+            weatherRepository = weatherRepository
         )
 
         advanceUntilIdle()
@@ -426,24 +352,4 @@ class WeatherDetailsViewModelTest {
         }
     }
 
-    private class FakeSettingsRepository(
-        initial: AppSettings
-    ) : SettingsRepository {
-        private val state = MutableStateFlow(initial)
-        override val settingsFlow = state
-
-        override suspend fun getSettings(): AppSettings = state.value
-        override suspend fun markAppLaunched() {
-            state.value = state.value.copy(isFirstLaunch = false)
-        }
-        override suspend fun setDemoDataEnabled(enabled: Boolean) {
-            state.value = state.value.copy(demoDataEnabled = enabled)
-        }
-        override suspend fun setUseImperialUnits(enabled: Boolean) {
-            state.value = state.value.copy(useImperialUnits = enabled)
-        }
-        override suspend fun setMockForecastMode(mode: MockForecastMode) {
-            state.value = state.value.copy(mockForecastMode = mode)
-        }
-    }
 }

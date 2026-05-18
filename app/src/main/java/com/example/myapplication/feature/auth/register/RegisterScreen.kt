@@ -18,12 +18,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
-import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @Composable
 fun RegisterScreen(
@@ -58,7 +56,7 @@ fun RegisterScreen(
                 value = uiState.email,
                 onValueChange = onEmailChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Email") },
+                label = { Text("Почта") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
             )
@@ -95,23 +93,5 @@ fun RegisterScreen(
                 Text("Уже есть аккаунт? Войти")
             }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun RegisterScreenPreview() {
-    MyApplicationTheme {
-        RegisterScreen(
-            uiState = RegisterUiState(
-                email = "new@route.app",
-                password = "123456"
-            ),
-            onEmailChange = {},
-            onPasswordChange = {},
-            onRegisterClick = {},
-            onBackToLogin = {},
-            onRegistrationSuccess = {}
-        )
     }
 }

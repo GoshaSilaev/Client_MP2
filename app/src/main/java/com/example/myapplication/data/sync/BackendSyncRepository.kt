@@ -12,7 +12,6 @@ import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
-import com.example.myapplication.data.mock.MockScenarioCatalog
 import com.example.myapplication.data.remote.BackendTime
 import com.example.myapplication.data.remote.api.SyncApi
 import com.example.myapplication.data.remote.dto.RouteResponseDto
@@ -271,7 +270,7 @@ class BackendSyncRepository(
     private suspend fun List<RouteDeletionEntity>.withoutDemoDeletesForBackendSync(): List<RouteDeletionEntity> {
         if (!shouldSkipDemoRoutesInBackendSync()) return this
         return filterNot { deletion ->
-            MockScenarioCatalog.isDemoRouteId(deletion.clientRouteId)
+            deletion.clientRouteId in DEMO_ROUTE_IDS
         }
     }
 
@@ -279,11 +278,10 @@ class BackendSyncRepository(
         if (!shouldSkipDemoRoutesInBackendSync()) return this
         return copy(
             routes = routes.filterNot { route ->
-                MockScenarioCatalog.isDemoRouteId(route.id) ||
-                    MockScenarioCatalog.isDemoRouteName(route.routeName)
+                route.id in DEMO_ROUTE_IDS || route.routeName in DEMO_ROUTE_NAMES
             },
             deletedRoutes = deletedRoutes.filterNot { deleted ->
-                MockScenarioCatalog.isDemoRouteId(deleted.routeId)
+                deleted.routeId in DEMO_ROUTE_IDS
             }
         )
     }
@@ -293,11 +291,12 @@ class BackendSyncRepository(
     }
 
     private fun RouteBackupRoute.isDemoRouteForBackendSync(): Boolean {
-        return MockScenarioCatalog.isDemoRouteId(route.id) ||
-            MockScenarioCatalog.isDemoRouteName(route.routeName)
+        return route.id in DEMO_ROUTE_IDS || route.routeName in DEMO_ROUTE_NAMES
     }
 
     private companion object {
         const val BACKEND_SYNC_PATH = "backend:/api/sync/routes"
+        val DEMO_ROUTE_IDS = setOf("route-1", "route-2", "route-3")
+        val DEMO_ROUTE_NAMES = setOf("Карельский трек", "Ладожский берег", "Тест прогноза")
     }
 }

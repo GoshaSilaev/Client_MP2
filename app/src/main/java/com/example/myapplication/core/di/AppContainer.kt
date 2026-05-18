@@ -4,8 +4,6 @@ import android.content.Context
 import com.example.myapplication.data.auth.AuthSessionStore
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.BackendAuthRepository
-import com.example.myapplication.data.auth.MockAccountStore
-import com.example.myapplication.data.auth.SecureMockAccountStore
 import com.example.myapplication.data.backup.LocalRouteBackupRepository
 import com.example.myapplication.data.backup.RouteBackupRepository
 import com.example.myapplication.data.backup.RouteSnapshotStore
@@ -61,10 +59,6 @@ object AppContainer {
         com.example.myapplication.data.auth.SecureSessionStore(requireContext())
     }
 
-    private val mockAccountStore: MockAccountStore by lazy {
-        SecureMockAccountStore(requireContext())
-    }
-
     private val backendApiFactory: BackendApiFactory by lazy {
         BackendApiFactory(sessionStore = authSessionStore)
     }
@@ -107,7 +101,6 @@ object AppContainer {
             routeDao = database.routeDao(),
             waypointDao = database.waypointDao(),
             weatherForecastDao = database.weatherForecastDao(),
-            settingsRepository = settingsRepository,
             authRepository = authRepository,
             backendForecastDataSource = backendForecastDataSource
         )

@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
@@ -52,7 +51,6 @@ import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
 import com.example.myapplication.ui.format.formatGeoPoint
-import com.example.myapplication.ui.theme.MyApplicationTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -778,47 +776,5 @@ private fun TypeButton(
         OutlinedButton(onClick = onClick, modifier = modifier) {
             Text(label)
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun RouteEditPreview() {
-    MyApplicationTheme {
-        RouteEditScreen(
-            uiState = RouteEditUiState(
-                routeId = "route-1",
-                isLoading = false,
-                routeName = "Карельский трек",
-                routeType = RouteType.HIKING,
-                geometryPoints = listOf(
-                    GeoPoint(61.7865, 34.3469),
-                    GeoPoint(61.7921, 34.4022)
-                ),
-                geometryPointCount = 2,
-                totalDistanceKm = 4.13
-            ),
-            onBack = {},
-            onRouteNameChange = {},
-            onRouteTypeChange = {},
-            onNewLatitudeChange = {},
-            onNewLongitudeChange = {},
-            onAddGeometryPoint = {},
-            onUpdateSelectedGeometryPoint = {},
-            onAddGeometryPointFromMap = {},
-            onUpdateGeometryPointFromMap = { _, _ -> },
-            onSelectGeometryPoint = {},
-            onRemoveGeometryPoint = {},
-            onMoveGeometryPointUp = {},
-            onMoveGeometryPointDown = {},
-            onStopPointToggle = { _, _ -> },
-            onStopPointNameChange = { _, _ -> },
-            onStopArrivalTimeSelected = { _, _ -> },
-            onStopDurationHoursChange = { _, _ -> },
-            onClearGeometry = {},
-            onOpenRouteForecast = {},
-            onSave = {},
-            onRetry = {}
-        )
     }
 }

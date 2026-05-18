@@ -2,7 +2,6 @@ package com.example.myapplication.feature.map.home
 
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.routes.RoutesRepository
-import com.example.myapplication.data.mock.MockForecastMode
 import com.example.myapplication.data.settings.AppSettings
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
@@ -336,12 +335,6 @@ class MapHomeViewModelTest {
         override suspend fun markAppLaunched() = Unit
         override suspend fun setDemoDataEnabled(enabled: Boolean) {
             state.value = state.value.copy(demoDataEnabled = enabled)
-        }
-        override suspend fun setUseImperialUnits(enabled: Boolean) {
-            state.value = state.value.copy(useImperialUnits = enabled)
-        }
-        override suspend fun setMockForecastMode(mode: MockForecastMode) {
-            state.value = state.value.copy(mockForecastMode = mode)
         }
     }
 

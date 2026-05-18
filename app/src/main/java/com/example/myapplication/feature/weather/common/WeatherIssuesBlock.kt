@@ -31,13 +31,12 @@ data class WeatherIssueUi(
 @Composable
 fun WeatherIssuesBlock(
     forecast: WeatherForecast,
-    useImperialUnits: Boolean,
     modifier: Modifier = Modifier
 ) {
     if (forecast.conditionStatus == WeatherConditionStatus.FAVORABLE) return
 
-    val issues = remember(forecast, useImperialUnits) {
-        buildWeatherIssueUi(forecast, useImperialUnits)
+    val issues = remember(forecast) {
+        buildWeatherIssueUi(forecast)
     }
     if (issues.isEmpty()) return
 
@@ -83,10 +82,7 @@ fun WeatherIssuesBlock(
     }
 }
 
-fun buildWeatherIssueUi(
-    forecast: WeatherForecast,
-    useImperialUnits: Boolean
-): List<WeatherIssueUi> {
+fun buildWeatherIssueUi(forecast: WeatherForecast): List<WeatherIssueUi> {
     val issues = mutableListOf<WeatherIssueUi>()
     val hasWindow = forecast.hasForecastWindow()
 
@@ -99,14 +95,14 @@ fun buildWeatherIssueUi(
         windSpeed != null && windSpeed > 17.0 -> {
             issues += WeatherIssueUi(
                 title = "Сильный ветер",
-                details = "Ветер ${formatWindSpeed(windSpeed, useImperialUnits)}. Опасный порог: > 17 м/с.",
+                details = "Ветер ${formatWindSpeed(windSpeed)}. Опасный порог: > 17 м/с.",
                 status = WeatherConditionStatus.DANGEROUS
             )
         }
         windSpeed != null && windSpeed > 12.0 -> {
             issues += WeatherIssueUi(
                 title = "Усиление ветра",
-                details = "Ветер ${formatWindSpeed(windSpeed, useImperialUnits)}. Порог внимания: > 12 м/с.",
+                details = "Ветер ${formatWindSpeed(windSpeed)}. Порог внимания: > 12 м/с.",
                 status = WeatherConditionStatus.ATTENTION
             )
         }
@@ -120,7 +116,7 @@ fun buildWeatherIssueUi(
     if (precipitationIntensity != null && precipitationIntensity > 15.0) {
         issues += WeatherIssueUi(
             title = "Сильные осадки",
-            details = "Интенсивность ${formatPrecipitationIntensity(precipitationIntensity, useImperialUnits)}. Порог внимания: > 15 мм/ч.",
+            details = "Интенсивность ${formatPrecipitationIntensity(precipitationIntensity)}. Порог внимания: > 15 мм/ч.",
             status = WeatherConditionStatus.ATTENTION
         )
     }
@@ -143,14 +139,14 @@ fun buildWeatherIssueUi(
         waveHeight != null && waveHeight > 2.2 -> {
             issues += WeatherIssueUi(
                 title = "Высокие волны",
-                details = "Высота ${formatWaveHeight(waveHeight, useImperialUnits)}. Опасный порог: > 2.2 м.",
+                details = "Высота ${formatWaveHeight(waveHeight)}. Опасный порог: > 2.2 м.",
                 status = WeatherConditionStatus.DANGEROUS
             )
         }
         waveHeight != null && waveHeight > 1.2 -> {
             issues += WeatherIssueUi(
                 title = "Заметное волнение",
-                details = "Высота ${formatWaveHeight(waveHeight, useImperialUnits)}. Порог внимания: > 1.2 м.",
+                details = "Высота ${formatWaveHeight(waveHeight)}. Порог внимания: > 1.2 м.",
                 status = WeatherConditionStatus.ATTENTION
             )
         }

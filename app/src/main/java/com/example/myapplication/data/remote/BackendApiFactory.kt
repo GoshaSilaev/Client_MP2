@@ -7,7 +7,6 @@ import com.example.myapplication.data.remote.api.ForecastApi
 import com.example.myapplication.data.remote.api.RouteApi
 import com.example.myapplication.data.remote.api.SyncApi
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
@@ -45,15 +44,6 @@ class BackendApiFactory(
                 }
                 chain.proceed(request)
             }
-
-        if (BuildConfig.DEBUG) {
-            builder.addInterceptor(
-                HttpLoggingInterceptor().apply {
-                    level = HttpLoggingInterceptor.Level.BASIC
-                }
-            )
-        }
-
         return builder.build()
     }
 

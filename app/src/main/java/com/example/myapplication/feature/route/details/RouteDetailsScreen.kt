@@ -19,11 +19,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.model.GeoPoint
-import com.example.myapplication.model.Route
-import com.example.myapplication.model.Waypoint
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
@@ -39,7 +36,6 @@ import com.example.myapplication.ui.format.formatDistanceKm
 import com.example.myapplication.ui.format.formatGeoPoint
 import com.example.myapplication.ui.format.formatTimestamp
 import com.example.myapplication.ui.format.formatTimestampOrDash
-import com.example.myapplication.ui.theme.MyApplicationTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -228,58 +224,5 @@ fun RouteDetailsScreen(
                 }
             }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun RouteDetailsPreview() {
-    MyApplicationTheme {
-        RouteDetailsScreen(
-            uiState = RouteDetailsUiState.Content(
-                route = Route(
-                    id = "route-1",
-                    userId = "u",
-                    routeName = "Карельский трек",
-                    geometry = emptyList(),
-                    totalDistance = 12.7,
-                    createdAt = 0L,
-                    updatedAt = 0L
-                ),
-                waypoints = listOf(
-                    Waypoint(
-                        id = "wp-1",
-                        routeId = "route-1",
-                        latitude = 61.7865,
-                        longitude = 34.3469,
-                        pointName = "Старт",
-                        estimatedArrivalTime = null,
-                        orderIndex = 0
-                    ),
-                    Waypoint(
-                        id = "wp-2",
-                        routeId = "route-1",
-                        latitude = 61.7921,
-                        longitude = 34.4022,
-                        pointName = "Смотровая точка",
-                        estimatedArrivalTime = null,
-                        orderIndex = 1
-                    )
-                ),
-                weatherStatus = com.example.myapplication.model.WeatherConditionStatus.ATTENTION,
-                weatherSummary = "Часть остановок с устаревшим прогнозом",
-                isWeatherStale = true,
-                waypointStatuses = mapOf(
-                    "wp-1" to com.example.myapplication.model.WeatherConditionStatus.FAVORABLE,
-                    "wp-2" to com.example.myapplication.model.WeatherConditionStatus.ATTENTION
-                )
-            ),
-            onBack = {},
-            onOpenRouteEdit = {},
-            onOpenRouteForecast = {},
-            onOpenWaypointForecast = { _, _ -> },
-            onRequestForecast = {},
-            onRetry = {}
-        )
     }
 }
