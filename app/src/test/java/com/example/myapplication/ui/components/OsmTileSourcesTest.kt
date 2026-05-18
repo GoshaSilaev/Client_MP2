@@ -12,6 +12,11 @@ class OsmTileSourcesTest {
     }
 
     @Test
+    fun `route planner offline tile source writes into standard map cache`() {
+        assertEquals(RoutePlannerTileSource.name(), RoutePlannerOfflineTileSource.name())
+    }
+
+    @Test
     fun `route planner offline tile source allows bulk download`() {
         assertTrue(routePlannerOfflineTileSourceAcceptsBulkDownload())
     }
