@@ -91,11 +91,11 @@ internal fun configureOsmDroid(context: Context) {
         setTileFileSystemCacheMaxBytes(OFFLINE_TILE_CACHE_MAX_BYTES)
         setTileFileSystemCacheTrimBytes(OFFLINE_TILE_CACHE_TRIM_BYTES)
         setMapViewRecyclerFriendly(true)
-        setTileDownloadThreads(1)
-        setTileFileSystemThreads(1)
-        setTileDownloadMaxQueueSize(8)
-        setTileFileSystemMaxQueueSize(8)
-        setCacheMapTileCount(32)
-        setCacheMapTileOvershoot(4)
+        setTileDownloadThreads(2)
+        setTileFileSystemThreads(2)
+        setTileDownloadMaxQueueSize(64)
+        setTileFileSystemMaxQueueSize(64)
+        setCacheMapTileCount(128)
+        setCacheMapTileOvershoot(16)
     }
 }

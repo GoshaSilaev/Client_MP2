@@ -6,7 +6,7 @@ import org.junit.Test
 class OsmTileSourcesTest {
 
     @Test
-    fun `route planner tile source allows offline bulk download`() {
-        assertTrue(routePlannerTileSourceAcceptsBulkDownload())
+    fun `route planner offline tile source allows bulk download`() {
+        assertTrue(routePlannerOfflineTileSourceAcceptsBulkDownload())
     }
 }

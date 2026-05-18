@@ -55,11 +55,11 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.OsmMapPlaceholder
-import com.example.myapplication.ui.components.RoutePlannerTileSource
+import com.example.myapplication.ui.components.RoutePlannerOfflineTileSource
 import com.example.myapplication.ui.components.configureOsmDroid
 import com.example.myapplication.ui.components.installMapGestureParentInterceptor
 import com.example.myapplication.ui.components.rememberDeferredOsmMapCreation
-import com.example.myapplication.ui.components.routePlannerTileSourceAcceptsBulkDownload
+import com.example.myapplication.ui.components.routePlannerOfflineTileSourceAcceptsBulkDownload
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -156,7 +156,7 @@ private fun OfflineMapDownloadContent(
         runCatching { CacheManager(mapView) }
     }
     val cacheManager = cacheManagerResult.getOrNull()
-    val isBulkDownloadSupported = remember { routePlannerTileSourceAcceptsBulkDownload() }
+    val isBulkDownloadSupported = remember { routePlannerOfflineTileSourceAcceptsBulkDownload() }
 
     BindOfflineMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
     DisposableEffect(Unit) {
@@ -242,7 +242,7 @@ private fun OfflineMapDownloadContent(
         val manager = cacheManager ?: return
         if (!isBulkDownloadSupported) {
             downloadState = OfflineDownloadState.Error(
-                message = "Источник карты ${RoutePlannerTileSource.name()} не поддерживает офлайн-загрузку."
+                message = "Источник карты ${RoutePlannerOfflineTileSource.name()} не поддерживает офлайн-загрузку."
             )
             return
         }
@@ -316,7 +316,7 @@ private fun OfflineMapDownloadContent(
                         viewModel.saveDownloadedRegion(
                             regionId = request.regionId,
                             name = request.name,
-                            tileSource = RoutePlannerTileSource.name(),
+                            tileSource = RoutePlannerOfflineTileSource.name(),
                             north = request.boundingBox.latNorth,
                             east = request.boundingBox.lonEast,
                             south = request.boundingBox.latSouth,
@@ -507,7 +507,7 @@ private fun OfflineMapDownloadContent(
         )
     } else if (!isBulkDownloadSupported) {
         AppMessageCard(
-            message = "Источник карты ${RoutePlannerTileSource.name()} не поддерживает сохранение областей.",
+            message = "Источник карты ${RoutePlannerOfflineTileSource.name()} не поддерживает сохранение областей.",
             tone = MessageTone.Error
         )
     }
@@ -866,7 +866,7 @@ private fun rememberOfflineMapView(context: Context): MapView {
     return remember(context) {
         configureOsmDroid(context)
         MapView(context).apply {
-            setTileSource(RoutePlannerTileSource)
+            setTileSource(RoutePlannerOfflineTileSource)
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             setMinZoomLevel(MIN_OFFLINE_ZOOM.toDouble())
