@@ -100,8 +100,9 @@ class RoomWeatherRepositoryTest {
 
         assertEquals(0, fixture.forecastApi.requests.size)
         assertEquals(1, bundles.size)
-        assertNull(bundles.single().aggregatedForecast)
-        assertTrue(bundles.single().isStale)
+        assertNotNull(bundles.single().aggregatedForecast)
+        assertEquals("wp-1", bundles.single().aggregatedForecast?.waypointId)
+        assertEquals(1, fixture.weatherForecastDao.getByWaypointId("wp-1").size)
     }
 
     private class WeatherRepositoryFixture(

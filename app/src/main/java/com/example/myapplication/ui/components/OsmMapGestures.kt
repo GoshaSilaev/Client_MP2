@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.osmdroid.config.Configuration
 import kotlinx.coroutines.delay
+import org.osmdroid.tileprovider.MapTileProviderBasic
 import org.osmdroid.views.MapView
 import java.io.File
 
@@ -98,4 +99,13 @@ internal fun configureOsmDroid(context: Context) {
         setCacheMapTileCount(128)
         setCacheMapTileOvershoot(16)
     }
+}
+
+internal fun MapView.preferOfflineTileCache() {
+    (tileProvider as? MapTileProviderBasic)?.setOfflineFirst(true)
+}
+
+internal fun MapView.reloadTilesFromOfflineCache() {
+    tileProvider.clearTileCache()
+    postInvalidate()
 }

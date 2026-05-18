@@ -59,7 +59,9 @@ import com.example.myapplication.ui.components.RoutePlannerOfflineTileSource
 import com.example.myapplication.ui.components.RoutePlannerTileSource
 import com.example.myapplication.ui.components.configureOsmDroid
 import com.example.myapplication.ui.components.installMapGestureParentInterceptor
+import com.example.myapplication.ui.components.preferOfflineTileCache
 import com.example.myapplication.ui.components.rememberDeferredOsmMapCreation
+import com.example.myapplication.ui.components.reloadTilesFromOfflineCache
 import com.example.myapplication.ui.components.routePlannerOfflineTileSourceAcceptsBulkDownload
 import java.text.DateFormat
 import java.util.Date
@@ -331,7 +333,7 @@ private fun OfflineMapDownloadContent(
                         downloadState = OfflineDownloadState.Success(
                             message = "Тайлы для \"${request.name}\" загружены."
                         )
-                        mapView.invalidate()
+                        mapView.reloadTilesFromOfflineCache()
                     }
                 }
 
@@ -396,7 +398,7 @@ private fun OfflineMapDownloadContent(
                             downloadState = OfflineDownloadState.Success(
                                 message = "Область \"${region.name}\" удалена. Тайлов очищено: ${tileIds.size}."
                             )
-                            mapView.invalidate()
+                            mapView.reloadTilesFromOfflineCache()
                         }
                     }
 
@@ -870,6 +872,7 @@ private fun rememberOfflineMapView(context: Context): MapView {
         configureOsmDroid(context)
         MapView(context).apply {
             setTileSource(RoutePlannerTileSource)
+            preferOfflineTileCache()
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             setMinZoomLevel(MIN_OFFLINE_ZOOM.toDouble())

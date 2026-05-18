@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.feature.routes.RouteListItem
+import com.example.myapplication.feature.routes.WaypointMapMarker
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
@@ -219,6 +220,13 @@ fun MapHomeScreen(
                         style = MaterialTheme.typography.titleMedium
                     )
 
+                    SelectedWaypointSummaryPanelFixed(
+                        waypoints = selected.waypoints,
+                        onOpenWaypointForecast = { waypointId ->
+                            onOpenWaypointForecast(selected.route.id, waypointId)
+                        }
+                    )
+
                     uiState.routes.forEach { item ->
                         RouteCompactCard(
                             item = item,
@@ -228,6 +236,122 @@ fun MapHomeScreen(
                             onDelete = { onDeleteRoute(item.route.id) }
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectedWaypointSummaryPanelFixed(
+    waypoints: List<WaypointMapMarker>,
+    onOpenWaypointForecast: (String) -> Unit
+) {
+    AppSectionCard(
+        title = "\u041f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430\u043c",
+        subtitle = if (waypoints.isEmpty()) {
+            "\u041d\u0430 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u043c \u043c\u0430\u0440\u0448\u0440\u0443\u0442\u0435 \u043d\u0435\u0442 \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043e\u043a"
+        } else {
+            "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u043e\u043a: ${waypoints.size}"
+        }
+    ) {
+        if (waypoints.isEmpty()) {
+            MetricBadge("\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445")
+            return@AppSectionCard
+        }
+
+        waypoints.forEach { waypoint ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = waypoint.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (waypoint.status != null) {
+                        WeatherStatusBadge(status = waypoint.status)
+                    } else {
+                        MetricBadge("\u041d\u0435\u0442 \u043f\u0440\u043e\u0433\u043d\u043e\u0437\u0430")
+                    }
+                }
+
+                Text(
+                    text = waypoint.statusExplanation
+                        ?: waypoint.forecastMessage
+                        ?: "\u041a\u0440\u0430\u0442\u043a\u0430\u044f \u0441\u0432\u043e\u0434\u043a\u0430 \u043f\u043e \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0435 \u043f\u043e\u043a\u0430 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(
+                    onClick = { onOpenWaypointForecast(waypoint.id) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043f\u0440\u043e\u0433\u043d\u043e\u0437")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectedWaypointSummaryPanel(
+    waypoints: List<WaypointMapMarker>,
+    onOpenWaypointForecast: (String) -> Unit
+) {
+    AppSectionCard(
+        title = "РџСЂРѕРіРЅРѕР· РїРѕ РѕСЃС‚Р°РЅРѕРІРєР°Рј",
+        subtitle = if (waypoints.isEmpty()) {
+            "РќР° РІС‹Р±СЂР°РЅРЅРѕРј РјР°СЂС€СЂСѓС‚Рµ РЅРµС‚ РѕСЃС‚Р°РЅРѕРІРѕРє"
+        } else {
+            "РћСЃС‚Р°РЅРѕРІРѕРє: ${waypoints.size}"
+        }
+    ) {
+        if (waypoints.isEmpty()) {
+            MetricBadge("РќРµС‚ РґР°РЅРЅС‹С…")
+            return@AppSectionCard
+        }
+
+        waypoints.forEach { waypoint ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = waypoint.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (waypoint.status != null) {
+                        WeatherStatusBadge(status = waypoint.status)
+                    } else {
+                        MetricBadge("РќРµС‚ РїСЂРѕРіРЅРѕР·Р°")
+                    }
+                }
+
+                Text(
+                    text = waypoint.statusExplanation
+                        ?: waypoint.forecastMessage
+                        ?: "РљСЂР°С‚РєР°СЏ СЃРІРѕРґРєР° РїРѕ РѕСЃС‚Р°РЅРѕРІРєРµ РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(
+                    onClick = { onOpenWaypointForecast(waypoint.id) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("РћС‚РєСЂС‹С‚СЊ РїСЂРѕРіРЅРѕР·")
                 }
             }
         }

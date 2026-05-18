@@ -146,7 +146,8 @@ fun RouteGeometryEditorMap(
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     setDraggable(true)
                     setTintedDefaultIcon(
-                        if (selectedIndex == index) {
+                        context = view.context,
+                        color = if (selectedIndex == index) {
                             android.graphics.Color.rgb(0, 95, 204)
                         } else {
                             android.graphics.Color.rgb(24, 104, 43)
@@ -222,6 +223,7 @@ private fun rememberEditorMapView(
         configureOsmDroid(context)
         MapView(context).apply {
             setTileSource(RoutePlannerTileSource)
+            preferOfflineTileCache()
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             controller.setZoom(12.0)

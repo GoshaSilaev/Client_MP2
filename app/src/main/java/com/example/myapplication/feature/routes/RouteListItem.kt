@@ -8,7 +8,9 @@ data class WaypointMapMarker(
     val latitude: Double,
     val longitude: Double,
     val title: String,
-    val status: WeatherConditionStatus?
+    val status: WeatherConditionStatus?,
+    val statusExplanation: String? = null,
+    val forecastMessage: String? = null
 )
 
 data class RouteListItem(

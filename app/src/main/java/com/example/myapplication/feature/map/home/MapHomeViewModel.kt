@@ -285,7 +285,9 @@ class MapHomeViewModel(
                     latitude = waypoint.latitude,
                     longitude = waypoint.longitude,
                     title = waypoint.pointName,
-                    status = bundle?.aggregatedForecast?.conditionStatus
+                    status = bundle?.aggregatedForecast?.conditionStatus,
+                    statusExplanation = bundle?.aggregatedForecast?.statusExplanation,
+                    forecastMessage = bundle?.message
                 )
             }
         }.getOrElse {

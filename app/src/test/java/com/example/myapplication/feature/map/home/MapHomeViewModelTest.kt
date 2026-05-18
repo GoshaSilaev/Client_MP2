@@ -91,7 +91,8 @@ class MapHomeViewModelTest {
                                     sourceType = "AGGREGATED",
                                     sourceName = "Демо-агрегатор",
                                     lastUpdated = 150L,
-                                    conditionStatus = WeatherConditionStatus.FAVORABLE
+                                    conditionStatus = WeatherConditionStatus.FAVORABLE,
+                                    statusExplanation = "mock summary"
                                 )
                             )
                         )
@@ -120,6 +121,8 @@ class MapHomeViewModelTest {
 
         val state = viewModel.uiState.value as MapHomeUiState.Content
         assertTrue(state.routes.first().isPendingSync)
+        assertEquals(WeatherConditionStatus.FAVORABLE, state.routes.first().waypoints.single().status)
+        assertEquals("mock summary", state.routes.first().waypoints.single().statusExplanation)
         assertEquals("u1", user.id)
     }
 

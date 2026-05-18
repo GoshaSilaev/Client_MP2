@@ -74,6 +74,7 @@ fun OsmRouteMap(
         configureOsmDroid(context)
         MapView(context).apply {
             setTileSource(RoutePlannerTileSource)
+            preferOfflineTileCache()
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             controller.setZoom(12.0)
@@ -179,7 +180,10 @@ private fun renderRouteMap(
                 position = userLocation.toOsmPoint()
                 title = "Вы здесь"
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                setTintedDefaultIcon(Color.rgb(0, 120, 80))
+                setTintedDefaultIcon(
+                    context = view.context,
+                    color = Color.rgb(0, 120, 80)
+                )
             }
         )
     }

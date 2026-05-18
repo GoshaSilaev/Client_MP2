@@ -101,6 +101,7 @@ object AppContainer {
             routeDao = database.routeDao(),
             waypointDao = database.waypointDao(),
             weatherForecastDao = database.weatherForecastDao(),
+            settingsRepository = settingsRepository,
             authRepository = authRepository,
             backendForecastDataSource = backendForecastDataSource
         )
