@@ -59,6 +59,7 @@ import com.example.myapplication.ui.components.RoutePlannerTileSource
 import com.example.myapplication.ui.components.configureOsmDroid
 import com.example.myapplication.ui.components.installMapGestureParentInterceptor
 import com.example.myapplication.ui.components.rememberDeferredOsmMapCreation
+import com.example.myapplication.ui.components.routePlannerTileSourceAcceptsBulkDownload
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -155,6 +156,7 @@ private fun OfflineMapDownloadContent(
         runCatching { CacheManager(mapView) }
     }
     val cacheManager = cacheManagerResult.getOrNull()
+    val isBulkDownloadSupported = remember { routePlannerTileSourceAcceptsBulkDownload() }
 
     BindOfflineMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
     DisposableEffect(Unit) {
@@ -238,6 +240,12 @@ private fun OfflineMapDownloadContent(
 
     fun startDownload(request: OfflineRegionDownloadRequest) {
         val manager = cacheManager ?: return
+        if (!isBulkDownloadSupported) {
+            downloadState = OfflineDownloadState.Error(
+                message = "Источник карты ${RoutePlannerTileSource.name()} не поддерживает офлайн-загрузку."
+            )
+            return
+        }
         activeOperationJob?.cancel()
         activeTask?.cancelDownload()
         downloadState = OfflineDownloadState.Downloading(
@@ -440,7 +448,7 @@ private fun OfflineMapDownloadContent(
         draftName = uiState.draftName,
         onDraftNameChange = viewModel::onDraftNameChange,
         downloadState = downloadState,
-        isCacheAvailable = cacheManager != null,
+        isCacheAvailable = cacheManager != null && isBulkDownloadSupported,
         isBusy = isBusy,
         onCancelDownload = ::stopActiveOperation,
         onDownload = {
@@ -495,6 +503,11 @@ private fun OfflineMapDownloadContent(
         AppMessageCard(
             message = cacheManagerResult.exceptionOrNull()?.message
                 ?: "Кэш карты недоступен на этом устройстве.",
+            tone = MessageTone.Error
+        )
+    } else if (!isBulkDownloadSupported) {
+        AppMessageCard(
+            message = "Источник карты ${RoutePlannerTileSource.name()} не поддерживает сохранение областей.",
             tone = MessageTone.Error
         )
     }
