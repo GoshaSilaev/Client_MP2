@@ -56,6 +56,7 @@ import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.OsmMapPlaceholder
 import com.example.myapplication.ui.components.RoutePlannerOfflineTileSource
+import com.example.myapplication.ui.components.RoutePlannerTileSource
 import com.example.myapplication.ui.components.configureOsmDroid
 import com.example.myapplication.ui.components.installMapGestureParentInterceptor
 import com.example.myapplication.ui.components.rememberDeferredOsmMapCreation
@@ -140,6 +141,7 @@ private fun OfflineMapDownloadContent(
     val coroutineScope = rememberCoroutineScope()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val mapView = rememberOfflineMapView(context)
+    val downloadMapView = rememberOfflineDownloadMapView(context)
     var shape by remember { mutableStateOf(SelectionShape.Rectangle) }
     var selectionScale by remember { mutableStateOf(0.72f) }
     var selection by remember { mutableStateOf<OfflineMapSelection?>(null) }
@@ -152,8 +154,8 @@ private fun OfflineMapDownloadContent(
     val latestOperationJob = rememberUpdatedState(activeOperationJob)
     val latestSelectionUpdateJob = rememberUpdatedState(selectionUpdateJob)
 
-    val cacheManagerResult = remember(mapView) {
-        runCatching { CacheManager(mapView) }
+    val cacheManagerResult = remember(downloadMapView) {
+        runCatching { CacheManager(downloadMapView) }
     }
     val cacheManager = cacheManagerResult.getOrNull()
     val isBulkDownloadSupported = remember { routePlannerOfflineTileSourceAcceptsBulkDownload() }
@@ -164,6 +166,7 @@ private fun OfflineMapDownloadContent(
             latestTask.value?.cancelDownload()
             latestOperationJob.value?.cancel()
             latestSelectionUpdateJob.value?.cancel()
+            downloadMapView.onDetach()
         }
     }
 
@@ -866,13 +869,23 @@ private fun rememberOfflineMapView(context: Context): MapView {
     return remember(context) {
         configureOsmDroid(context)
         MapView(context).apply {
-            setTileSource(RoutePlannerOfflineTileSource)
+            setTileSource(RoutePlannerTileSource)
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             setMinZoomLevel(MIN_OFFLINE_ZOOM.toDouble())
             setMaxZoomLevel(MAX_OFFLINE_ZOOM.toDouble())
             controller.setZoom(10.0)
             controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
+        }
+    }
+}
+
+@Composable
+private fun rememberOfflineDownloadMapView(context: Context): MapView {
+    return remember(context) {
+        configureOsmDroid(context)
+        MapView(context).apply {
+            setTileSource(RoutePlannerOfflineTileSource)
         }
     }
 }
