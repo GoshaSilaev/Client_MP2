@@ -32,7 +32,15 @@ val releaseBackendBaseUrl: String =
 val debugBackendBaseUrl: String =
     providers.gradleProperty("DEBUG_BACKEND_BASE_URL").orNull
         ?: providers.gradleProperty("BACKEND_BASE_URL").orNull
-        ?: "http://127.0.0.1:8080/"
+        ?: "http://10.0.2.2:8080/"
+
+val debugBackendFallbackBaseUrls: String =
+    providers.gradleProperty("DEBUG_BACKEND_FALLBACK_BASE_URLS").orNull
+        ?: listOf(
+            debugBackendBaseUrl,
+            "http://10.0.2.2:8080/",
+            "http://127.0.0.1:8080/",
+        ).distinct().joinToString(",")
 
 android {
     namespace = "com.example.myapplication"
@@ -58,12 +66,22 @@ android {
                 "BACKEND_BASE_URL",
                 debugBackendBaseUrl.toBuildConfigString()
             )
+            buildConfigField(
+                "String",
+                "BACKEND_FALLBACK_BASE_URLS",
+                debugBackendFallbackBaseUrls.toBuildConfigString()
+            )
         }
         release {
             buildConfigField(
                 "String",
                 "BACKEND_BASE_URL",
                 releaseBackendBaseUrl.toBuildConfigString()
+            )
+            buildConfigField(
+                "String",
+                "BACKEND_FALLBACK_BASE_URLS",
+                "".toBuildConfigString()
             )
             isMinifyEnabled = true
             isShrinkResources = true

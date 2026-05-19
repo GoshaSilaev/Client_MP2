@@ -99,16 +99,20 @@ fun RouteGeometryEditorMap(
     val mapView = rememberEditorMapView(context)
     bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
     val viewportKey = remember(geoPoints) {
-        viewportKeyForPoints(geoPoints)
+        EditorViewportKey(
+            pointCount = geoPoints.size,
+            pointsFingerprint = geoPoints.pointFingerprint()
+        )
     }
-    val lastViewportKey = remember { mutableStateOf<String?>(null) }
+    val lastViewportKey = remember { mutableStateOf<EditorViewportKey?>(null) }
     val renderKey = remember(geoPoints, selectedIndex) {
-        editorRenderKey(
-            geoPoints = geoPoints,
+        EditorRenderKey(
+            pointCount = geoPoints.size,
+            pointsFingerprint = geoPoints.pointFingerprint(),
             selectedIndex = selectedIndex
         )
     }
-    val lastRenderKey = remember { mutableStateOf<String?>(null) }
+    val lastRenderKey = remember { mutableStateOf<EditorRenderKey?>(null) }
 
     AndroidView(
         factory = { mapView },
@@ -235,8 +239,8 @@ private fun fitMapToPoints(
     view: MapView,
     geoPoints: List<GeoPoint>,
     focusedPoint: GeoPoint? = null,
-    viewportKey: String,
-    lastViewportKey: MutableState<String?>
+    viewportKey: EditorViewportKey,
+    lastViewportKey: MutableState<EditorViewportKey?>
 ) {
     if (lastViewportKey.value == viewportKey) return
     lastViewportKey.value = viewportKey
@@ -274,29 +278,22 @@ private fun fitMapToPoints(
     }
 }
 
-private fun viewportKeyForPoints(
-    geoPoints: List<GeoPoint>,
-    focusedPoint: GeoPoint? = null
-): String = buildString {
-    focusedPoint?.let { point ->
-        append("focus=")
-            .append(point.latitude)
-            .append(',')
-            .append(point.longitude)
-            .append(';')
-    }
-    geoPoints.forEach { point ->
-        append(point.latitude)
-            .append(',')
-            .append(point.longitude)
-            .append(';')
-    }
-}
+private data class EditorViewportKey(
+    val pointCount: Int,
+    val pointsFingerprint: Long
+)
 
-private fun editorRenderKey(
-    geoPoints: List<GeoPoint>,
-    selectedIndex: Int?
-): String = buildString {
-    append("selected=").append(selectedIndex).append(';')
-    append(viewportKeyForPoints(geoPoints))
+private data class EditorRenderKey(
+    val pointCount: Int,
+    val pointsFingerprint: Long,
+    val selectedIndex: Int?
+)
+
+private fun List<GeoPoint>.pointFingerprint(): Long {
+    var result = 1L
+    forEach { point ->
+        result = 31L * result + java.lang.Double.doubleToLongBits(point.latitude)
+        result = 31L * result + java.lang.Double.doubleToLongBits(point.longitude)
+    }
+    return result
 }

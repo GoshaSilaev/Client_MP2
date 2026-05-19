@@ -381,11 +381,17 @@ debug {
         "BACKEND_BASE_URL",
         "\"http://10.0.2.2:8080/\"",
     )
+    buildConfigField(
+        "String",
+        "BACKEND_FALLBACK_BASE_URLS",
+        "\"http://10.0.2.2:8080/,http://127.0.0.1:8080/\"",
+    )
 }
 ```
 
-`10.0.2.2` - адрес host-машины из Android emulator, поэтому debug-сборка ходит
-на backend, запущенный локально на `localhost:8080`.
+`10.0.2.2` - адрес host-машины из Android emulator в NAT-режиме. В mirrored
+networking локальный backend доступен как `127.0.0.1`. Debug-сборка пробует оба
+адреса и запоминает рабочий.
 
 **Листинг 9. Retrofit factory**
 
@@ -514,10 +520,11 @@ cd ../android-backend
 ./gradlew run
 ```
 
-Затем debug-приложение в emulator обращается к:
+Затем debug-приложение в emulator обращается к одному из адресов:
 
 ```text
 http://10.0.2.2:8080/
+http://127.0.0.1:8080/
 ```
 
 ## 18. Тестирование

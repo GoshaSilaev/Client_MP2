@@ -4,10 +4,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -157,77 +160,97 @@ fun MapHomeScreen(
                     }
                 }
 
-                Column(
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(innerPadding),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OsmRouteMap(
-                        route = selected.route,
-                        markers = selectedMarkers,
-                        focusedMarkerId = uiState.focusedWaypointId,
-                        onMarkerClick = { waypointId ->
-                            onOpenWaypointForecast(selected.route.id, waypointId)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (focusedWaypoint != null) {
-                        AppMessageCard(
-                            message = "Показана остановка: ${focusedWaypoint.title}. Можно вернуться к обзору всего маршрута.",
-                            tone = MessageTone.Info
-                        )
-                        SecondaryActionButton(
-                            text = "Показать весь маршрут",
-                            onClick = onClearWaypointFocus,
+                    item {
+                        OsmRouteMap(
+                            route = selected.route,
+                            markers = selectedMarkers,
+                            focusedMarkerId = uiState.focusedWaypointId,
+                            onMarkerClick = { waypointId ->
+                                onOpenWaypointForecast(selected.route.id, waypointId)
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
 
+                    if (focusedWaypoint != null) {
+                        item {
+                            AppMessageCard(
+                                message = "Показана остановка: ${focusedWaypoint.title}. Можно вернуться к обзору всего маршрута.",
+                                tone = MessageTone.Info
+                            )
+                        }
+                        item {
+                            SecondaryActionButton(
+                                text = "Показать весь маршрут",
+                                onClick = onClearWaypointFocus,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+
                     if (!uiState.infoMessage.isNullOrBlank()) {
+                        item {
+                            AppMessageCard(
+                                message = uiState.infoMessage,
+                                tone = MessageTone.Success
+                            )
+                        }
+                    }
+
+                    item {
                         AppMessageCard(
-                            message = uiState.infoMessage,
-                            tone = MessageTone.Success
+                            message = "Аккаунт: ${uiState.userEmail}",
+                            tone = MessageTone.Neutral
                         )
                     }
 
-                    AppMessageCard(
-                        message = "Аккаунт: ${uiState.userEmail}",
-                        tone = MessageTone.Neutral
-                    )
-
-                    Button(
-                        onClick = onCreateRoute,
-                        enabled = !uiState.isCreatingRoute,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (uiState.isCreatingRoute) "Создание..." else "Создать маршрут")
+                    item {
+                        Button(
+                            onClick = onCreateRoute,
+                            enabled = !uiState.isCreatingRoute,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (uiState.isCreatingRoute) "Создание..." else "Создать маршрут")
+                        }
                     }
 
-                    QuickActions(
-                        routeId = selected.route.id,
-                        routeName = selected.route.routeName,
-                        onOpenRouteDetails = onOpenRouteDetails,
-                        onOpenRouteEdit = onOpenRouteEdit,
-                        onOpenRouteForecast = onOpenRouteForecast
-                    )
+                    item {
+                        QuickActions(
+                            routeId = selected.route.id,
+                            routeName = selected.route.routeName,
+                            onOpenRouteDetails = onOpenRouteDetails,
+                            onOpenRouteEdit = onOpenRouteEdit,
+                            onOpenRouteForecast = onOpenRouteForecast
+                        )
+                    }
 
-                    Text(
-                        text = "Маршруты",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    item {
+                        Text(
+                            text = "Маршруты",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
 
-                    SelectedWaypointSummaryPanelFixed(
-                        waypoints = selected.waypoints,
-                        onOpenWaypointForecast = { waypointId ->
-                            onOpenWaypointForecast(selected.route.id, waypointId)
-                        }
-                    )
+                    item {
+                        SelectedWaypointSummaryPanelFixed(
+                            waypoints = selected.waypoints,
+                            onOpenWaypointForecast = { waypointId ->
+                                onOpenWaypointForecast(selected.route.id, waypointId)
+                            }
+                        )
+                    }
 
-                    uiState.routes.forEach { item ->
+                    items(
+                        items = uiState.routes,
+                        key = { item -> item.route.id }
+                    ) { item ->
                         RouteCompactCard(
                             item = item,
                             isSelected = item.route.id == selected.route.id,

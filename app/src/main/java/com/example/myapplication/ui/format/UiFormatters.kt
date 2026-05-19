@@ -8,13 +8,20 @@ import java.util.Date
 import java.util.Locale
 
 private val RussianLocale = Locale.forLanguageTag("ru-RU")
-
-fun formatTimestamp(timestamp: Long): String {
-    return DateFormat.getDateTimeInstance(
+private val TimestampFormatter: ThreadLocal<DateFormat> = ThreadLocal.withInitial {
+    DateFormat.getDateTimeInstance(
         DateFormat.SHORT,
         DateFormat.SHORT,
         RussianLocale
-    ).format(Date(timestamp))
+    )
+}
+private val TimestampDate: ThreadLocal<Date> = ThreadLocal.withInitial { Date(0L) }
+
+fun formatTimestamp(timestamp: Long): String {
+    val date = TimestampDate.get()!!.apply {
+        time = timestamp
+    }
+    return TimestampFormatter.get()!!.format(date)
 }
 
 fun formatTimestampOrDash(timestamp: Long?): String {

@@ -81,23 +81,29 @@ internal fun OsmMapPlaceholder(
 }
 
 internal fun configureOsmDroid(context: Context) {
-    val basePath = File(context.filesDir, "osmdroid")
-    val tileCachePath = File(basePath, "tiles")
-    basePath.mkdirs()
-    tileCachePath.mkdirs()
-    Configuration.getInstance().apply {
-        userAgentValue = context.packageName
-        setOsmdroidBasePath(basePath)
-        setOsmdroidTileCache(tileCachePath)
-        setTileFileSystemCacheMaxBytes(OFFLINE_TILE_CACHE_MAX_BYTES)
-        setTileFileSystemCacheTrimBytes(OFFLINE_TILE_CACHE_TRIM_BYTES)
-        setMapViewRecyclerFriendly(true)
-        setTileDownloadThreads(2)
-        setTileFileSystemThreads(2)
-        setTileDownloadMaxQueueSize(64)
-        setTileFileSystemMaxQueueSize(64)
-        setCacheMapTileCount(128)
-        setCacheMapTileOvershoot(16)
+    if (isOsmDroidConfigured) return
+    synchronized(OsmDroidConfigurationLock) {
+        if (isOsmDroidConfigured) return
+        val appContext = context.applicationContext
+        val basePath = File(appContext.filesDir, "osmdroid")
+        val tileCachePath = File(basePath, "tiles")
+        if (!basePath.exists()) basePath.mkdirs()
+        if (!tileCachePath.exists()) tileCachePath.mkdirs()
+        Configuration.getInstance().apply {
+            userAgentValue = appContext.packageName
+            setOsmdroidBasePath(basePath)
+            setOsmdroidTileCache(tileCachePath)
+            setTileFileSystemCacheMaxBytes(OFFLINE_TILE_CACHE_MAX_BYTES)
+            setTileFileSystemCacheTrimBytes(OFFLINE_TILE_CACHE_TRIM_BYTES)
+            setMapViewRecyclerFriendly(true)
+            setTileDownloadThreads(2)
+            setTileFileSystemThreads(2)
+            setTileDownloadMaxQueueSize(64)
+            setTileFileSystemMaxQueueSize(64)
+            setCacheMapTileCount(128)
+            setCacheMapTileOvershoot(16)
+        }
+        isOsmDroidConfigured = true
     }
 }
 
@@ -109,3 +115,8 @@ internal fun MapView.reloadTilesFromOfflineCache() {
     tileProvider.clearTileCache()
     postInvalidate()
 }
+
+@Volatile
+private var isOsmDroidConfigured = false
+
+private object OsmDroidConfigurationLock

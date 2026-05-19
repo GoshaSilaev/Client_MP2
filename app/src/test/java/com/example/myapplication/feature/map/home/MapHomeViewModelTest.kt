@@ -114,7 +114,8 @@ class MapHomeViewModelTest {
                         )
                     )
                 )
-            )
+            ),
+            workDispatcher = mainDispatcherRule.dispatcher
         )
 
         advanceUntilIdle()
@@ -178,7 +179,8 @@ class MapHomeViewModelTest {
                     bundlesByRouteId = mapOf(route.id to emptyList())
                 )
             ),
-            waypointsRepository = waypointsRepository
+            waypointsRepository = waypointsRepository,
+            workDispatcher = mainDispatcherRule.dispatcher
         )
 
         advanceUntilIdle()
@@ -233,7 +235,8 @@ class MapHomeViewModelTest {
             waypointsRepository = FakeWaypointsRepository(
                 countsByRouteId = emptyMap(),
                 waypointsByRouteId = emptyMap()
-            )
+            ),
+            workDispatcher = mainDispatcherRule.dispatcher
         )
 
         advanceUntilIdle()
@@ -283,7 +286,8 @@ class MapHomeViewModelTest {
             getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(
                 FakeWeatherRepository(bundlesByRouteId = emptyMap())
             ),
-            waypointsRepository = waypointsRepository
+            waypointsRepository = waypointsRepository,
+            workDispatcher = mainDispatcherRule.dispatcher
         )
 
         advanceUntilIdle()

@@ -63,8 +63,7 @@ import com.example.myapplication.ui.components.preferOfflineTileCache
 import com.example.myapplication.ui.components.rememberDeferredOsmMapCreation
 import com.example.myapplication.ui.components.reloadTilesFromOfflineCache
 import com.example.myapplication.ui.components.routePlannerOfflineTileSourceAcceptsBulkDownload
-import java.text.DateFormat
-import java.util.Date
+import com.example.myapplication.ui.format.formatTimestamp
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -155,6 +154,7 @@ private fun OfflineMapDownloadContent(
     var activeTask by remember { mutableStateOf<CacheManager.CacheManagerTask?>(null) }
     var activeOperationJob by remember { mutableStateOf<Job?>(null) }
     var selectionUpdateJob by remember { mutableStateOf<Job?>(null) }
+    var lastSelectionKey by remember { mutableStateOf<OfflineSelectionKey?>(null) }
     var pendingDeleteRegion by remember { mutableStateOf<OfflineMapRegion?>(null) }
     val latestTask = rememberUpdatedState(activeTask)
     val latestOperationJob = rememberUpdatedState(activeOperationJob)
@@ -184,7 +184,7 @@ private fun OfflineMapDownloadContent(
         }
     }
 
-    fun scheduleSelectionUpdate(debounceMs: Long = 80L) {
+    fun scheduleSelectionUpdate(debounceMs: Long = 140L) {
         selectionUpdateJob?.cancel()
         selectionUpdateJob = coroutineScope.launch {
             delay(debounceMs)
@@ -197,8 +197,12 @@ private fun OfflineMapDownloadContent(
             )
             if (bounds == null) {
                 selection = null
+                lastSelectionKey = null
                 return@launch
             }
+            val selectionKey = bounds.toSelectionKey()
+            if (lastSelectionKey == selectionKey && selection != null) return@launch
+            lastSelectionKey = selectionKey
 
             val tileCount = withContext(Dispatchers.Default) {
                 cacheManager?.possibleTilesInArea(bounds.boundingBox, bounds.minZoom, bounds.maxZoom) ?: 0
@@ -565,7 +569,7 @@ private fun OfflineMapSelector(
         AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
-            update = { view -> view.postInvalidate() }
+            update = {}
         )
         SelectionOverlay(
             shape = shape,
@@ -1030,6 +1034,21 @@ private fun OfflineMapSelection.boundsLabel(): String {
     )
 }
 
+private fun OfflineMapSelectionBounds.toSelectionKey(): OfflineSelectionKey {
+    return OfflineSelectionKey(
+        north = boundingBox.latNorth.toSelectionCoordinateKey(),
+        east = boundingBox.lonEast.toSelectionCoordinateKey(),
+        south = boundingBox.latSouth.toSelectionCoordinateKey(),
+        west = boundingBox.lonWest.toSelectionCoordinateKey(),
+        minZoom = minZoom,
+        maxZoom = maxZoom
+    )
+}
+
+private fun Double.toSelectionCoordinateKey(): Long {
+    return (this * 100_000.0).roundToInt().toLong()
+}
+
 private fun OfflineMapRegion.summaryLabel(): String {
     return String.format(
         Locale.US,
@@ -1046,8 +1065,7 @@ private fun OfflineMapRegion.summaryLabel(): String {
 
 private fun OfflineMapRegion.lastUpdatedLabel(): String {
     val timestamp = lastDownloadedAt ?: updatedAt
-    return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-        .format(Date(timestamp))
+    return formatTimestamp(timestamp)
 }
 
 private fun OfflineMapRegion.toBoundingBox(): BoundingBox {
@@ -1085,6 +1103,15 @@ private data class OfflineMapSelection(
 private data class OfflineMapSelectionBounds(
     val boundingBox: BoundingBox,
     val currentZoom: Int,
+    val minZoom: Int,
+    val maxZoom: Int
+)
+
+private data class OfflineSelectionKey(
+    val north: Long,
+    val east: Long,
+    val south: Long,
+    val west: Long,
     val minZoom: Int,
     val maxZoom: Int
 )

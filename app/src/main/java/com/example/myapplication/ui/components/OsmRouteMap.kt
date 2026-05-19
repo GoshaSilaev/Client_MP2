@@ -57,7 +57,7 @@ fun OsmRouteMap(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnMarkerClick = rememberUpdatedState(onMarkerClick)
-    val userLocation = remember { mutableStateOf(currentUserLocation(context)) }
+    val userLocation = remember { mutableStateOf<GeoPoint?>(null) }
     configureOsmDroid(context)
 
     val mapModifier = modifier
@@ -80,8 +80,8 @@ fun OsmRouteMap(
             controller.setZoom(12.0)
         }
     }
-    val viewportKey = remember(route, routeGeometry, markers, focusedMarkerId, userLocation.value) {
-        routeViewportKey(
+    val renderKey = remember(route, routeGeometry, markers, focusedMarkerId, userLocation.value) {
+        routeRenderKey(
             routeId = route?.id,
             routeGeometry = routeGeometry,
             markers = markers,
@@ -89,8 +89,19 @@ fun OsmRouteMap(
             userLocation = userLocation.value
         )
     }
-    val lastViewportKey = remember { mutableStateOf<String?>(null) }
-    val lastRenderKey = remember { mutableStateOf<String?>(null) }
+    val viewportKey = remember(route, routeGeometry, markers, focusedMarkerId, userLocation.value) {
+        routeViewportKey(
+            routeId = route?.id,
+            routeGeometry = routeGeometry,
+            markers = markers,
+            focusedMarkerId = focusedMarkerId,
+            userLocation = userLocation.value.takeIf {
+                routeGeometry.isEmpty() && markers.isEmpty()
+            }
+        )
+    }
+    val lastViewportKey = remember { mutableStateOf<RouteMapViewportKey?>(null) }
+    val lastRenderKey = remember { mutableStateOf<RouteMapRenderKey?>(null) }
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -119,8 +130,8 @@ fun OsmRouteMap(
         factory = { mapView },
         modifier = mapModifier,
         update = { view ->
-            if (lastRenderKey.value == viewportKey) return@AndroidView
-            lastRenderKey.value = viewportKey
+            if (lastRenderKey.value == renderKey) return@AndroidView
+            lastRenderKey.value = renderKey
             renderRouteMap(
                 view = view,
                 routeGeometry = routeGeometry,
@@ -214,8 +225,8 @@ private fun fitRouteViewport(
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String?,
     userLocation: GeoPoint?,
-    viewportKey: String,
-    lastViewportKey: androidx.compose.runtime.MutableState<String?>
+    viewportKey: RouteMapViewportKey,
+    lastViewportKey: androidx.compose.runtime.MutableState<RouteMapViewportKey?>
 ) {
     if (lastViewportKey.value == viewportKey) return
     lastViewportKey.value = viewportKey
@@ -258,29 +269,88 @@ private fun fitRouteViewport(
     }
 }
 
+private fun routeRenderKey(
+    routeId: String?,
+    routeGeometry: List<GeoPoint>,
+    markers: List<OsmRouteMarker>,
+    focusedMarkerId: String?,
+    userLocation: GeoPoint?
+): RouteMapRenderKey {
+    return RouteMapRenderKey(
+        routeId = routeId,
+        routePointCount = routeGeometry.size,
+        routeGeometryFingerprint = routeGeometry.pointFingerprint(),
+        markerCount = markers.size,
+        markerFingerprint = markers.markerFingerprint(includeTitlesAndStatus = true),
+        focusedMarkerId = focusedMarkerId,
+        userLocationFingerprint = userLocation?.pointFingerprint()
+    )
+}
+
 private fun routeViewportKey(
     routeId: String?,
     routeGeometry: List<GeoPoint>,
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String?,
     userLocation: GeoPoint?
-): String = buildString {
-    append("route=").append(routeId).append(';')
-    append("focus=").append(focusedMarkerId).append(';')
-    userLocation?.let { point ->
-        append("user=").append(point.latitude).append(',').append(point.longitude).append(';')
+): RouteMapViewportKey {
+    return RouteMapViewportKey(
+        routeId = routeId,
+        routePointCount = routeGeometry.size,
+        routeGeometryFingerprint = routeGeometry.pointFingerprint(),
+        markerCount = markers.size,
+        markerFingerprint = markers.markerFingerprint(includeTitlesAndStatus = false),
+        focusedMarkerId = focusedMarkerId,
+        userLocationFingerprint = userLocation?.pointFingerprint()
+    )
+}
+
+private data class RouteMapRenderKey(
+    val routeId: String?,
+    val routePointCount: Int,
+    val routeGeometryFingerprint: Long,
+    val markerCount: Int,
+    val markerFingerprint: Long,
+    val focusedMarkerId: String?,
+    val userLocationFingerprint: Long?
+)
+
+private data class RouteMapViewportKey(
+    val routeId: String?,
+    val routePointCount: Int,
+    val routeGeometryFingerprint: Long,
+    val markerCount: Int,
+    val markerFingerprint: Long,
+    val focusedMarkerId: String?,
+    val userLocationFingerprint: Long?
+)
+
+private fun List<GeoPoint>.pointFingerprint(): Long {
+    var result = 1L
+    forEach { point ->
+        result = 31L * result + point.pointFingerprint()
     }
-    routeGeometry.forEach { point ->
-        append(point.latitude).append(',').append(point.longitude).append(';')
+    return result
+}
+
+private fun GeoPoint.pointFingerprint(): Long {
+    var result = java.lang.Double.doubleToLongBits(latitude)
+    result = 31L * result + java.lang.Double.doubleToLongBits(longitude)
+    return result
+}
+
+private fun List<OsmRouteMarker>.markerFingerprint(includeTitlesAndStatus: Boolean): Long {
+    var result = 1L
+    forEach { marker ->
+        result = 31L * result + marker.id.hashCode()
+        result = 31L * result + java.lang.Double.doubleToLongBits(marker.latitude)
+        result = 31L * result + java.lang.Double.doubleToLongBits(marker.longitude)
+        if (includeTitlesAndStatus) {
+            result = 31L * result + marker.title.hashCode()
+            result = 31L * result + (marker.status?.ordinal ?: -1)
+        }
     }
-    markers.forEach { marker ->
-        append(marker.id).append(':')
-            .append(marker.latitude).append(',')
-            .append(marker.longitude).append(':')
-            .append(marker.status?.name).append(':')
-            .append(marker.title)
-            .append(';')
-    }
+    return result
 }
 
 internal fun buildUserContinuation(
@@ -371,14 +441,18 @@ private fun ObserveUserLocation(
         val provider = LOCATION_PROVIDERS.firstOrNull { providerName ->
             runCatching { locationManager.isProviderEnabled(providerName) }.getOrDefault(false)
         } ?: return@DisposableEffect onDispose { }
+        currentUserLocation(context)?.let { point ->
+            if (userLocation.value != point) userLocation.value = point
+        }
         val listener = LocationListener { location ->
-            userLocation.value = location.toGeoPoint()
+            val point = location.toGeoPoint()
+            if (userLocation.value != point) userLocation.value = point
         }
         runCatching {
             locationManager.requestLocationUpdates(
                 provider,
                 5_000L,
-                5f,
+                10f,
                 listener,
                 Looper.getMainLooper()
             )

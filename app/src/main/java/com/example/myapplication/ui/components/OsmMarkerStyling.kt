@@ -10,16 +10,19 @@ import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import com.example.myapplication.model.WeatherConditionStatus
 import org.osmdroid.views.overlay.Marker
+import java.util.concurrent.ConcurrentHashMap
 
 fun Marker.setTintedDefaultIcon(
     context: Context,
     color: Int,
     isFocused: Boolean = false
 ) {
-    icon = createMapPinIcon(
-        context = context,
-        color = color,
-        isFocused = isFocused
+    icon = BitmapDrawable(
+        context.resources,
+        MapMarkerIconCache.mapPin(
+            color = color,
+            isFocused = isFocused
+        )
     )
 }
 
@@ -53,10 +56,9 @@ fun Marker.setWeatherMarkerIcon(
 }
 
 private fun createMapPinIcon(
-    context: Context,
     color: Int,
     isFocused: Boolean
-): BitmapDrawable {
+): Bitmap {
     val width = 72
     val height = 88
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -85,7 +87,7 @@ private fun createMapPinIcon(
     paint.color = Color.WHITE
     canvas.drawCircle(36f, 31f, 9f, paint)
 
-    return BitmapDrawable(context.resources, bitmap)
+    return bitmap
 }
 
 private fun createWeatherAlertIcon(
@@ -93,6 +95,19 @@ private fun createWeatherAlertIcon(
     status: WeatherConditionStatus,
     isFocused: Boolean
 ): BitmapDrawable {
+    return BitmapDrawable(
+        context.resources,
+        MapMarkerIconCache.weatherAlert(
+            status = status,
+            isFocused = isFocused
+        )
+    )
+}
+
+private fun createWeatherAlertBitmap(
+    status: WeatherConditionStatus,
+    isFocused: Boolean
+): Bitmap {
     val width = 76
     val height = 88
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -131,5 +146,32 @@ private fun createWeatherAlertIcon(
     canvas.drawLine(38f, 18f, 38f, 27f, paint)
     canvas.drawPoint(38f, 32f, paint)
 
-    return BitmapDrawable(context.resources, bitmap)
+    return bitmap
 }
+
+private object MapMarkerIconCache {
+    private val pinBitmaps = ConcurrentHashMap<PinIconKey, Bitmap>()
+    private val alertBitmaps = ConcurrentHashMap<AlertIconKey, Bitmap>()
+
+    fun mapPin(color: Int, isFocused: Boolean): Bitmap {
+        return pinBitmaps.getOrPut(PinIconKey(color = color, isFocused = isFocused)) {
+            createMapPinIcon(color = color, isFocused = isFocused)
+        }
+    }
+
+    fun weatherAlert(status: WeatherConditionStatus, isFocused: Boolean): Bitmap {
+        return alertBitmaps.getOrPut(AlertIconKey(status = status, isFocused = isFocused)) {
+            createWeatherAlertBitmap(status = status, isFocused = isFocused)
+        }
+    }
+}
+
+private data class PinIconKey(
+    val color: Int,
+    val isFocused: Boolean
+)
+
+private data class AlertIconKey(
+    val status: WeatherConditionStatus,
+    val isFocused: Boolean
+)

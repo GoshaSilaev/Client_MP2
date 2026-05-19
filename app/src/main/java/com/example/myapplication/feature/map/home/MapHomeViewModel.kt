@@ -11,9 +11,13 @@ import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.waypoints.WaypointsRepository
 import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
+import com.example.myapplication.domain.usecase.RouteWithWaypointCount
 import com.example.myapplication.domain.sync.RouteSyncPendingResolver
 import com.example.myapplication.feature.routes.RouteListItem
 import com.example.myapplication.feature.routes.WaypointMapMarker
+import com.example.myapplication.model.UserProfile
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -21,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MapHomeViewModel(
     private val authRepository: AuthRepository = AppContainer.authRepository,
@@ -28,7 +33,8 @@ class MapHomeViewModel(
     private val settingsRepository: SettingsRepository = AppContainer.settingsRepository,
     private val getRoutesWithWaypointCount: GetRoutesWithWaypointCountUseCase = AppContainer.getRoutesWithWaypointCountUseCase,
     private val getRouteWeatherSummary: GetRouteWeatherSummaryUseCase = AppContainer.getRouteWeatherSummaryUseCase,
-    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository
+    private val waypointsRepository: WaypointsRepository = AppContainer.waypointsRepository,
+    private val workDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<MapHomeUiState>(MapHomeUiState.Loading)
@@ -78,35 +84,19 @@ class MapHomeViewModel(
                 return@launch
             }
 
-            runCatching { getRoutesWithWaypointCount(userId) }
-                .onSuccess { routesWithCounts ->
-                    val routeDrafts = coroutineScope {
-                        routesWithCounts.map { item ->
-                            async {
-                                val weatherState = getRouteWeatherSummary(
-                                    routeId = item.route.id,
-                                    waypointCount = item.waypointCount
-                                )
-                                RouteItemDraft(
-                                    item = RouteListItem(
-                                        route = item.route,
-                                        waypointCount = item.waypointCount,
-                                        isPendingSync = !GuestSession.isGuest(currentUser) &&
-                                            RouteSyncPendingResolver.isPendingSync(
-                                                lastSyncTimestamp = lastSyncTimestamp,
-                                                routeUpdatedAt = item.route.updatedAt,
-                                                bundles = weatherState.bundles
-                                            ),
-                                        weatherStatus = weatherState.summary.status,
-                                        weatherSummary = weatherState.summary.summaryText,
-                                        isWeatherStale = weatherState.summary.isStale,
-                                        waypoints = emptyList()
-                                    ),
-                                    bundles = weatherState.bundles
-                                )
-                            }
-                        }.map { deferred -> deferred.await() }
-                    }
+            runCatching {
+                val routesWithCounts = withContext(workDispatcher) {
+                    getRoutesWithWaypointCount(userId)
+                }
+                withContext(workDispatcher) {
+                    buildRouteDrafts(
+                        routesWithCounts = routesWithCounts,
+                        currentUser = currentUser,
+                        lastSyncTimestamp = lastSyncTimestamp
+                    )
+                }
+            }
+                .onSuccess { routeDrafts ->
                     val routeItemsWithoutMarkers = routeDrafts.map(RouteItemDraft::item)
 
                     if (routeItemsWithoutMarkers.isEmpty()) {
@@ -130,10 +120,12 @@ class MapHomeViewModel(
                     val selectedDraft = routeDrafts.firstOrNull { draft ->
                         draft.item.route.id == resolvedRouteId
                     } ?: routeDrafts.first()
-                    val selectedMarkers = loadWaypointMarkers(
-                        routeId = selectedDraft.item.route.id,
-                        bundles = selectedDraft.bundles
-                    )
+                    val selectedMarkers = withContext(workDispatcher) {
+                        loadWaypointMarkers(
+                            routeId = selectedDraft.item.route.id,
+                            bundles = selectedDraft.bundles
+                        )
+                    }
                     val routeItems = routeItemsWithoutMarkers.map { item ->
                         if (item.route.id == selectedDraft.item.route.id) {
                             item.copy(waypoints = selectedMarkers)
@@ -269,6 +261,40 @@ class MapHomeViewModel(
             is MapHomeUiState.Content -> state.copy(isCreatingRoute = isCreating)
             is MapHomeUiState.Empty -> state.copy(isCreatingRoute = isCreating)
             else -> state
+        }
+    }
+
+    private suspend fun buildRouteDrafts(
+        routesWithCounts: List<RouteWithWaypointCount>,
+        currentUser: UserProfile,
+        lastSyncTimestamp: Long?
+    ): List<RouteItemDraft> {
+        return coroutineScope {
+            routesWithCounts.map { item ->
+                async {
+                    val weatherState = getRouteWeatherSummary(
+                        routeId = item.route.id,
+                        waypointCount = item.waypointCount
+                    )
+                    RouteItemDraft(
+                        item = RouteListItem(
+                            route = item.route,
+                            waypointCount = item.waypointCount,
+                            isPendingSync = !GuestSession.isGuest(currentUser) &&
+                                RouteSyncPendingResolver.isPendingSync(
+                                    lastSyncTimestamp = lastSyncTimestamp,
+                                    routeUpdatedAt = item.route.updatedAt,
+                                    bundles = weatherState.bundles
+                                ),
+                            weatherStatus = weatherState.summary.status,
+                            weatherSummary = weatherState.summary.summaryText,
+                            isWeatherStale = weatherState.summary.isStale,
+                            waypoints = emptyList()
+                        ),
+                        bundles = weatherState.bundles
+                    )
+                }
+            }.map { deferred -> deferred.await() }
         }
     }
 
