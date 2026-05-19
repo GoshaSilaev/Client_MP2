@@ -153,18 +153,17 @@ private fun OfflineMapDownloadContent(
     var selection by remember { mutableStateOf<OfflineMapSelection?>(null) }
     var downloadState by remember { mutableStateOf<OfflineDownloadState>(OfflineDownloadState.Idle) }
     var activeTask by remember { mutableStateOf<CacheManager.CacheManagerTask?>(null) }
+    var activeCacheManager by remember { mutableStateOf<OfflineCacheManagerHandle?>(null) }
     var activeOperationJob by remember { mutableStateOf<Job?>(null) }
     var selectionUpdateJob by remember { mutableStateOf<Job?>(null) }
     var lastSelectionKey by remember { mutableStateOf<OfflineSelectionKey?>(null) }
     var pendingDeleteRegion by remember { mutableStateOf<OfflineMapRegion?>(null) }
+    var cacheErrorMessage by remember { mutableStateOf<String?>(null) }
     val latestTask = rememberUpdatedState(activeTask)
+    val latestCacheManager = rememberUpdatedState(activeCacheManager)
     val latestOperationJob = rememberUpdatedState(activeOperationJob)
     val latestSelectionUpdateJob = rememberUpdatedState(selectionUpdateJob)
 
-    val cacheManagerResult = remember(context) {
-        runCatching { createOfflineCacheManager(context.applicationContext) }
-    }
-    val cacheManager = cacheManagerResult.getOrNull()?.manager
     val isBulkDownloadSupported = remember { routePlannerOfflineTileSourceAcceptsBulkDownload() }
 
     BindOfflineMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
@@ -173,7 +172,7 @@ private fun OfflineMapDownloadContent(
             latestTask.value?.cancelDownload()
             latestOperationJob.value?.cancel()
             latestSelectionUpdateJob.value?.cancel()
-            cacheManagerResult.getOrNull()?.close()
+            latestCacheManager.value?.close()
         }
     }
 
@@ -206,7 +205,7 @@ private fun OfflineMapDownloadContent(
             lastSelectionKey = selectionKey
 
             val tileCount = withContext(Dispatchers.Default) {
-                cacheManager?.possibleTilesInArea(bounds.boundingBox, bounds.minZoom, bounds.maxZoom) ?: 0
+                possibleTilesInArea(bounds.boundingBox, bounds.minZoom, bounds.maxZoom)
             }
             selection = OfflineMapSelection(
                 boundingBox = bounds.boundingBox,
@@ -218,7 +217,7 @@ private fun OfflineMapDownloadContent(
         }
     }
 
-    DisposableEffect(mapView, shape, selectionScale, selectedMinZoom, selectedMaxZoom, cacheManager) {
+    DisposableEffect(mapView, shape, selectionScale, selectedMinZoom, selectedMaxZoom) {
         val listener = object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
                 scheduleSelectionUpdate()
@@ -251,19 +250,33 @@ private fun OfflineMapDownloadContent(
         activeOperationJob = null
         activeTask?.cancelDownload()
         activeTask = null
+        activeCacheManager?.close()
+        activeCacheManager = null
         downloadState = OfflineDownloadState.Canceled
     }
 
+    fun createOfflineCacheManagerOrReportError(context: Context): OfflineCacheManagerHandle? {
+        return runCatching { createOfflineCacheManager(context.applicationContext) }
+            .onSuccess { cacheErrorMessage = null }
+            .getOrElse { error ->
+                cacheErrorMessage = error.message ?: "Кэш карты недоступен на этом устройстве."
+                downloadState = OfflineDownloadState.Error(message = cacheErrorMessage.orEmpty())
+                null
+            }
+    }
+
     fun startDownload(request: OfflineRegionDownloadRequest) {
-        val manager = cacheManager ?: return
         if (!isBulkDownloadSupported) {
             downloadState = OfflineDownloadState.Error(
                 message = "Источник карты ${RoutePlannerOfflineTileSource.name()} не поддерживает офлайн-загрузку."
             )
             return
         }
+        val cacheManagerHandle = createOfflineCacheManagerOrReportError(context = context) ?: return
         activeOperationJob?.cancel()
         activeTask?.cancelDownload()
+        activeCacheManager?.close()
+        activeCacheManager = cacheManagerHandle
         downloadState = OfflineDownloadState.Downloading(
             areaName = request.name,
             totalTiles = request.tileCount,
@@ -272,7 +285,7 @@ private fun OfflineMapDownloadContent(
             minZoom = request.minZoom,
             maxZoom = request.maxZoom
         )
-        activeTask = manager.downloadAreaAsyncNoUI(
+        activeTask = cacheManagerHandle.manager.downloadAreaAsyncNoUI(
             context.applicationContext,
             request.boundingBox,
             request.minZoom,
@@ -329,6 +342,8 @@ private fun OfflineMapDownloadContent(
                 override fun onTaskComplete() {
                     postToMain {
                         activeTask = null
+                        activeCacheManager?.close()
+                        activeCacheManager = null
                         viewModel.saveDownloadedRegion(
                             regionId = request.regionId,
                             name = request.name,
@@ -351,6 +366,8 @@ private fun OfflineMapDownloadContent(
                 override fun onTaskFailed(errors: Int) {
                     postToMain {
                         activeTask = null
+                        activeCacheManager?.close()
+                        activeCacheManager = null
                         downloadState = OfflineDownloadState.Error(
                             message = "Не удалось загрузить \"${request.name}\": ошибок $errors."
                         )
@@ -361,9 +378,10 @@ private fun OfflineMapDownloadContent(
     }
 
     fun startDelete(region: OfflineMapRegion) {
-        val manager = cacheManager ?: return
         activeTask?.cancelDownload()
         activeOperationJob?.cancel()
+        activeCacheManager?.close()
+        activeCacheManager = null
         downloadState = OfflineDownloadState.Cleaning(region.name)
         val deleteJob = coroutineScope.launch {
             val retainedRegions = uiState.regions.filterNot { it.id == region.id }
@@ -383,7 +401,13 @@ private fun OfflineMapDownloadContent(
                 return@launch
             }
 
-            val task = manager.cleanAreaAsync(
+            val cacheManagerHandle = createOfflineCacheManagerOrReportError(context = context)
+                ?: run {
+                    activeOperationJob = null
+                    return@launch
+                }
+            activeCacheManager = cacheManagerHandle
+            val task = cacheManagerHandle.manager.cleanAreaAsync(
                 context.applicationContext,
                 tileIds,
                 region.minZoom,
@@ -405,6 +429,8 @@ private fun OfflineMapDownloadContent(
                     override fun onTaskComplete() {
                         postToMain {
                             activeTask = null
+                            activeCacheManager?.close()
+                            activeCacheManager = null
                             viewModel.deleteRegion(region.id, region.name)
                             downloadState = OfflineDownloadState.Success(
                                 message = "Область \"${region.name}\" удалена. Тайлов очищено: ${tileIds.size}."
@@ -416,6 +442,8 @@ private fun OfflineMapDownloadContent(
                     override fun onTaskFailed(errors: Int) {
                         postToMain {
                             activeTask = null
+                            activeCacheManager?.close()
+                            activeCacheManager = null
                             downloadState = OfflineDownloadState.Error(
                                 message = "Не удалось удалить \"${region.name}\": ошибок $errors."
                             )
@@ -472,7 +500,7 @@ private fun OfflineMapDownloadContent(
         draftName = uiState.draftName,
         onDraftNameChange = viewModel::onDraftNameChange,
         downloadState = downloadState,
-        isCacheAvailable = cacheManager != null && isBulkDownloadSupported,
+        isCacheAvailable = isBulkDownloadSupported && cacheErrorMessage == null,
         isBusy = isBusy,
         onCancelDownload = ::stopActiveOperation,
         onDownload = {
@@ -523,10 +551,9 @@ private fun OfflineMapDownloadContent(
         AppMessageCard(message = message, tone = MessageTone.Error)
     }
 
-    if (cacheManager == null) {
+    if (cacheErrorMessage != null) {
         AppMessageCard(
-            message = cacheManagerResult.exceptionOrNull()?.message
-                ?: "Кэш карты недоступен на этом устройстве.",
+            message = cacheErrorMessage ?: "Кэш карты недоступен на этом устройстве.",
             tone = MessageTone.Error
         )
     } else if (!isBulkDownloadSupported) {
@@ -535,6 +562,7 @@ private fun OfflineMapDownloadContent(
             tone = MessageTone.Error
         )
     }
+
 }
 
 @Composable
@@ -964,6 +992,26 @@ private data class OfflineCacheManagerHandle(
         manager.cancelAllJobs()
         tileWriter.onDetach()
     }
+}
+
+private fun possibleTilesInArea(boundingBox: BoundingBox, minZoom: Int, maxZoom: Int): Int {
+    var total = 0L
+    for (zoom in minZoom..maxZoom) {
+        val rect = CacheManager.getTilesRect(boundingBox, zoom)
+        val tileUpperBound = 1 shl zoom
+        total += tileRangeSize(rect.left, rect.right, tileUpperBound) *
+            tileRangeSize(rect.top, rect.bottom, tileUpperBound)
+        if (total > Int.MAX_VALUE) return Int.MAX_VALUE
+    }
+    return total.toInt()
+}
+
+private fun tileRangeSize(start: Int, end: Int, upperBound: Int): Long {
+    var safeEnd = end
+    while (start > safeEnd) {
+        safeEnd += upperBound
+    }
+    return min(upperBound, safeEnd - start + 1).coerceAtLeast(0).toLong()
 }
 
 private fun computeSelectionBounds(
