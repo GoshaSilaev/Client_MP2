@@ -265,6 +265,21 @@ private fun OfflineMapDownloadContent(
             }
     }
 
+    fun finishCacheOperation(
+        cacheManagerHandle: OfflineCacheManagerHandle,
+        onCurrentOperation: () -> Unit
+    ) {
+        if (activeCacheManager !== cacheManagerHandle) {
+            cacheManagerHandle.close()
+            return
+        }
+
+        activeTask = null
+        activeCacheManager = null
+        cacheManagerHandle.close()
+        onCurrentOperation()
+    }
+
     fun startDownload(request: OfflineRegionDownloadRequest) {
         if (!isBulkDownloadSupported) {
             downloadState = OfflineDownloadState.Error(
@@ -272,10 +287,13 @@ private fun OfflineMapDownloadContent(
             )
             return
         }
-        val cacheManagerHandle = createOfflineCacheManagerOrReportError(context = context) ?: return
         activeOperationJob?.cancel()
+        activeOperationJob = null
         activeTask?.cancelDownload()
+        activeTask = null
         activeCacheManager?.close()
+        activeCacheManager = null
+        val cacheManagerHandle = createOfflineCacheManagerOrReportError(context = context) ?: return
         activeCacheManager = cacheManagerHandle
         downloadState = OfflineDownloadState.Downloading(
             areaName = request.name,
@@ -341,36 +359,34 @@ private fun OfflineMapDownloadContent(
 
                 override fun onTaskComplete() {
                     postToMain {
-                        activeTask = null
-                        activeCacheManager?.close()
-                        activeCacheManager = null
-                        viewModel.saveDownloadedRegion(
-                            regionId = request.regionId,
-                            name = request.name,
-                            tileSource = RoutePlannerOfflineTileSource.name(),
-                            north = request.boundingBox.latNorth,
-                            east = request.boundingBox.lonEast,
-                            south = request.boundingBox.latSouth,
-                            west = request.boundingBox.lonWest,
-                            minZoom = request.minZoom,
-                            maxZoom = request.maxZoom,
-                            tileCount = totalTiles
-                        )
-                        downloadState = OfflineDownloadState.Success(
-                            message = "Тайлы для \"${request.name}\" загружены."
-                        )
-                        mapView.reloadTilesFromOfflineCache()
+                        finishCacheOperation(cacheManagerHandle) {
+                            viewModel.saveDownloadedRegion(
+                                regionId = request.regionId,
+                                name = request.name,
+                                tileSource = RoutePlannerOfflineTileSource.name(),
+                                north = request.boundingBox.latNorth,
+                                east = request.boundingBox.lonEast,
+                                south = request.boundingBox.latSouth,
+                                west = request.boundingBox.lonWest,
+                                minZoom = request.minZoom,
+                                maxZoom = request.maxZoom,
+                                tileCount = totalTiles
+                            )
+                            downloadState = OfflineDownloadState.Success(
+                                message = "Тайлы для \"${request.name}\" загружены."
+                            )
+                            mapView.reloadTilesFromOfflineCache()
+                        }
                     }
                 }
 
                 override fun onTaskFailed(errors: Int) {
                     postToMain {
-                        activeTask = null
-                        activeCacheManager?.close()
-                        activeCacheManager = null
-                        downloadState = OfflineDownloadState.Error(
-                            message = "Не удалось загрузить \"${request.name}\": ошибок $errors."
-                        )
+                        finishCacheOperation(cacheManagerHandle) {
+                            downloadState = OfflineDownloadState.Error(
+                                message = "Не удалось загрузить \"${request.name}\": ошибок $errors."
+                            )
+                        }
                     }
                 }
             }
@@ -379,7 +395,9 @@ private fun OfflineMapDownloadContent(
 
     fun startDelete(region: OfflineMapRegion) {
         activeTask?.cancelDownload()
+        activeTask = null
         activeOperationJob?.cancel()
+        activeOperationJob = null
         activeCacheManager?.close()
         activeCacheManager = null
         downloadState = OfflineDownloadState.Cleaning(region.name)
@@ -428,25 +446,23 @@ private fun OfflineMapDownloadContent(
 
                     override fun onTaskComplete() {
                         postToMain {
-                            activeTask = null
-                            activeCacheManager?.close()
-                            activeCacheManager = null
-                            viewModel.deleteRegion(region.id, region.name)
-                            downloadState = OfflineDownloadState.Success(
-                                message = "Область \"${region.name}\" удалена. Тайлов очищено: ${tileIds.size}."
-                            )
-                            mapView.reloadTilesFromOfflineCache()
+                            finishCacheOperation(cacheManagerHandle) {
+                                viewModel.deleteRegion(region.id, region.name)
+                                downloadState = OfflineDownloadState.Success(
+                                    message = "Область \"${region.name}\" удалена. Тайлов очищено: ${tileIds.size}."
+                                )
+                                mapView.reloadTilesFromOfflineCache()
+                            }
                         }
                     }
 
                     override fun onTaskFailed(errors: Int) {
                         postToMain {
-                            activeTask = null
-                            activeCacheManager?.close()
-                            activeCacheManager = null
-                            downloadState = OfflineDownloadState.Error(
-                                message = "Не удалось удалить \"${region.name}\": ошибок $errors."
-                            )
+                            finishCacheOperation(cacheManagerHandle) {
+                                downloadState = OfflineDownloadState.Error(
+                                    message = "Не удалось удалить \"${region.name}\": ошибок $errors."
+                                )
+                            }
                         }
                     }
                 }
@@ -984,11 +1000,15 @@ private fun createOfflineCacheManager(context: Context): OfflineCacheManagerHand
     }
 }
 
-private data class OfflineCacheManagerHandle(
+private class OfflineCacheManagerHandle(
     val manager: CacheManager,
     private val tileWriter: TileWriter
 ) {
+    private var isClosed = false
+
     fun close() {
+        if (isClosed) return
+        isClosed = true
         manager.cancelAllJobs()
         tileWriter.onDetach()
     }
