@@ -10,6 +10,21 @@ fun String.toBuildConfigString(): String {
     return "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
+fun adbExecutablePath(): String {
+    val executableName = if (System.getProperty("os.name").contains("Windows", ignoreCase = true)) {
+        "adb.exe"
+    } else {
+        "adb"
+    }
+    val sdkDir = providers.environmentVariable("ANDROID_HOME").orNull
+        ?: providers.environmentVariable("ANDROID_SDK_ROOT").orNull
+        ?: providers.environmentVariable("LOCALAPPDATA").orNull?.let { "$it\\Android\\Sdk" }
+
+    return sdkDir
+        ?.let { file("$it/platform-tools/$executableName").absolutePath }
+        ?: executableName
+}
+
 val releaseBackendBaseUrl: String =
     providers.gradleProperty("BACKEND_BASE_URL").orNull
         ?: "https://backend.example.invalid/"
@@ -17,7 +32,7 @@ val releaseBackendBaseUrl: String =
 val debugBackendBaseUrl: String =
     providers.gradleProperty("DEBUG_BACKEND_BASE_URL").orNull
         ?: providers.gradleProperty("BACKEND_BASE_URL").orNull
-        ?: "http://10.0.2.2:8080/"
+        ?: "http://127.0.0.1:8080/"
 
 android {
     namespace = "com.example.myapplication"
@@ -80,6 +95,19 @@ kotlin {
     jvmToolchain(25)
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_11)
+    }
+}
+
+val configureDebugBackendReverse by tasks.registering(Exec::class) {
+    group = "android"
+    description = "Forward emulator localhost:8080 to the host backend before installing debug builds."
+    commandLine(adbExecutablePath(), "reverse", "tcp:8080", "tcp:8080")
+    isIgnoreExitValue = true
+}
+
+tasks.configureEach {
+    if (name == "installDebug") {
+        dependsOn(configureDebugBackendReverse)
     }
 }
 
