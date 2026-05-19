@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.osmdroid.config.Configuration
@@ -22,6 +23,7 @@ import java.io.File
 
 private const val OFFLINE_TILE_CACHE_MAX_BYTES = 300L * 1024L * 1024L
 private const val OFFLINE_TILE_CACHE_TRIM_BYTES = 260L * 1024L * 1024L
+private const val OSM_MAP_CREATION_DELAY_MS = 650L
 
 @SuppressLint("ClickableViewAccessibility")
 internal fun MapView.installMapGestureParentInterceptor() {
@@ -55,10 +57,11 @@ private fun View.requestParentTouchInterception(disallow: Boolean) {
 }
 
 @Composable
-internal fun rememberDeferredOsmMapCreation(): Boolean {
+internal fun rememberDeferredOsmMapCreation(delayMillis: Long = OSM_MAP_CREATION_DELAY_MS): Boolean {
     val shouldCreateMap = remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(350)
+    LaunchedEffect(delayMillis) {
+        delay(delayMillis)
+        withFrameNanos { }
         shouldCreateMap.value = true
     }
     return shouldCreateMap.value

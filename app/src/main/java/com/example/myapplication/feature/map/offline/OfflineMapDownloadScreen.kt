@@ -78,6 +78,7 @@ import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.cachemanager.CacheManager
+import org.osmdroid.tileprovider.modules.TileWriter
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
@@ -90,6 +91,7 @@ private const val OFFLINE_ZOOM_SLIDER_STEPS = MAX_OFFLINE_ZOOM - MIN_OFFLINE_ZOO
 private const val MAX_TILE_DOWNLOAD_COUNT = 1_800
 private const val RECTANGLE_HEIGHT_FACTOR = 0.58f
 private const val SQUARE_HEIGHT_LIMIT = 0.78f
+private const val OFFLINE_MAP_CREATION_DELAY_MS = 850L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +119,7 @@ fun OfflineMapDownloadScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (rememberDeferredOsmMapCreation()) {
+            if (rememberDeferredOsmMapCreation(delayMillis = OFFLINE_MAP_CREATION_DELAY_MS)) {
                 OfflineMapDownloadContent(
                     uiState = uiState,
                     viewModel = viewModel
@@ -144,7 +146,6 @@ private fun OfflineMapDownloadContent(
     val coroutineScope = rememberCoroutineScope()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val mapView = rememberOfflineMapView(context)
-    val downloadMapView = rememberOfflineDownloadMapView(context)
     var shape by remember { mutableStateOf(SelectionShape.Rectangle) }
     var selectionScale by remember { mutableStateOf(0.72f) }
     var selectedMinZoom by remember { mutableStateOf(DEFAULT_OFFLINE_MIN_ZOOM) }
@@ -160,10 +161,10 @@ private fun OfflineMapDownloadContent(
     val latestOperationJob = rememberUpdatedState(activeOperationJob)
     val latestSelectionUpdateJob = rememberUpdatedState(selectionUpdateJob)
 
-    val cacheManagerResult = remember(downloadMapView) {
-        runCatching { CacheManager(downloadMapView) }
+    val cacheManagerResult = remember(context) {
+        runCatching { createOfflineCacheManager(context.applicationContext) }
     }
-    val cacheManager = cacheManagerResult.getOrNull()
+    val cacheManager = cacheManagerResult.getOrNull()?.manager
     val isBulkDownloadSupported = remember { routePlannerOfflineTileSourceAcceptsBulkDownload() }
 
     BindOfflineMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
@@ -172,7 +173,7 @@ private fun OfflineMapDownloadContent(
             latestTask.value?.cancelDownload()
             latestOperationJob.value?.cancel()
             latestSelectionUpdateJob.value?.cancel()
-            downloadMapView.onDetach()
+            cacheManagerResult.getOrNull()?.close()
         }
     }
 
@@ -936,13 +937,32 @@ private fun rememberOfflineMapView(context: Context): MapView {
     }
 }
 
-@Composable
-private fun rememberOfflineDownloadMapView(context: Context): MapView {
-    return remember(context) {
-        configureOsmDroid(context)
-        MapView(context).apply {
-            setTileSource(RoutePlannerOfflineTileSource)
-        }
+private fun createOfflineCacheManager(context: Context): OfflineCacheManagerHandle {
+    configureOsmDroid(context)
+    val tileWriter = TileWriter()
+    return try {
+        OfflineCacheManagerHandle(
+            manager = CacheManager(
+                RoutePlannerOfflineTileSource,
+                tileWriter,
+                MIN_OFFLINE_ZOOM,
+                MAX_OFFLINE_ZOOM
+            ),
+            tileWriter = tileWriter
+        )
+    } catch (error: Throwable) {
+        tileWriter.onDetach()
+        throw error
+    }
+}
+
+private data class OfflineCacheManagerHandle(
+    val manager: CacheManager,
+    private val tileWriter: TileWriter
+) {
+    fun close() {
+        manager.cancelAllJobs()
+        tileWriter.onDetach()
     }
 }
 
