@@ -254,8 +254,8 @@ private fun OfflineMapDownloadContent(
         mapView.addOnFirstLayoutListener(firstLayoutListener)
         mapView.post { scheduleSelectionUpdate(debounceMs = 0L) }
         onDispose {
-            mapView.removeMapListener(listener)
-            mapView.removeOnFirstLayoutListener(firstLayoutListener)
+            runCatching { mapView.removeMapListener(listener) }
+            runCatching { mapView.removeOnFirstLayoutListener(firstLayoutListener) }
         }
     }
 
@@ -893,9 +893,11 @@ private fun BindOfflineMapLifecycle(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.invalidate()
-            mapView.onDetach()
+            runCatching {
+                mapView.onPause()
+                mapView.invalidate()
+                mapView.onDetach()
+            }
         }
     }
 }

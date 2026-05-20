@@ -72,20 +72,24 @@ class OsmRouteMapViewportState internal constructor() {
 
     internal fun restoreIfAvailable(view: MapView, contentKey: Long): Boolean {
         val snapshot = snapshots[contentKey] ?: return false
-        view.controller.setZoom(snapshot.zoom)
-        view.controller.setCenter(snapshot.center.toOsmPoint())
-        view.invalidate()
-        return true
+        if (!snapshot.center.isValidMapPoint() || !snapshot.zoom.isFinite()) return false
+        return runCatching {
+            view.controller.setZoom(snapshot.zoom)
+            view.controller.setCenter(snapshot.center.toOsmPoint())
+            view.invalidate()
+        }.isSuccess
     }
 
     internal fun save(view: MapView, contentKey: Long) {
         if (view.width <= 0 || view.height <= 0) return
         val mapCenter = view.mapCenter ?: return
+        val center = GeoPoint(
+            latitude = mapCenter.latitude,
+            longitude = mapCenter.longitude
+        )
+        if (!center.isValidMapPoint() || !view.zoomLevelDouble.isFinite()) return
         snapshots[contentKey] = ViewportSnapshot(
-            center = GeoPoint(
-                latitude = mapCenter.latitude,
-                longitude = mapCenter.longitude
-            ),
+            center = center,
             zoom = view.zoomLevelDouble
         )
     }
@@ -134,23 +138,30 @@ fun OsmRouteMap(
             controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
         }
     }
-    val renderKey = remember(route, routeGeometry, markers, focusedMarkerId, userLocation.value) {
+    val mapRouteGeometry = remember(routeGeometry) {
+        routeGeometry.filter { point -> point.isValidMapPoint() }
+    }
+    val mapMarkers = remember(markers) {
+        markers.filter { marker -> marker.isValidMapMarker() }
+    }
+    val mapUserLocation = userLocation.value?.takeIf { point -> point.isValidMapPoint() }
+    val renderKey = remember(route, mapRouteGeometry, mapMarkers, focusedMarkerId, mapUserLocation) {
         routeRenderKey(
             routeId = route?.id,
-            routeGeometry = routeGeometry,
-            markers = markers,
+            routeGeometry = mapRouteGeometry,
+            markers = mapMarkers,
             focusedMarkerId = focusedMarkerId,
-            userLocation = userLocation.value
+            userLocation = mapUserLocation
         )
     }
-    val viewportKey = remember(route, routeGeometry, markers, focusedMarkerId, userLocation.value) {
+    val viewportKey = remember(route, mapRouteGeometry, mapMarkers, focusedMarkerId, mapUserLocation) {
         routeViewportKey(
             routeId = route?.id,
-            routeGeometry = routeGeometry,
-            markers = markers,
+            routeGeometry = mapRouteGeometry,
+            markers = mapMarkers,
             focusedMarkerId = focusedMarkerId,
-            userLocation = userLocation.value.takeIf {
-                routeGeometry.isEmpty() && markers.isEmpty()
+            userLocation = mapUserLocation.takeIf {
+                mapRouteGeometry.isEmpty() && mapMarkers.isEmpty()
             }
         )
     }
@@ -169,31 +180,33 @@ fun OsmRouteMap(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
-            viewportState.save(mapView, latestViewportStateKey.value)
+            runCatching { viewportState.save(mapView, latestViewportStateKey.value) }
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.overlays.clear()
-            mapView.invalidate()
-            mapView.onDetach()
+            runCatching {
+                mapView.onPause()
+                mapView.overlays.clear()
+                mapView.invalidate()
+                mapView.onDetach()
+            }
         }
     }
 
     DisposableEffect(mapView, viewportState, viewportStateKey) {
         val listener = object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
-                viewportState.save(mapView, viewportStateKey)
+                runCatching { viewportState.save(mapView, viewportStateKey) }
                 return false
             }
 
             override fun onZoom(event: ZoomEvent?): Boolean {
-                viewportState.save(mapView, viewportStateKey)
+                runCatching { viewportState.save(mapView, viewportStateKey) }
                 return false
             }
         }
         mapView.addMapListener(listener)
         onDispose {
-            viewportState.save(mapView, viewportStateKey)
-            mapView.removeMapListener(listener)
+            runCatching { viewportState.save(mapView, viewportStateKey) }
+            runCatching { mapView.removeMapListener(listener) }
         }
     }
 
@@ -208,21 +221,26 @@ fun OsmRouteMap(
         update = { view ->
             if (lastRenderKey.value != renderKey) {
                 lastRenderKey.value = renderKey
-                renderRouteMap(
-                    view = view,
-                    routeGeometry = routeGeometry,
-                    markers = markers,
-                    focusedMarkerId = focusedMarkerId,
-                    userLocation = userLocation.value,
-                    onMarkerClick = { markerId -> latestOnMarkerClick.value(markerId) }
-                )
+                runCatching {
+                    renderRouteMap(
+                        view = view,
+                        routeGeometry = mapRouteGeometry,
+                        markers = mapMarkers,
+                        focusedMarkerId = focusedMarkerId,
+                        userLocation = mapUserLocation,
+                        onMarkerClick = { markerId -> latestOnMarkerClick.value(markerId) }
+                    )
+                }.onFailure {
+                    lastRenderKey.value = null
+                    runCatching { view.overlays.clear() }
+                }
             }
             fitRouteViewport(
                 view = view,
-                routeGeometry = routeGeometry,
-                markers = markers,
+                routeGeometry = mapRouteGeometry,
+                markers = mapMarkers,
                 focusedMarkerId = focusedMarkerId,
-                userLocation = userLocation.value,
+                userLocation = mapUserLocation,
                 viewportKey = viewportKey,
                 viewportState = viewportState,
                 viewportStateKey = viewportStateKey,
@@ -317,10 +335,17 @@ private fun fitRouteViewport(
 
     val focusedMarker = markers.firstOrNull { marker -> marker.id == focusedMarkerId }
     if (focusedMarker != null) {
-        view.controller.setZoom(15.5)
-        view.controller.setCenter(OsmGeoPoint(focusedMarker.latitude, focusedMarker.longitude))
+        val applied = runCatching {
+            view.controller.setZoom(15.5)
+            view.controller.setCenter(focusedMarker.toGeoPoint().toOsmPoint())
+            view.invalidate()
+        }.isSuccess
+        if (!applied) {
+            lastViewportKey.value = null
+            return
+        }
         lastViewportKey.value = viewportKey
-        viewportState.save(view, viewportStateKey)
+        runCatching { viewportState.save(view, viewportStateKey) }
         return
     }
 
@@ -330,18 +355,30 @@ private fun fitRouteViewport(
     val points = routePoints.ifEmpty { listOfNotNull(userLocation) }
     when {
         points.isEmpty() -> {
-            view.controller.setZoom(12.0)
-            view.controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
+            runCatching {
+                view.controller.setZoom(12.0)
+                view.controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
+                view.invalidate()
+            }.onFailure {
+                lastViewportKey.value = null
+                return
+            }
             lastViewportKey.value = viewportKey
-            viewportState.save(view, viewportStateKey)
+            runCatching { viewportState.save(view, viewportStateKey) }
         }
 
         points.size == 1 -> {
             val point = points.first()
-            view.controller.setZoom(13.5)
-            view.controller.setCenter(point.toOsmPoint())
+            runCatching {
+                view.controller.setZoom(13.5)
+                view.controller.setCenter(point.toOsmPoint())
+                view.invalidate()
+            }.onFailure {
+                lastViewportKey.value = null
+                return
+            }
             lastViewportKey.value = viewportKey
-            viewportState.save(view, viewportStateKey)
+            runCatching { viewportState.save(view, viewportStateKey) }
         }
 
         else -> {
@@ -376,15 +413,20 @@ private fun zoomToBoundingBoxWhenReady(
     if (lastViewportKey.value != viewportKey) return
     val canZoom = view.isAttachedToWindow && view.width > 0 && view.height > 0
     if (canZoom) {
-        view.zoomToBoundingBox(boundingBox, false, ROUTE_MAP_BOUNDS_PADDING)
-        if (view.zoomLevelDouble > ROUTE_MAP_MAX_BOUNDING_ZOOM) {
-            view.controller.setZoom(ROUTE_MAP_MAX_BOUNDING_ZOOM)
+        runCatching {
+            view.zoomToBoundingBox(boundingBox, false, ROUTE_MAP_BOUNDS_PADDING)
+            if (view.zoomLevelDouble > ROUTE_MAP_MAX_BOUNDING_ZOOM) {
+                view.controller.setZoom(ROUTE_MAP_MAX_BOUNDING_ZOOM)
+            }
+            viewportState.save(view, viewportStateKey)
+            view.invalidate()
+        }.onFailure {
+            lastViewportKey.value = null
         }
-        viewportState.save(view, viewportStateKey)
-        view.invalidate()
         return
     }
 
+    if (!view.isAttachedToWindow && attempt > 0) return
     if (attempt >= ROUTE_MAP_VIEWPORT_RETRY_LIMIT) {
         lastViewportKey.value = null
         return
@@ -595,7 +637,7 @@ private fun ObserveUserLocation(
         }
         val listener = LocationListener { location ->
             val point = location.toGeoPoint()
-            if (userLocation.value != point) userLocation.value = point
+            if (point.isValidMapPoint() && userLocation.value != point) userLocation.value = point
         }
         runCatching {
             locationManager.requestLocationUpdates(
@@ -607,7 +649,7 @@ private fun ObserveUserLocation(
             )
         }
         onDispose {
-            locationManager.removeUpdates(listener)
+            runCatching { locationManager.removeUpdates(listener) }
         }
     }
 }
@@ -638,7 +680,30 @@ private fun Location.toGeoPoint(): GeoPoint {
     return GeoPoint(latitude = latitude, longitude = longitude)
 }
 
-private fun GeoPoint.toOsmPoint(): OsmGeoPoint = OsmGeoPoint(latitude, longitude)
+private fun GeoPoint.toOsmPoint(): OsmGeoPoint {
+    return OsmGeoPoint(
+        latitude.coerceIn(-90.0, 90.0),
+        longitude.coerceIn(-180.0, 180.0)
+    )
+}
+
+private fun GeoPoint.isValidMapPoint(): Boolean {
+    return latitude.isFinite() &&
+        longitude.isFinite() &&
+        latitude in -90.0..90.0 &&
+        longitude in -180.0..180.0
+}
+
+private fun OsmRouteMarker.isValidMapMarker(): Boolean {
+    return latitude.isFinite() &&
+        longitude.isFinite() &&
+        latitude in -90.0..90.0 &&
+        longitude in -180.0..180.0
+}
+
+private fun OsmRouteMarker.toGeoPoint(): GeoPoint {
+    return GeoPoint(latitude = latitude, longitude = longitude)
+}
 
 private val LOCATION_PROVIDERS = listOf(
     LocationManager.GPS_PROVIDER,
