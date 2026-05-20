@@ -55,6 +55,7 @@ fun OsmRoutePreviewMap(
 fun EditableRouteMap(
     geoPoints: List<GeoPoint>,
     selectedIndex: Int?,
+    stopIndexes: Set<Int> = emptySet(),
     onAddPoint: (GeoPoint) -> Unit,
     onMovePoint: (Int, GeoPoint) -> Unit,
     onSelectPoint: (Int) -> Unit,
@@ -63,6 +64,7 @@ fun EditableRouteMap(
     RouteGeometryEditorMap(
         geoPoints = geoPoints,
         selectedIndex = selectedIndex,
+        stopIndexes = stopIndexes,
         onAddPoint = onAddPoint,
         onMovePoint = onMovePoint,
         onSelectPoint = onSelectPoint,
@@ -74,6 +76,7 @@ fun EditableRouteMap(
 fun RouteGeometryEditorMap(
     geoPoints: List<GeoPoint>,
     selectedIndex: Int?,
+    stopIndexes: Set<Int> = emptySet(),
     onAddPoint: (GeoPoint) -> Unit,
     onMovePoint: (Int, GeoPoint) -> Unit,
     onSelectPoint: (Int) -> Unit,
@@ -105,11 +108,12 @@ fun RouteGeometryEditorMap(
         )
     }
     val lastViewportKey = remember { mutableStateOf<EditorViewportKey?>(null) }
-    val renderKey = remember(geoPoints, selectedIndex) {
+    val renderKey = remember(geoPoints, selectedIndex, stopIndexes) {
         EditorRenderKey(
             pointCount = geoPoints.size,
             pointsFingerprint = geoPoints.pointFingerprint(),
-            selectedIndex = selectedIndex
+            selectedIndex = selectedIndex,
+            stopIndexesFingerprint = stopIndexes.indexFingerprint()
         )
     }
     val lastRenderKey = remember { mutableStateOf<EditorRenderKey?>(null) }
@@ -144,18 +148,21 @@ fun RouteGeometryEditorMap(
             }
 
             geoPoints.forEachIndexed { index, point ->
+                val isSelected = selectedIndex == index
+                val isStop = index in stopIndexes
                 val marker = Marker(view).apply {
                     position = OsmGeoPoint(point.latitude, point.longitude)
-                    title = "Точка ${index + 1}"
+                    title = if (isStop) "Остановка ${index + 1}" else "Точка ${index + 1}"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     setDraggable(true)
                     setTintedDefaultIcon(
                         context = view.context,
-                        color = if (selectedIndex == index) {
-                            android.graphics.Color.rgb(0, 95, 204)
-                        } else {
-                            android.graphics.Color.rgb(24, 104, 43)
-                        }
+                        color = when {
+                            isSelected -> android.graphics.Color.rgb(0, 95, 204)
+                            isStop -> android.graphics.Color.rgb(208, 145, 0)
+                            else -> android.graphics.Color.rgb(24, 104, 43)
+                        },
+                        isFocused = isSelected
                     )
                     setOnMarkerClickListener { _, _ ->
                         latestOnSelectPoint.value(index)
@@ -286,7 +293,8 @@ private data class EditorViewportKey(
 private data class EditorRenderKey(
     val pointCount: Int,
     val pointsFingerprint: Long,
-    val selectedIndex: Int?
+    val selectedIndex: Int?,
+    val stopIndexesFingerprint: Long
 )
 
 private fun List<GeoPoint>.pointFingerprint(): Long {
@@ -294,6 +302,14 @@ private fun List<GeoPoint>.pointFingerprint(): Long {
     forEach { point ->
         result = 31L * result + java.lang.Double.doubleToLongBits(point.latitude)
         result = 31L * result + java.lang.Double.doubleToLongBits(point.longitude)
+    }
+    return result
+}
+
+private fun Set<Int>.indexFingerprint(): Long {
+    var result = 1L
+    sorted().forEach { index ->
+        result = 31L * result + index
     }
     return result
 }

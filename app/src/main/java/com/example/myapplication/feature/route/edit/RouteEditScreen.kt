@@ -132,6 +132,7 @@ fun RouteEditScreen(
                     EditableRouteMap(
                         geoPoints = uiState.geometryPoints,
                         selectedIndex = uiState.selectedGeometryPointIndex,
+                        stopIndexes = uiState.stopPointIndexes,
                         onAddPoint = onAddGeometryPointFromMap,
                         onMovePoint = onUpdateGeometryPointFromMap,
                         onSelectPoint = onSelectGeometryPoint

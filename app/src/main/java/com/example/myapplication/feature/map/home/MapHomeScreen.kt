@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.feature.routes.RouteListItem
 import com.example.myapplication.feature.routes.WaypointMapMarker
-import com.example.myapplication.model.RouteType
 import com.example.myapplication.ui.components.AppEmptyState
 import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
@@ -78,7 +77,7 @@ fun MapHomeScreen(
                 title = { Text("Карта маршрутов") },
                 actions = {
                     TextButton(onClick = onOpenAccount) { Text("Аккаунт") }
-                    TextButton(onClick = onOpenOfflineMaps) { Text("Офлайн") }
+                    TextButton(onClick = onOpenOfflineMaps) { Text("Офлайн-карты") }
                     TextButton(onClick = onOpenSettings) { Text("Настройки") }
                 }
             )
@@ -88,7 +87,7 @@ fun MapHomeScreen(
             MapHomeUiState.Loading -> {
                 AppEmptyState(
                     title = "Главный экран загружается",
-                    message = "Поднимаем локальную сессию, маршруты и сохраненные прогнозы.",
+                    message = "Открываем маршруты и сохраненные прогнозы.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -123,10 +122,6 @@ fun MapHomeScreen(
                             tone = MessageTone.Success
                         )
                     }
-                    AppMessageCard(
-                        message = "Аккаунт: ${uiState.userEmail}. Данные сохраняются на устройстве.",
-                        tone = MessageTone.Neutral
-                    )
                     Button(
                         onClick = onCreateRoute,
                         enabled = !uiState.isCreatingRoute,
@@ -205,13 +200,6 @@ fun MapHomeScreen(
                     }
 
                     item {
-                        AppMessageCard(
-                            message = "Аккаунт: ${uiState.userEmail}",
-                            tone = MessageTone.Neutral
-                        )
-                    }
-
-                    item {
                         Button(
                             onClick = onCreateRoute,
                             enabled = !uiState.isCreatingRoute,
@@ -239,7 +227,7 @@ fun MapHomeScreen(
                     }
 
                     item {
-                        SelectedWaypointSummaryPanelFixed(
+                        SelectedWaypointSummaryPanel(
                             waypoints = selected.waypoints,
                             onOpenWaypointForecast = { waypointId ->
                                 onOpenWaypointForecast(selected.route.id, waypointId)
@@ -266,78 +254,20 @@ fun MapHomeScreen(
 }
 
 @Composable
-private fun SelectedWaypointSummaryPanelFixed(
-    waypoints: List<WaypointMapMarker>,
-    onOpenWaypointForecast: (String) -> Unit
-) {
-    AppSectionCard(
-        title = "\u041f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430\u043c",
-        subtitle = if (waypoints.isEmpty()) {
-            "\u041d\u0430 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u043c \u043c\u0430\u0440\u0448\u0440\u0443\u0442\u0435 \u043d\u0435\u0442 \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043e\u043a"
-        } else {
-            "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u043e\u043a: ${waypoints.size}"
-        }
-    ) {
-        if (waypoints.isEmpty()) {
-            MetricBadge("\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445")
-            return@AppSectionCard
-        }
-
-        waypoints.forEach { waypoint ->
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = waypoint.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (waypoint.status != null) {
-                        WeatherStatusBadge(status = waypoint.status)
-                    } else {
-                        MetricBadge("\u041d\u0435\u0442 \u043f\u0440\u043e\u0433\u043d\u043e\u0437\u0430")
-                    }
-                }
-
-                Text(
-                    text = waypoint.statusExplanation
-                        ?: waypoint.forecastMessage
-                        ?: "\u041a\u0440\u0430\u0442\u043a\u0430\u044f \u0441\u0432\u043e\u0434\u043a\u0430 \u043f\u043e \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0435 \u043f\u043e\u043a\u0430 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(
-                    onClick = { onOpenWaypointForecast(waypoint.id) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043f\u0440\u043e\u0433\u043d\u043e\u0437")
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SelectedWaypointSummaryPanel(
     waypoints: List<WaypointMapMarker>,
     onOpenWaypointForecast: (String) -> Unit
 ) {
     AppSectionCard(
-        title = "РџСЂРѕРіРЅРѕР· РїРѕ РѕСЃС‚Р°РЅРѕРІРєР°Рј",
+        title = "Прогноз по остановкам",
         subtitle = if (waypoints.isEmpty()) {
-            "РќР° РІС‹Р±СЂР°РЅРЅРѕРј РјР°СЂС€СЂСѓС‚Рµ РЅРµС‚ РѕСЃС‚Р°РЅРѕРІРѕРє"
+            "На выбранном маршруте нет остановок"
         } else {
-            "РћСЃС‚Р°РЅРѕРІРѕРє: ${waypoints.size}"
+            "Остановок: ${waypoints.size}"
         }
     ) {
         if (waypoints.isEmpty()) {
-            MetricBadge("РќРµС‚ РґР°РЅРЅС‹С…")
+            MetricBadge("Нет данных")
             return@AppSectionCard
         }
 
@@ -359,14 +289,14 @@ private fun SelectedWaypointSummaryPanel(
                     if (waypoint.status != null) {
                         WeatherStatusBadge(status = waypoint.status)
                     } else {
-                        MetricBadge("РќРµС‚ РїСЂРѕРіРЅРѕР·Р°")
+                        MetricBadge("Нет прогноза")
                     }
                 }
 
                 Text(
                     text = waypoint.statusExplanation
                         ?: waypoint.forecastMessage
-                        ?: "РљСЂР°С‚РєР°СЏ СЃРІРѕРґРєР° РїРѕ РѕСЃС‚Р°РЅРѕРІРєРµ РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°.",
+                        ?: "Краткая сводка по остановке пока недоступна.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -374,7 +304,7 @@ private fun SelectedWaypointSummaryPanel(
                     onClick = { onOpenWaypointForecast(waypoint.id) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("РћС‚РєСЂС‹С‚СЊ РїСЂРѕРіРЅРѕР·")
+                    Text("Открыть прогноз")
                 }
             }
         }
@@ -431,8 +361,6 @@ private fun RouteCompactCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetricBadge(if (isSelected) "Выбран на карте" else "Доступен")
-            MetricBadge(if (item.isPendingSync) "Ждет синхронизации" else "Синхронизирован")
-            MetricBadge("Точек: ${item.route.geometry.size}")
             if (item.isWeatherStale) {
                 MetricBadge("Прогноз устарел")
             }

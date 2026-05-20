@@ -29,7 +29,6 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.components.RetryState
-import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
 import com.example.myapplication.ui.format.formatPressure
 import com.example.myapplication.ui.format.formatPrecipitationIntensity
@@ -83,8 +82,6 @@ fun RouteForecastScreen(
                 AppEmptyState(
                     title = "Прогноз пока пуст",
                     message = "Для маршрута \"${uiState.routeName}\" еще нет остановок с временем прохождения.",
-                    actionText = "Обновить",
-                    onAction = onRetry,
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -101,24 +98,14 @@ fun RouteForecastScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                     )
 
-                    Row(
+                    Button(
+                        onClick = onRefresh,
+                        enabled = !uiState.isRefreshing,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 16.dp)
                     ) {
-                        Button(
-                            onClick = onRefresh,
-                            enabled = !uiState.isRefreshing,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (uiState.isRefreshing) "Обновление..." else "Обновить прогноз")
-                        }
-                        SecondaryActionButton(
-                            text = "Обновить экран",
-                            onClick = onRetry,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Text(if (uiState.isRefreshing) "Обновление..." else "Обновить прогноз")
                     }
 
                     if (!uiState.infoMessage.isNullOrBlank()) {

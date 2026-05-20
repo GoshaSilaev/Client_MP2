@@ -32,7 +32,7 @@ class SplashViewModel(
         viewModelScope.launch {
             _uiState.value = SplashUiState(
                 isLoading = true,
-                statusMessage = "Проверяем локальную сессию..."
+                statusMessage = "Проверяем вход..."
             )
             runCatching { settingsRepository.markAppLaunched() }
             runCatching {

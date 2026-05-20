@@ -135,23 +135,12 @@ fun WeatherDetailsScreen(
                         }
                     }
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Button(
+                            onClick = onRefresh,
+                            enabled = !uiState.isRefreshing,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Button(
-                                onClick = onRefresh,
-                                enabled = !uiState.isRefreshing,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(if (uiState.isRefreshing) "Обновление..." else "Обновить")
-                            }
-                            TextButton(
-                                onClick = onRetry,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Перечитать")
-                            }
+                            Text(if (uiState.isRefreshing) "Обновление..." else "Обновить прогноз")
                         }
                     }
 

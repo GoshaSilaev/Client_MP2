@@ -128,6 +128,82 @@ class MapHomeViewModelTest {
     }
 
     @Test
+    fun `loadHome builds waypoint summary when backend explanation is missing`() = runTest {
+        val user = UserProfile("u1", "test@test.com", lastSyncTimestamp = 500L)
+        val route = Route(
+            id = "r1",
+            userId = user.id,
+            routeName = "Test Route",
+            geometry = emptyList(),
+            totalDistance = 0.0,
+            routeType = RouteType.HIKING,
+            createdAt = 0L,
+            updatedAt = 50L
+        )
+        val waypoint = Waypoint(
+            id = "wp-1",
+            routeId = route.id,
+            latitude = 61.0,
+            longitude = 30.0,
+            pointName = "Лагерь",
+            estimatedArrivalTime = 200L,
+            orderIndex = 0
+        )
+        val waypointsRepository = FakeWaypointsRepository(
+            countsByRouteId = mapOf(route.id to 1),
+            waypointsByRouteId = mapOf(route.id to listOf(waypoint))
+        )
+
+        val viewModel = MapHomeViewModel(
+            authRepository = FakeAuthRepository(user),
+            routesRepository = FakeRoutesRepository(route),
+            settingsRepository = FakeSettingsRepository(),
+            getRoutesWithWaypointCount = GetRoutesWithWaypointCountUseCase(
+                routesRepository = FakeRoutesRepository(route),
+                waypointsRepository = waypointsRepository
+            ),
+            getRouteWeatherSummary = GetRouteWeatherSummaryUseCase(
+                FakeWeatherRepository(
+                    bundlesByRouteId = mapOf(
+                        route.id to listOf(
+                            WaypointForecastBundle(
+                                waypointId = waypoint.id,
+                                sourceForecasts = emptyList(),
+                                aggregatedForecast = WeatherForecast(
+                                    id = "wf-1",
+                                    waypointId = waypoint.id,
+                                    forecastTime = 200L,
+                                    temperatureC = 10.0,
+                                    windSpeedMs = 5.0,
+                                    windDirectionDeg = 90,
+                                    precipitationProbabilityPct = 20,
+                                    precipitationIntensityMmH = null,
+                                    pressureHpa = 1012.0,
+                                    sourceType = "AGGREGATED",
+                                    sourceName = "Демо-агрегатор",
+                                    lastUpdated = 150L,
+                                    conditionStatus = WeatherConditionStatus.FAVORABLE,
+                                    statusExplanation = null
+                                )
+                            )
+                        )
+                    )
+                )
+            ),
+            waypointsRepository = waypointsRepository,
+            workDispatcher = mainDispatcherRule.dispatcher
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as MapHomeUiState.Content
+        assertTrue(
+            state.routes.first().waypoints.single().statusExplanation.orEmpty()
+                .startsWith("Итоговый статус: Благоприятно.")
+        )
+    }
+
+    @Test
     fun `loadHome keeps focus on requested waypoint`() = runTest {
         val user = UserProfile("u1", "test@test.com", lastSyncTimestamp = 100L)
         val route = Route(

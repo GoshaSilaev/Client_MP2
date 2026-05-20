@@ -79,7 +79,7 @@ fun AccountScreen(
             uiState.isLoading -> {
                 AppEmptyState(
                     title = "Профиль загружается",
-                    message = "Подтягиваем локальную сессию и статистику маршрутов.",
+                    message = "Открываем профиль и статистику маршрутов.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -87,7 +87,7 @@ fun AccountScreen(
             !uiState.isAuthorized -> {
                 AppEmptyState(
                     title = "Сессия не активна",
-                    message = "Локальный профиль недоступен. Выполни вход заново.",
+                    message = "Профиль недоступен. Выполни вход заново.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -104,7 +104,7 @@ fun AccountScreen(
                         AppSectionCard(
                             title = "Учетная запись",
                             subtitle = if (uiState.isGuestMode) {
-                                "Сейчас открыт гостевой режим. Локальные данные сохраняются на устройстве, синхронизация недоступна."
+                                "Сейчас открыт гостевой режим. Маршруты доступны без входа, синхронизация недоступна."
                             } else {
                                 "Аккаунт для входа, синхронизации маршрутов и прогноза."
                             }
@@ -154,7 +154,6 @@ fun AccountScreen(
                                     )
                                 }
                             }
-                            ProfileField("ID пользователя", uiState.userId)
                             ProfileField(
                                 "Последняя синхронизация",
                                 uiState.lastSyncTimestamp?.let(::formatTimestampOrDash) ?: "Еще не выполнялась"
@@ -164,8 +163,8 @@ fun AccountScreen(
 
                     item {
                         AppSectionCard(
-                            title = "Локальные данные",
-                            subtitle = "Профиль показывает только то, что уже сохранено на устройстве."
+                            title = "Мои маршруты",
+                            subtitle = "Краткая статистика по маршрутам и прогнозам."
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -202,7 +201,7 @@ fun AccountScreen(
                             ProfileField(
                                 "Состояние",
                                 if (uiState.isGuestMode) "Гостевой режим"
-                                else if (uiState.pendingSyncCount > 0) "Есть локальные изменения"
+                                else if (uiState.pendingSyncCount > 0) "Есть изменения для синхронизации"
                                 else "Синхронизировано"
                             )
                         }
@@ -212,28 +211,20 @@ fun AccountScreen(
                         item {
                             AppSectionCard(
                                 title = "Синхронизация",
-                                subtitle = "Данные на устройстве и в облаке."
+                                subtitle = "Сохраняет маршруты между устройством и сервером."
                             ) {
                                 ProfileField(
-                                    "Следующее действие",
-                                    describeNextSyncAction(uiState.nextSyncAction)
+                                    "Состояние",
+                                    if (uiState.pendingSyncCount > 0) {
+                                        "Есть изменения для синхронизации"
+                                    } else {
+                                        "Данные актуальны"
+                                    }
                                 )
                                 ProfileField(
-                                    "Маршрутов в облаке",
-                                    uiState.remoteRouteCount.toString()
-                                )
-                                ProfileField(
-                                    "Остановок в облаке",
-                                    uiState.remoteWaypointCount.toString()
-                                )
-                                ProfileField(
-                                    "Прогнозов в облаке",
-                                    uiState.remoteForecastCount.toString()
-                                )
-                                ProfileField(
-                                    "Последний контент",
-                                    uiState.remoteLatestContentTimestamp?.let(::formatTimestampOrDash)
-                                        ?: "Снимок пока отсутствует"
+                                    "Последняя синхронизация",
+                                    uiState.lastSyncTimestamp?.let(::formatTimestampOrDash)
+                                        ?: "Еще не выполнялась"
                                 )
                                 if (!uiState.syncPreviewErrorMessage.isNullOrBlank()) {
                                     AppMessageCard(
@@ -249,7 +240,7 @@ fun AccountScreen(
                     item {
                         AppSectionCard(
                             title = "Последние маршруты",
-                            subtitle = "Список поможет быстро проверить, что локальные данные действительно подхватились."
+                            subtitle = "Недавно измененные маршруты."
                         ) {
                             if (uiState.routeSummaries.isEmpty()) {
                                 Text(
@@ -292,7 +283,11 @@ fun AccountScreen(
                                 uiState.backupForecastCount.toString()
                             )
                             Text(
-                                text = uiState.backupFilePath ?: "Файл резервной копии пока не создан",
+                                text = if (uiState.backupFilePath != null) {
+                                    "Резервная копия готова."
+                                } else {
+                                    "Резервная копия пока не создана."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 8.dp)
@@ -326,7 +321,7 @@ fun AccountScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = {
-                                        createDocumentLauncher.launch(defaultBackupDocumentName(uiState.userId))
+                                        createDocumentLauncher.launch(defaultBackupDocumentName())
                                     },
                                     enabled = !uiState.isExportingBackup && !uiState.isImportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
@@ -351,7 +346,7 @@ fun AccountScreen(
                             message = if (uiState.isGuestMode) {
                                 "Гость может работать с локальными маршрутами, прогнозами и резервными копиями. Для синхронизации нужен вход в учетную запись."
                             } else {
-                                "Профиль хранит локальные данные, резервные копии и состояние синхронизации."
+                                "Профиль хранит маршруты, резервные копии и состояние синхронизации."
                             },
                             tone = MessageTone.Neutral
                         )
@@ -442,7 +437,7 @@ private fun StatsCard(
         modifier = modifier
     ) {
         Text(
-            text = "На устройстве",
+            text = "В профиле",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -455,19 +450,7 @@ private fun canSaveProfile(uiState: AccountUiState): Boolean {
     return uiState.editableEmail.trim().lowercase() != uiState.email.trim().lowercase()
 }
 
-private fun defaultBackupDocumentName(userId: String): String {
-    val safeUserId = userId.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "user" }
-    return "$safeUserId-routes-backup.json"
-}
-
-private fun describeNextSyncAction(action: SyncAction?): String {
-    return when (action) {
-        SyncAction.UPLOAD -> "Отправить локальные данные"
-        SyncAction.DOWNLOAD -> "Восстановить данные"
-        SyncAction.NO_CHANGES -> "Изменений нет"
-        null -> "Состояние еще не рассчитано"
-    }
-}
+private fun defaultBackupDocumentName(): String = "routes-backup.json"
 
 private fun syncButtonLabel(action: SyncAction?): String {
     return when (action) {

@@ -13,9 +13,11 @@ import com.example.myapplication.domain.usecase.GetRouteWeatherSummaryUseCase
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.usecase.RouteWithWaypointCount
 import com.example.myapplication.domain.sync.RouteSyncPendingResolver
+import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.feature.routes.RouteListItem
 import com.example.myapplication.feature.routes.WaypointMapMarker
 import com.example.myapplication.model.UserProfile
+import com.example.myapplication.model.WaypointForecastBundle
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -300,19 +302,21 @@ class MapHomeViewModel(
 
     private suspend fun loadWaypointMarkers(
         routeId: String,
-        bundles: List<com.example.myapplication.model.WaypointForecastBundle>
+        bundles: List<WaypointForecastBundle>
     ): List<WaypointMapMarker> {
         val bundlesByWaypointId = bundles.associateBy { bundle -> bundle.waypointId }
         return runCatching {
             waypointsRepository.getWaypoints(routeId).map { waypoint ->
                 val bundle = bundlesByWaypointId[waypoint.id]
+                val aggregatedForecast = bundle?.aggregatedForecast
                 WaypointMapMarker(
                     id = waypoint.id,
                     latitude = waypoint.latitude,
                     longitude = waypoint.longitude,
                     title = waypoint.pointName,
-                    status = bundle?.aggregatedForecast?.conditionStatus,
-                    statusExplanation = bundle?.aggregatedForecast?.statusExplanation,
+                    status = aggregatedForecast?.conditionStatus,
+                    statusExplanation = aggregatedForecast?.statusExplanation
+                        ?: aggregatedForecast?.let(WeatherStatusExplainer::explain),
                     forecastMessage = bundle?.message
                 )
             }
@@ -323,6 +327,6 @@ class MapHomeViewModel(
 
     private data class RouteItemDraft(
         val item: RouteListItem,
-        val bundles: List<com.example.myapplication.model.WaypointForecastBundle>
+        val bundles: List<WaypointForecastBundle>
     )
 }
