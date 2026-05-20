@@ -36,6 +36,7 @@ import com.example.myapplication.ui.components.OsmRouteMarker
 import com.example.myapplication.ui.components.RetryState
 import com.example.myapplication.ui.components.SecondaryActionButton
 import com.example.myapplication.ui.components.WeatherStatusBadge
+import com.example.myapplication.ui.components.rememberOsmRouteMapViewportState
 import com.example.myapplication.ui.format.displayLabel
 import com.example.myapplication.ui.format.formatDistanceKm
 
@@ -58,6 +59,7 @@ fun MapHomeScreen(
     onShowExamples: () -> Unit,
     onCreatedRouteNavigationHandled: () -> Unit
 ) {
+    val routeMapViewportState = rememberOsmRouteMapViewportState()
     val createdRouteId = when (uiState) {
         is MapHomeUiState.Content -> uiState.createdRouteId
         is MapHomeUiState.Empty -> uiState.createdRouteId
@@ -114,6 +116,7 @@ fun MapHomeScreen(
                     OsmRouteMap(
                         route = null,
                         markers = emptyList(),
+                        viewportState = routeMapViewportState,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!uiState.infoMessage.isNullOrBlank()) {
@@ -170,6 +173,7 @@ fun MapHomeScreen(
                             onMarkerClick = { waypointId ->
                                 onOpenWaypointForecast(selected.route.id, waypointId)
                             },
+                            viewportState = routeMapViewportState,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

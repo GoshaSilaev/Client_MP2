@@ -31,6 +31,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.WeatherConditionStatus
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
@@ -41,6 +44,7 @@ private const val ROUTE_MAP_BOUNDS_PADDING = 100
 private const val ROUTE_MAP_MAX_BOUNDING_ZOOM = 16.0
 private const val ROUTE_MAP_VIEWPORT_RETRY_DELAY_MS = 50L
 private const val ROUTE_MAP_VIEWPORT_RETRY_LIMIT = 10
+private const val MAX_SAVED_ROUTE_VIEWPORTS = 12
 
 data class OsmRouteMarker(
     val id: String,
@@ -51,12 +55,55 @@ data class OsmRouteMarker(
 )
 
 @Composable
+fun rememberOsmRouteMapViewportState(): OsmRouteMapViewportState {
+    return remember { OsmRouteMapViewportState() }
+}
+
+class OsmRouteMapViewportState internal constructor() {
+    private val snapshots = object : java.util.LinkedHashMap<Long, ViewportSnapshot>(
+        MAX_SAVED_ROUTE_VIEWPORTS,
+        0.75f,
+        true
+    ) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, ViewportSnapshot>?): Boolean {
+            return size > MAX_SAVED_ROUTE_VIEWPORTS
+        }
+    }
+
+    internal fun restoreIfAvailable(view: MapView, contentKey: Long): Boolean {
+        val snapshot = snapshots[contentKey] ?: return false
+        view.controller.setZoom(snapshot.zoom)
+        view.controller.setCenter(snapshot.center.toOsmPoint())
+        view.invalidate()
+        return true
+    }
+
+    internal fun save(view: MapView, contentKey: Long) {
+        if (view.width <= 0 || view.height <= 0) return
+        val mapCenter = view.mapCenter ?: return
+        snapshots[contentKey] = ViewportSnapshot(
+            center = GeoPoint(
+                latitude = mapCenter.latitude,
+                longitude = mapCenter.longitude
+            ),
+            zoom = view.zoomLevelDouble
+        )
+    }
+
+    private data class ViewportSnapshot(
+        val center: GeoPoint,
+        val zoom: Double
+    )
+}
+
+@Composable
 fun OsmRouteMap(
     route: Route?,
     routeGeometry: List<GeoPoint> = route?.geometry.orEmpty(),
     markers: List<OsmRouteMarker>,
     focusedMarkerId: String? = null,
     onMarkerClick: (String) -> Unit = {},
+    viewportState: OsmRouteMapViewportState = rememberOsmRouteMapViewportState(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -107,10 +154,12 @@ fun OsmRouteMap(
             }
         )
     }
+    val viewportStateKey = remember(viewportKey) { viewportKey.stateFingerprint() }
+    val latestViewportStateKey = rememberUpdatedState(viewportStateKey)
     val lastViewportKey = remember { mutableStateOf<RouteMapViewportKey?>(null) }
     val lastRenderKey = remember { mutableStateOf<RouteMapRenderKey?>(null) }
 
-    DisposableEffect(lifecycleOwner, mapView) {
+    DisposableEffect(lifecycleOwner, mapView, viewportState) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
@@ -120,11 +169,31 @@ fun OsmRouteMap(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            viewportState.save(mapView, latestViewportStateKey.value)
             lifecycleOwner.lifecycle.removeObserver(observer)
             mapView.onPause()
             mapView.overlays.clear()
             mapView.invalidate()
             mapView.onDetach()
+        }
+    }
+
+    DisposableEffect(mapView, viewportState, viewportStateKey) {
+        val listener = object : MapListener {
+            override fun onScroll(event: ScrollEvent?): Boolean {
+                viewportState.save(mapView, viewportStateKey)
+                return false
+            }
+
+            override fun onZoom(event: ZoomEvent?): Boolean {
+                viewportState.save(mapView, viewportStateKey)
+                return false
+            }
+        }
+        mapView.addMapListener(listener)
+        onDispose {
+            viewportState.save(mapView, viewportStateKey)
+            mapView.removeMapListener(listener)
         }
     }
 
@@ -155,6 +224,8 @@ fun OsmRouteMap(
                 focusedMarkerId = focusedMarkerId,
                 userLocation = userLocation.value,
                 viewportKey = viewportKey,
+                viewportState = viewportState,
+                viewportStateKey = viewportStateKey,
                 lastViewportKey = lastViewportKey
             )
         }
@@ -234,15 +305,22 @@ private fun fitRouteViewport(
     focusedMarkerId: String?,
     userLocation: GeoPoint?,
     viewportKey: RouteMapViewportKey,
+    viewportState: OsmRouteMapViewportState,
+    viewportStateKey: Long,
     lastViewportKey: androidx.compose.runtime.MutableState<RouteMapViewportKey?>
 ) {
     if (lastViewportKey.value == viewportKey) return
+    if (viewportState.restoreIfAvailable(view, viewportStateKey)) {
+        lastViewportKey.value = viewportKey
+        return
+    }
 
     val focusedMarker = markers.firstOrNull { marker -> marker.id == focusedMarkerId }
     if (focusedMarker != null) {
         view.controller.setZoom(15.5)
         view.controller.setCenter(OsmGeoPoint(focusedMarker.latitude, focusedMarker.longitude))
         lastViewportKey.value = viewportKey
+        viewportState.save(view, viewportStateKey)
         return
     }
 
@@ -255,6 +333,7 @@ private fun fitRouteViewport(
             view.controller.setZoom(12.0)
             view.controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
             lastViewportKey.value = viewportKey
+            viewportState.save(view, viewportStateKey)
         }
 
         points.size == 1 -> {
@@ -262,6 +341,7 @@ private fun fitRouteViewport(
             view.controller.setZoom(13.5)
             view.controller.setCenter(point.toOsmPoint())
             lastViewportKey.value = viewportKey
+            viewportState.save(view, viewportStateKey)
         }
 
         else -> {
@@ -276,6 +356,8 @@ private fun fitRouteViewport(
                 view = view,
                 boundingBox = boundingBox,
                 viewportKey = viewportKey,
+                viewportState = viewportState,
+                viewportStateKey = viewportStateKey,
                 lastViewportKey = lastViewportKey
             )
         }
@@ -286,6 +368,8 @@ private fun zoomToBoundingBoxWhenReady(
     view: MapView,
     boundingBox: BoundingBox,
     viewportKey: RouteMapViewportKey,
+    viewportState: OsmRouteMapViewportState,
+    viewportStateKey: Long,
     lastViewportKey: MutableState<RouteMapViewportKey?>,
     attempt: Int = 0
 ) {
@@ -296,6 +380,7 @@ private fun zoomToBoundingBoxWhenReady(
         if (view.zoomLevelDouble > ROUTE_MAP_MAX_BOUNDING_ZOOM) {
             view.controller.setZoom(ROUTE_MAP_MAX_BOUNDING_ZOOM)
         }
+        viewportState.save(view, viewportStateKey)
         view.invalidate()
         return
     }
@@ -311,6 +396,8 @@ private fun zoomToBoundingBoxWhenReady(
                 view = view,
                 boundingBox = boundingBox,
                 viewportKey = viewportKey,
+                viewportState = viewportState,
+                viewportStateKey = viewportStateKey,
                 lastViewportKey = lastViewportKey,
                 attempt = attempt + 1
             )
@@ -374,6 +461,18 @@ private data class RouteMapViewportKey(
     val focusedMarkerId: String?,
     val userLocationFingerprint: Long?
 )
+
+private fun RouteMapViewportKey.stateFingerprint(): Long {
+    var result = 17L
+    result = 31L * result + (routeId?.hashCode()?.toLong() ?: 0L)
+    result = 31L * result + routePointCount
+    result = 31L * result + routeGeometryFingerprint
+    result = 31L * result + markerCount
+    result = 31L * result + markerFingerprint
+    result = 31L * result + (focusedMarkerId?.hashCode()?.toLong() ?: 0L)
+    result = 31L * result + (userLocationFingerprint ?: 0L)
+    return result
+}
 
 private fun List<GeoPoint>.pointFingerprint(): Long {
     var result = 1L

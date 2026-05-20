@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -89,8 +86,6 @@ private const val DEFAULT_OFFLINE_MIN_ZOOM = 8
 private const val DEFAULT_OFFLINE_MAX_ZOOM = 13
 private const val OFFLINE_ZOOM_SLIDER_STEPS = MAX_OFFLINE_ZOOM - MIN_OFFLINE_ZOOM - 1
 private const val MAX_TILE_DOWNLOAD_COUNT = 1_800
-private const val RECTANGLE_HEIGHT_FACTOR = 0.58f
-private const val SQUARE_HEIGHT_LIMIT = 0.78f
 private const val OFFLINE_MAP_CREATION_DELAY_MS = 850L
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -146,10 +141,9 @@ private fun OfflineMapDownloadContent(
     val coroutineScope = rememberCoroutineScope()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val mapView = rememberOfflineMapView(context)
-    var shape by remember { mutableStateOf(SelectionShape.Rectangle) }
-    var selectionScale by remember { mutableStateOf(0.72f) }
     var selectedMinZoom by remember { mutableStateOf(DEFAULT_OFFLINE_MIN_ZOOM) }
     var selectedMaxZoom by remember { mutableStateOf(DEFAULT_OFFLINE_MAX_ZOOM) }
+    var currentMapZoom by remember { mutableStateOf(currentOfflineZoom(mapView)) }
     var selection by remember { mutableStateOf<OfflineMapSelection?>(null) }
     var downloadState by remember { mutableStateOf<OfflineDownloadState>(OfflineDownloadState.Idle) }
     var activeTask by remember { mutableStateOf<CacheManager.CacheManagerTask?>(null) }
@@ -188,10 +182,9 @@ private fun OfflineMapDownloadContent(
         selectionUpdateJob?.cancel()
         selectionUpdateJob = coroutineScope.launch {
             delay(debounceMs)
-            val bounds = computeSelectionBounds(
+            currentMapZoom = currentOfflineZoom(mapView)
+            val bounds = computeVisibleMapBounds(
                 view = mapView,
-                shape = shape,
-                selectionScale = selectionScale,
                 minZoom = selectedMinZoom,
                 maxZoom = selectedMaxZoom
             )
@@ -201,15 +194,21 @@ private fun OfflineMapDownloadContent(
                 return@launch
             }
             val selectionKey = bounds.toSelectionKey()
-            if (lastSelectionKey == selectionKey && selection != null) return@launch
+            if (lastSelectionKey == selectionKey && selection?.tileCount != null) return@launch
             lastSelectionKey = selectionKey
+            selection = OfflineMapSelection(
+                boundingBox = bounds.boundingBox,
+                minZoom = bounds.minZoom,
+                maxZoom = bounds.maxZoom,
+                tileCount = null
+            )
 
             val tileCount = withContext(Dispatchers.Default) {
                 possibleTilesInArea(bounds.boundingBox, bounds.minZoom, bounds.maxZoom)
             }
+            if (!isActive || lastSelectionKey != selectionKey) return@launch
             selection = OfflineMapSelection(
                 boundingBox = bounds.boundingBox,
-                currentZoom = bounds.currentZoom,
                 minZoom = bounds.minZoom,
                 maxZoom = bounds.maxZoom,
                 tileCount = tileCount
@@ -217,7 +216,7 @@ private fun OfflineMapDownloadContent(
         }
     }
 
-    DisposableEffect(mapView, shape, selectionScale, selectedMinZoom, selectedMaxZoom) {
+    DisposableEffect(mapView, selectedMinZoom, selectedMaxZoom) {
         val listener = object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
                 scheduleSelectionUpdate()
@@ -241,8 +240,8 @@ private fun OfflineMapDownloadContent(
         }
     }
 
-    LaunchedEffect(shape, selectionScale, selectedMinZoom, selectedMaxZoom) {
-        mapView.post { scheduleSelectionUpdate() }
+    LaunchedEffect(selectedMinZoom, selectedMaxZoom) {
+        mapView.post { scheduleSelectionUpdate(debounceMs = 0L) }
     }
 
     fun stopActiveOperation() {
@@ -499,12 +498,9 @@ private fun OfflineMapDownloadContent(
     val isBusy = activeTask != null || activeOperationJob != null
     OfflineMapSelector(
         mapView = mapView,
-        shape = shape,
-        selectionScale = selectionScale,
         minZoom = selectedMinZoom,
         maxZoom = selectedMaxZoom,
-        onShapeChange = { nextShape -> shape = nextShape },
-        onSelectionScaleChange = { nextScale -> selectionScale = nextScale },
+        currentZoom = currentMapZoom,
         onMinZoomChange = { nextZoom ->
             selectedMinZoom = nextZoom.coerceIn(MIN_OFFLINE_ZOOM, selectedMaxZoom)
         },
@@ -521,6 +517,7 @@ private fun OfflineMapDownloadContent(
         onCancelDownload = ::stopActiveOperation,
         onDownload = {
             val selectedArea = selection ?: return@OfflineMapSelector
+            val tileCount = selectedArea.tileCount ?: return@OfflineMapSelector
             val name = uiState.draftName.trim().ifBlank {
                 "Область ${uiState.regions.size + 1}"
             }
@@ -531,7 +528,7 @@ private fun OfflineMapDownloadContent(
                     boundingBox = selectedArea.boundingBox,
                     minZoom = selectedArea.minZoom,
                     maxZoom = selectedArea.maxZoom,
-                    tileCount = selectedArea.tileCount
+                    tileCount = tileCount
                 )
             )
         },
@@ -584,12 +581,9 @@ private fun OfflineMapDownloadContent(
 @Composable
 private fun OfflineMapSelector(
     mapView: MapView,
-    shape: SelectionShape,
-    selectionScale: Float,
     minZoom: Int,
     maxZoom: Int,
-    onShapeChange: (SelectionShape) -> Unit,
-    onSelectionScaleChange: (Float) -> Unit,
+    currentZoom: Double,
     onMinZoomChange: (Int) -> Unit,
     onMaxZoomChange: (Int) -> Unit,
     selection: OfflineMapSelection?,
@@ -605,57 +599,27 @@ private fun OfflineMapSelector(
     onUpdateRegion: (OfflineMapRegion) -> Unit,
     onDeleteRegion: (OfflineMapRegion) -> Unit
 ) {
-    BoxWithConstraints(
+    AndroidView(
+        factory = { mapView },
         modifier = Modifier
             .fillMaxWidth()
             .height(460.dp)
-            .clip(RoundedCornerShape(12.dp))
-    ) {
-        AndroidView(
-            factory = { mapView },
-            modifier = Modifier.fillMaxSize(),
-            update = {}
-        )
-        SelectionOverlay(
-            shape = shape,
-            selectionScale = selectionScale,
-            modifier = Modifier.align(Alignment.Center)
-        )
-    }
+            .clip(RoundedCornerShape(12.dp)),
+        update = {}
+    )
 
     AppSectionCard(
-        title = "Область",
+        title = "Видимая область",
         subtitle = selection?.boundsLabel() ?: "Карта готовится"
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ShapeButton(
-                text = "Прямоугольник",
-                selected = shape == SelectionShape.Rectangle,
-                onClick = { onShapeChange(SelectionShape.Rectangle) },
-                modifier = Modifier.weight(1f)
-            )
-            ShapeButton(
-                text = "Квадрат",
-                selected = shape == SelectionShape.Square,
-                onClick = { onShapeChange(SelectionShape.Square) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Text(
-            text = "Размер",
-            style = MaterialTheme.typography.labelLarge
-        )
-        Slider(
-            value = selectionScale,
-            onValueChange = onSelectionScaleChange,
-            valueRange = 0.38f..0.9f
-        )
         Text(
             text = "Уровни масштаба",
             style = MaterialTheme.typography.labelLarge
+        )
+        Text(
+            text = "Текущий zoom карты: ${formatZoomLevel(currentZoom)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -685,13 +649,14 @@ private fun OfflineMapSelector(
             steps = OFFLINE_ZOOM_SLIDER_STEPS
         )
         selection?.let { selectedArea ->
+            val tileCountLabel = selectedArea.tileCount?.toString() ?: "расчет..."
             Text(
-                text = "Масштаб: ${selectedArea.minZoom}-${selectedArea.maxZoom}. Тайлов: ${selectedArea.tileCount}.",
+                text = "Масштаб: ${selectedArea.minZoom}-${selectedArea.maxZoom}. Тайлов: $tileCountLabel.",
                 style = MaterialTheme.typography.bodyMedium
             )
-            if (selectedArea.tileCount > MAX_TILE_DOWNLOAD_COUNT) {
+            if (selectedArea.tileCount != null && selectedArea.tileCount > MAX_TILE_DOWNLOAD_COUNT) {
                 AppMessageCard(
-                    message = "Слишком большой набор: уменьшите область или диапазон zoom. Максимум $MAX_TILE_DOWNLOAD_COUNT тайлов.",
+                    message = "Слишком большой набор: приблизьте карту или уменьшите диапазон zoom. Максимум $MAX_TILE_DOWNLOAD_COUNT тайлов.",
                     tone = MessageTone.Warning
                 )
             }
@@ -719,55 +684,6 @@ private fun OfflineMapSelector(
 }
 
 @Composable
-private fun SelectionOverlay(
-    shape: SelectionShape,
-    selectionScale: Float,
-    modifier: Modifier = Modifier
-) {
-    val borderColor = MaterialTheme.colorScheme.primary
-    val fillColor = borderColor.copy(alpha = 0.10f)
-    val overlayShape = RoundedCornerShape(8.dp)
-    val baseModifier = modifier
-        .border(3.dp, borderColor, overlayShape)
-        .background(fillColor, overlayShape)
-
-    if (shape == SelectionShape.Square) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val side = minOf(maxWidth * selectionScale, maxHeight * SQUARE_HEIGHT_LIMIT)
-            Box(
-                modifier = baseModifier
-                    .align(Alignment.Center)
-                    .size(side)
-            )
-        }
-    } else {
-        Box(
-            modifier = baseModifier
-                .fillMaxWidth(selectionScale)
-                .fillMaxHeight(rectangleHeightFraction(selectionScale))
-        )
-    }
-}
-
-@Composable
-private fun ShapeButton(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    if (selected) {
-        Button(onClick = onClick, modifier = modifier) {
-            Text(text)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier) {
-            Text(text)
-        }
-    }
-}
-
-@Composable
 private fun DownloadPanel(
     selection: OfflineMapSelection?,
     draftName: String,
@@ -778,8 +694,9 @@ private fun DownloadPanel(
     onCancelDownload: () -> Unit,
     onDownload: () -> Unit
 ) {
-    val isAreaReady = selection != null &&
-        selection.tileCount in 1..MAX_TILE_DOWNLOAD_COUNT &&
+    val selectedTileCount = selection?.tileCount
+    val isAreaReady = selectedTileCount != null &&
+        selectedTileCount in 1..MAX_TILE_DOWNLOAD_COUNT &&
         isCacheAvailable
 
     AppSectionCard(
@@ -1034,41 +951,38 @@ private fun tileRangeSize(start: Int, end: Int, upperBound: Int): Long {
     return min(upperBound, safeEnd - start + 1).coerceAtLeast(0).toLong()
 }
 
-private fun computeSelectionBounds(
+private fun computeVisibleMapBounds(
     view: MapView,
-    shape: SelectionShape,
-    selectionScale: Float,
     minZoom: Int,
     maxZoom: Int
 ): OfflineMapSelectionBounds? {
     if (view.width <= 0 || view.height <= 0) return null
 
-    val (selectionWidth, selectionHeight) = selectionSizePx(
-        viewWidth = view.width,
-        viewHeight = view.height,
-        shape = shape,
-        selectionScale = selectionScale
-    )
-    val left = ((view.width - selectionWidth) / 2f).roundToInt()
-    val top = ((view.height - selectionHeight) / 2f).roundToInt()
-    val right = left + selectionWidth
-    val bottom = top + selectionHeight
-    val northWest = view.projection.fromPixels(left, top)
-    val southEast = view.projection.fromPixels(right, bottom)
+    val northWest = view.projection.fromPixels(0, 0)
+    val southEast = view.projection.fromPixels(view.width, view.height)
     val north = max(northWest.latitude, southEast.latitude).coerceIn(-85.0, 85.0)
     val south = min(northWest.latitude, southEast.latitude).coerceIn(-85.0, 85.0)
     val east = max(northWest.longitude, southEast.longitude).coerceIn(-180.0, 180.0)
     val west = min(northWest.longitude, southEast.longitude).coerceIn(-180.0, 180.0)
     val boundingBox = BoundingBox(north, east, south, west)
-    val currentZoom = view.zoomLevelDouble.roundToInt().coerceIn(MIN_OFFLINE_ZOOM, MAX_OFFLINE_ZOOM)
     val zoomRange = normalizeOfflineZoomRange(minZoom = minZoom, maxZoom = maxZoom)
 
     return OfflineMapSelectionBounds(
         boundingBox = boundingBox,
-        currentZoom = currentZoom,
         minZoom = zoomRange.minZoom,
         maxZoom = zoomRange.maxZoom
     )
+}
+
+private fun currentOfflineZoom(view: MapView): Double {
+    return view.zoomLevelDouble.coerceIn(
+        MIN_OFFLINE_ZOOM.toDouble(),
+        MAX_OFFLINE_ZOOM.toDouble()
+    )
+}
+
+private fun formatZoomLevel(zoom: Double): String {
+    return String.format(Locale.US, "%.1f", zoom)
 }
 
 internal fun normalizeOfflineZoomRange(minZoom: Int, maxZoom: Int): OfflineZoomRange {
@@ -1084,31 +998,6 @@ internal fun normalizeOfflineZoomRange(minZoom: Int, maxZoom: Int): OfflineZoomR
 @Suppress("DEPRECATION")
 private fun CacheManager.CacheManagerTask.cancelDownload() {
     cancel(true)
-}
-
-private fun selectionSizePx(
-    viewWidth: Int,
-    viewHeight: Int,
-    shape: SelectionShape,
-    selectionScale: Float
-): Pair<Int, Int> {
-    val safeScale = selectionScale.coerceIn(0.38f, 0.9f)
-    return if (shape == SelectionShape.Square) {
-        val side = min(viewWidth * safeScale, viewHeight * SQUARE_HEIGHT_LIMIT)
-            .roundToInt()
-            .coerceAtLeast(1)
-        side to side
-    } else {
-        val width = (viewWidth * safeScale).roundToInt().coerceAtLeast(1)
-        val height = (viewHeight * rectangleHeightFraction(safeScale))
-            .roundToInt()
-            .coerceAtLeast(1)
-        width to height
-    }
-}
-
-private fun rectangleHeightFraction(selectionScale: Float): Float {
-    return (selectionScale * RECTANGLE_HEIGHT_FACTOR).coerceIn(0.28f, 0.62f)
 }
 
 private fun OfflineMapSelection.boundsLabel(): String {
@@ -1166,7 +1055,7 @@ private fun OfflineMapRegion.tileIds(): List<Long> {
 
 private fun OfflineDownloadState.statusText(): String {
     return when (this) {
-        OfflineDownloadState.Idle -> "Выбранная область сохранится в постоянный кэш карты"
+        OfflineDownloadState.Idle -> "Видимая область сохранится в постоянный кэш карты"
         OfflineDownloadState.Canceled -> "Остановлено"
         is OfflineDownloadState.Downloading -> "Идет загрузка"
         is OfflineDownloadState.Cleaning -> "Идет удаление"
@@ -1175,22 +1064,15 @@ private fun OfflineDownloadState.statusText(): String {
     }
 }
 
-private enum class SelectionShape {
-    Rectangle,
-    Square
-}
-
 private data class OfflineMapSelection(
     val boundingBox: BoundingBox,
-    val currentZoom: Int,
     val minZoom: Int,
     val maxZoom: Int,
-    val tileCount: Int
+    val tileCount: Int?
 )
 
 private data class OfflineMapSelectionBounds(
     val boundingBox: BoundingBox,
-    val currentZoom: Int,
     val minZoom: Int,
     val maxZoom: Int
 )
