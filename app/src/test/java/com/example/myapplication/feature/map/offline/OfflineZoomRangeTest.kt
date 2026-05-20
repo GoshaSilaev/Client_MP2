@@ -25,4 +25,12 @@ class OfflineZoomRangeTest {
 
         assertEquals(OfflineZoomRange(minZoom = 9, maxZoom = 16), range)
     }
+
+    @Test
+    fun `uses current zoom as offline minimum level`() {
+        assertEquals(10, offlineDownloadMinZoomForCurrentZoom(10.0))
+        assertEquals(11, offlineDownloadMinZoomForCurrentZoom(10.1))
+        assertEquals(4, offlineDownloadMinZoomForCurrentZoom(1.0))
+        assertEquals(17, offlineDownloadMinZoomForCurrentZoom(18.0))
+    }
 }

@@ -64,6 +64,7 @@ import com.example.myapplication.ui.components.reloadTilesFromOfflineCache
 import com.example.myapplication.ui.components.routePlannerOfflineTileSourceAcceptsBulkDownload
 import com.example.myapplication.ui.format.formatTimestamp
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -84,9 +85,7 @@ import org.osmdroid.views.MapView
 
 private const val MIN_OFFLINE_ZOOM = 4
 private const val MAX_OFFLINE_ZOOM = 17
-private const val DEFAULT_OFFLINE_MIN_ZOOM = 8
 private const val DEFAULT_OFFLINE_MAX_ZOOM = 13
-private const val OFFLINE_ZOOM_SLIDER_STEPS = MAX_OFFLINE_ZOOM - MIN_OFFLINE_ZOOM - 1
 private const val MAX_TILE_DOWNLOAD_COUNT = 1_800
 private const val OFFLINE_MAP_CREATION_DELAY_MS = 850L
 
@@ -143,7 +142,6 @@ private fun OfflineMapDownloadContent(
     val coroutineScope = rememberCoroutineScope()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val mapView = rememberOfflineMapView(context)
-    var selectedMinZoom by remember { mutableIntStateOf(DEFAULT_OFFLINE_MIN_ZOOM) }
     var selectedMaxZoom by remember { mutableIntStateOf(DEFAULT_OFFLINE_MAX_ZOOM) }
     var currentMapZoom by remember { mutableDoubleStateOf(currentOfflineZoom(mapView)) }
     var selection by remember { mutableStateOf<OfflineMapSelection?>(null) }
@@ -184,11 +182,17 @@ private fun OfflineMapDownloadContent(
         selectionUpdateJob?.cancel()
         selectionUpdateJob = coroutineScope.launch {
             delay(debounceMs)
-            currentMapZoom = currentOfflineZoom(mapView)
+            val nextMapZoom = currentOfflineZoom(mapView)
+            currentMapZoom = nextMapZoom
+            val minZoom = offlineDownloadMinZoomForCurrentZoom(nextMapZoom)
+            val maxZoom = selectedMaxZoom.coerceIn(minZoom, MAX_OFFLINE_ZOOM)
+            if (selectedMaxZoom != maxZoom) {
+                selectedMaxZoom = maxZoom
+            }
             val bounds = computeVisibleMapBounds(
                 view = mapView,
-                minZoom = selectedMinZoom,
-                maxZoom = selectedMaxZoom
+                minZoom = minZoom,
+                maxZoom = maxZoom
             )
             if (bounds == null) {
                 selection = null
@@ -218,13 +222,14 @@ private fun OfflineMapDownloadContent(
         }
     }
 
-    fun applyZoomRange(minZoom: Int, maxZoom: Int) {
-        selectedMinZoom = minZoom
-        selectedMaxZoom = maxZoom
+    fun applyMaxZoom(maxZoom: Int) {
+        val minZoom = offlineDownloadMinZoomForCurrentZoom(currentOfflineZoom(mapView))
+        val nextMaxZoom = maxZoom.coerceIn(minZoom, MAX_OFFLINE_ZOOM)
+        selectedMaxZoom = nextMaxZoom
         lastSelectionKey = null
         selection = selection?.copy(
             minZoom = minZoom,
-            maxZoom = maxZoom,
+            maxZoom = nextMaxZoom,
             tileCount = null
         )
         mapView.post { scheduleSelectionUpdate(debounceMs = 0L) }
@@ -254,7 +259,7 @@ private fun OfflineMapDownloadContent(
         }
     }
 
-    LaunchedEffect(selectedMinZoom, selectedMaxZoom) {
+    LaunchedEffect(selectedMaxZoom) {
         mapView.post { scheduleSelectionUpdate(debounceMs = 0L) }
     }
 
@@ -510,24 +515,15 @@ private fun OfflineMapDownloadContent(
     }
 
     val isBusy = activeTask != null || activeOperationJob != null
+    val currentMinZoom = offlineDownloadMinZoomForCurrentZoom(currentMapZoom)
+    val currentMaxZoom = selectedMaxZoom.coerceIn(currentMinZoom, MAX_OFFLINE_ZOOM)
     OfflineMapSelector(
         mapView = mapView,
-        minZoom = selectedMinZoom,
-        maxZoom = selectedMaxZoom,
+        minZoom = currentMinZoom,
+        maxZoom = currentMaxZoom,
         currentZoom = currentMapZoom,
-        onMinZoomChange = { nextZoom ->
-            val nextMinZoom = nextZoom.coerceIn(MIN_OFFLINE_ZOOM, selectedMaxZoom)
-            applyZoomRange(
-                minZoom = nextMinZoom,
-                maxZoom = selectedMaxZoom
-            )
-        },
         onMaxZoomChange = { nextZoom ->
-            val nextMaxZoom = nextZoom.coerceIn(selectedMinZoom, MAX_OFFLINE_ZOOM)
-            applyZoomRange(
-                minZoom = selectedMinZoom,
-                maxZoom = nextMaxZoom
-            )
+            applyMaxZoom(nextZoom)
         },
         selection = selection,
         regions = uiState.regions,
@@ -606,7 +602,6 @@ private fun OfflineMapSelector(
     minZoom: Int,
     maxZoom: Int,
     currentZoom: Double,
-    onMinZoomChange: (Int) -> Unit,
     onMaxZoomChange: (Int) -> Unit,
     selection: OfflineMapSelection?,
     regions: List<OfflineMapRegion>,
@@ -648,28 +643,30 @@ private fun OfflineMapSelector(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Мин: $minZoom",
+                text = "От текущего: $minZoom",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Макс: $maxZoom",
+                text = "До: $maxZoom",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Slider(
-            value = minZoom.toFloat(),
-            onValueChange = { nextZoom -> onMinZoomChange(nextZoom.roundToInt()) },
-            valueRange = MIN_OFFLINE_ZOOM.toFloat()..MAX_OFFLINE_ZOOM.toFloat(),
-            steps = OFFLINE_ZOOM_SLIDER_STEPS
-        )
-        Slider(
-            value = maxZoom.toFloat(),
-            onValueChange = { nextZoom -> onMaxZoomChange(nextZoom.roundToInt()) },
-            valueRange = MIN_OFFLINE_ZOOM.toFloat()..MAX_OFFLINE_ZOOM.toFloat(),
-            steps = OFFLINE_ZOOM_SLIDER_STEPS
-        )
+        if (minZoom < MAX_OFFLINE_ZOOM) {
+            Slider(
+                value = maxZoom.toFloat(),
+                onValueChange = { nextZoom -> onMaxZoomChange(nextZoom.roundToInt()) },
+                valueRange = minZoom.toFloat()..MAX_OFFLINE_ZOOM.toFloat(),
+                steps = (MAX_OFFLINE_ZOOM - minZoom - 1).coerceAtLeast(0)
+            )
+        } else {
+            Text(
+                text = "Карта уже на максимальном zoom.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         selection?.let { selectedArea ->
             val tileCountLabel = selectedArea.tileCount?.toString() ?: "расчет..."
             Text(
@@ -678,7 +675,7 @@ private fun OfflineMapSelector(
             )
             if (selectedArea.tileCount != null && selectedArea.tileCount > MAX_TILE_DOWNLOAD_COUNT) {
                 AppMessageCard(
-                    message = "Слишком большой набор: приблизьте карту или уменьшите диапазон zoom. Максимум $MAX_TILE_DOWNLOAD_COUNT тайлов.",
+                    message = "Слишком большой набор: приблизьте карту или уменьшите верхний zoom. Максимум $MAX_TILE_DOWNLOAD_COUNT тайлов.",
                     tone = MessageTone.Warning
                 )
             }
@@ -1001,6 +998,10 @@ private fun currentOfflineZoom(view: MapView): Double {
         MIN_OFFLINE_ZOOM.toDouble(),
         MAX_OFFLINE_ZOOM.toDouble()
     )
+}
+
+internal fun offlineDownloadMinZoomForCurrentZoom(currentZoom: Double): Int {
+    return ceil(currentZoom).toInt().coerceIn(MIN_OFFLINE_ZOOM, MAX_OFFLINE_ZOOM)
 }
 
 private fun formatZoomLevel(zoom: Double): String {
