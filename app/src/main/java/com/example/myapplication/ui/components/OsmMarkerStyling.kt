@@ -30,8 +30,18 @@ fun Marker.setTintedDefaultIcon(
 fun Marker.setWeatherMarkerIcon(
     context: Context,
     status: WeatherConditionStatus?,
-    isFocused: Boolean = false
+    isFocused: Boolean = false,
+    isOutdated: Boolean = false
 ) {
+    if (isOutdated) {
+        icon = createWeatherAlertIcon(
+            context = context,
+            status = WeatherConditionStatus.ATTENTION,
+            isFocused = isFocused
+        )
+        return
+    }
+
     when (status) {
         WeatherConditionStatus.ATTENTION,
         WeatherConditionStatus.DANGEROUS -> {

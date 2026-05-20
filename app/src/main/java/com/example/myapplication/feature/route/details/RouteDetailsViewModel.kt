@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.myapplication.core.di.AppContainer
 import com.example.myapplication.core.util.toUserMessage
 import com.example.myapplication.domain.weather.RouteWeatherSummaryBuilder
+import com.example.myapplication.feature.weather.common.ForecastEditNotice
+import com.example.myapplication.feature.weather.common.forecastEditNotice
+import com.example.myapplication.feature.weather.common.forecastEditSummary
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.Waypoint
 import com.example.myapplication.model.WaypointForecastBundle
@@ -54,12 +57,19 @@ class RouteDetailsViewModel(
                 }
             }.onSuccess { data ->
                 val summary = RouteWeatherSummaryBuilder.fromBundles(data.bundles)
+                val editNotices = buildForecastEditNotices(
+                    route = data.route,
+                    waypoints = data.waypoints,
+                    bundles = data.bundles
+                )
                 _uiState.value = RouteDetailsUiState.Content(
                     route = data.route,
                     waypoints = data.waypoints,
                     weatherStatus = summary.status,
                     weatherSummary = summary.summaryText,
                     isWeatherStale = summary.isStale,
+                    forecastEditSummary = forecastEditSummary(editNotices),
+                    forecastEditedWaypointIds = editNotices.map { notice -> notice.waypointId }.toSet(),
                     waypointStatuses = buildWaypointStatusMap(data.bundles)
                 )
             }
@@ -82,10 +92,17 @@ class RouteDetailsViewModel(
                 .onSuccess { bundles ->
                     val staleCount = bundles.count { bundle -> bundle.isStale }
                     val summary = RouteWeatherSummaryBuilder.fromBundles(bundles)
+                    val editNotices = buildForecastEditNotices(
+                        route = state.route,
+                        waypoints = state.waypoints,
+                        bundles = bundles
+                    )
                     _uiState.value = state.copy(
                         weatherStatus = summary.status,
                         weatherSummary = summary.summaryText,
                         isWeatherStale = summary.isStale,
+                        forecastEditSummary = forecastEditSummary(editNotices),
+                        forecastEditedWaypointIds = editNotices.map { notice -> notice.waypointId }.toSet(),
                         waypointStatuses = buildWaypointStatusMap(bundles),
                         isForecastRequestInProgress = false,
                         needsMapHomeRefresh = state.needsMapHomeRefresh || bundles.isNotEmpty(),
@@ -111,6 +128,21 @@ class RouteDetailsViewModel(
     ): Map<String, com.example.myapplication.model.WeatherConditionStatus?> {
         return bundles.associate { bundle ->
             bundle.waypointId to bundle.aggregatedForecast?.conditionStatus
+        }
+    }
+
+    private fun buildForecastEditNotices(
+        route: Route,
+        waypoints: List<Waypoint>,
+        bundles: List<WaypointForecastBundle>
+    ): List<ForecastEditNotice> {
+        val bundlesByWaypointId = bundles.associateBy { bundle -> bundle.waypointId }
+        return waypoints.mapNotNull { waypoint ->
+            forecastEditNotice(
+                routeUpdatedAt = route.updatedAt,
+                waypoint = waypoint,
+                bundle = bundlesByWaypointId[waypoint.id]
+            )
         }
     }
 

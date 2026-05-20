@@ -51,7 +51,8 @@ data class OsmRouteMarker(
     val latitude: Double,
     val longitude: Double,
     val title: String,
-    val status: WeatherConditionStatus?
+    val status: WeatherConditionStatus?,
+    val isForecastOutdated: Boolean = false
 )
 
 @Composable
@@ -305,7 +306,8 @@ private fun renderRouteMap(
                 setWeatherMarkerIcon(
                     context = view.context,
                     status = markerData.status,
-                    isFocused = markerData.id == focusedMarkerId
+                    isFocused = markerData.id == focusedMarkerId,
+                    isOutdated = markerData.isForecastOutdated
                 )
                 setOnMarkerClickListener { _, _ ->
                     onMarkerClick(markerData.id)
@@ -539,6 +541,7 @@ private fun List<OsmRouteMarker>.markerFingerprint(includeTitlesAndStatus: Boole
         if (includeTitlesAndStatus) {
             result = 31L * result + marker.title.hashCode()
             result = 31L * result + (marker.status?.ordinal ?: -1)
+            result = 31L * result + if (marker.isForecastOutdated) 1 else 0
         }
     }
     return result

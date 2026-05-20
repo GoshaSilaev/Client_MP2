@@ -115,6 +115,13 @@ fun RouteForecastScreen(
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
+                    if (!uiState.forecastEditSummary.isNullOrBlank()) {
+                        AppMessageCard(
+                            message = uiState.forecastEditSummary,
+                            tone = MessageTone.Warning,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
                     if (!uiState.errorMessage.isNullOrBlank()) {
                         AppMessageCard(
                             message = uiState.errorMessage,
@@ -170,6 +177,12 @@ private fun RouteForecastCard(
             AppMessageCard(
                 message = item.partialDataMessage
                     ?: "Часть погодных данных недоступна. Показываем то, что удалось получить.",
+                tone = MessageTone.Warning
+            )
+        }
+        item.forecastEditNotice?.let { notice ->
+            AppMessageCard(
+                message = notice.detailMessage,
                 tone = MessageTone.Warning
             )
         }

@@ -16,6 +16,8 @@ import com.example.myapplication.domain.sync.RouteSyncPendingResolver
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
 import com.example.myapplication.feature.routes.RouteListItem
 import com.example.myapplication.feature.routes.WaypointMapMarker
+import com.example.myapplication.feature.weather.common.forecastEditNotice
+import com.example.myapplication.feature.weather.common.forecastEditSummary
 import com.example.myapplication.model.UserProfile
 import com.example.myapplication.model.WaypointForecastBundle
 import kotlinx.coroutines.CoroutineDispatcher
@@ -124,7 +126,7 @@ class MapHomeViewModel(
                     } ?: routeDrafts.first()
                     val selectedMarkers = withContext(workDispatcher) {
                         loadWaypointMarkers(
-                            routeId = selectedDraft.item.route.id,
+                            route = selectedDraft.item.route,
                             bundles = selectedDraft.bundles
                         )
                     }
@@ -278,6 +280,11 @@ class MapHomeViewModel(
                         routeId = item.route.id,
                         waypointCount = item.waypointCount
                     )
+                    val forecastEditSummary = buildForecastEditSummary(
+                        routeUpdatedAt = item.route.updatedAt,
+                        routeId = item.route.id,
+                        bundles = weatherState.bundles
+                    )
                     RouteItemDraft(
                         item = RouteListItem(
                             route = item.route,
@@ -290,6 +297,7 @@ class MapHomeViewModel(
                             weatherStatus = weatherState.summary.status,
                             weatherSummary = weatherState.summary.summaryText,
                             isWeatherStale = weatherState.summary.isStale,
+                            forecastEditSummary = forecastEditSummary,
                             waypoints = emptyList()
                         ),
                         bundles = weatherState.bundles
@@ -300,14 +308,19 @@ class MapHomeViewModel(
     }
 
     private suspend fun loadWaypointMarkers(
-        routeId: String,
+        route: com.example.myapplication.model.Route,
         bundles: List<WaypointForecastBundle>
     ): List<WaypointMapMarker> {
         val bundlesByWaypointId = bundles.associateBy { bundle -> bundle.waypointId }
         return runCatching {
-            waypointsRepository.getWaypoints(routeId).map { waypoint ->
+            waypointsRepository.getWaypoints(route.id).map { waypoint ->
                 val bundle = bundlesByWaypointId[waypoint.id]
                 val aggregatedForecast = bundle?.aggregatedForecast
+                val editNotice = forecastEditNotice(
+                    routeUpdatedAt = route.updatedAt,
+                    waypoint = waypoint,
+                    bundle = bundle
+                )
                 WaypointMapMarker(
                     id = waypoint.id,
                     latitude = waypoint.latitude,
@@ -316,12 +329,33 @@ class MapHomeViewModel(
                     status = aggregatedForecast?.conditionStatus,
                     statusExplanation = aggregatedForecast?.statusExplanation
                         ?: aggregatedForecast?.let(WeatherStatusExplainer::explain),
-                    forecastMessage = bundle?.message
+                    forecastMessage = bundle?.message,
+                    forecastEditMessage = editNotice?.shortMessage,
+                    isForecastOutdated = editNotice != null
                 )
             }
         }.getOrElse {
             emptyList()
         }
+    }
+
+    private suspend fun buildForecastEditSummary(
+        routeUpdatedAt: Long,
+        routeId: String,
+        bundles: List<WaypointForecastBundle>
+    ): String? {
+        if (bundles.isEmpty()) return null
+        val bundlesByWaypointId = bundles.associateBy { bundle -> bundle.waypointId }
+        return runCatching {
+            val notices = waypointsRepository.getWaypoints(routeId).mapNotNull { waypoint ->
+                forecastEditNotice(
+                    routeUpdatedAt = routeUpdatedAt,
+                    waypoint = waypoint,
+                    bundle = bundlesByWaypointId[waypoint.id]
+                )
+            }
+            forecastEditSummary(notices)
+        }.getOrNull()
     }
 
     private data class RouteItemDraft(

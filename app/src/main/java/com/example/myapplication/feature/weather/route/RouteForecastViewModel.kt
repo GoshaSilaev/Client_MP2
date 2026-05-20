@@ -12,7 +12,10 @@ import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.weather.hasPartialData
 import com.example.myapplication.domain.weather.partialDataExplanation
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
+import com.example.myapplication.feature.weather.common.forecastEditNotice
+import com.example.myapplication.feature.weather.common.forecastEditSummary
 import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.Waypoint
 import com.example.myapplication.model.WaypointForecastBundle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -57,7 +60,9 @@ class RouteForecastViewModel(
                     ForecastScreenData(
                         routeName = route.routeName,
                         routeType = route.routeType,
+                        routeUpdatedAt = route.updatedAt,
                         items = buildItems(
+                            routeUpdatedAt = route.updatedAt,
                             waypoints = waypointsDeferred.await(),
                             bundles = bundlesDeferred.await()
                         )
@@ -71,7 +76,11 @@ class RouteForecastViewModel(
                         routeId = routeId,
                         routeName = data.routeName,
                         routeType = data.routeType,
+                        routeUpdatedAt = data.routeUpdatedAt,
                         items = data.items,
+                        forecastEditSummary = forecastEditSummary(
+                            data.items.mapNotNull { item -> item.forecastEditNotice }
+                        ),
                         infoMessage = buildInfoMessage(data.items)
                     )
                 }
@@ -93,10 +102,17 @@ class RouteForecastViewModel(
             runCatching {
                 val bundles = weatherRepository.refreshForecastByRouteId(routeId)
                 val waypoints = waypointsRepository.getWaypoints(routeId)
-                buildItems(waypoints, bundles)
+                buildItems(
+                    routeUpdatedAt = current.routeUpdatedAt,
+                    waypoints = waypoints,
+                    bundles = bundles
+                )
             }.onSuccess { items ->
                 _uiState.value = current.copy(
                     items = items,
+                    forecastEditSummary = forecastEditSummary(
+                        items.mapNotNull { item -> item.forecastEditNotice }
+                    ),
                     isRefreshing = false,
                     needsMapHomeRefresh = current.needsMapHomeRefresh || items.isNotEmpty(),
                     infoMessage = buildRefreshMessage(items),
@@ -112,12 +128,18 @@ class RouteForecastViewModel(
     }
 
     private fun buildItems(
-        waypoints: List<com.example.myapplication.model.Waypoint>,
+        routeUpdatedAt: Long,
+        waypoints: List<Waypoint>,
         bundles: List<WaypointForecastBundle>
     ): List<RouteForecastItem> {
         val bundlesByWaypointId = bundles.associateBy { bundle -> bundle.waypointId }
         return waypoints.map { waypoint ->
             val bundle = bundlesByWaypointId[waypoint.id]
+            val editNotice = forecastEditNotice(
+                routeUpdatedAt = routeUpdatedAt,
+                waypoint = waypoint,
+                bundle = bundle
+            )
             RouteForecastItem(
                 waypointId = waypoint.id,
                 pointName = waypoint.pointName,
@@ -130,7 +152,8 @@ class RouteForecastViewModel(
                 hasPartialData = bundle?.hasPartialData() == true,
                 partialDataMessage = bundle?.partialDataExplanation(),
                 isStale = bundle?.isStale == true,
-                message = bundle?.message
+                message = bundle?.message,
+                forecastEditNotice = editNotice
             )
         }
     }
@@ -166,6 +189,7 @@ class RouteForecastViewModel(
     private data class ForecastScreenData(
         val routeName: String,
         val routeType: RouteType,
+        val routeUpdatedAt: Long,
         val items: List<RouteForecastItem>
     )
 

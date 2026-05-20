@@ -153,7 +153,8 @@ fun MapHomeScreen(
                             latitude = waypoint.latitude,
                             longitude = waypoint.longitude,
                             title = waypoint.title,
-                            status = waypoint.status
+                            status = waypoint.status,
+                            isForecastOutdated = waypoint.isForecastOutdated
                         )
                     }
                 }
@@ -199,6 +200,15 @@ fun MapHomeScreen(
                             AppMessageCard(
                                 message = uiState.infoMessage,
                                 tone = MessageTone.Success
+                            )
+                        }
+                    }
+
+                    if (!selected.forecastEditSummary.isNullOrBlank()) {
+                        item {
+                            AppMessageCard(
+                                message = selected.forecastEditSummary,
+                                tone = MessageTone.Warning
                             )
                         }
                     }
@@ -304,6 +314,12 @@ private fun SelectedWaypointSummaryPanel(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (!waypoint.forecastEditMessage.isNullOrBlank()) {
+                    AppMessageCard(
+                        message = waypoint.forecastEditMessage,
+                        tone = MessageTone.Warning
+                    )
+                }
                 TextButton(
                     onClick = { onOpenWaypointForecast(waypoint.id) },
                     modifier = Modifier.fillMaxWidth()
@@ -379,6 +395,12 @@ private fun RouteCompactCard(
                 text = "Сводка: ${item.weatherSummary}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (!item.forecastEditSummary.isNullOrBlank()) {
+            AppMessageCard(
+                message = item.forecastEditSummary,
+                tone = MessageTone.Warning
             )
         }
         Row(

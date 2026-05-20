@@ -78,14 +78,19 @@ fun RouteDetailsScreen(
             }
 
             is RouteDetailsUiState.Content -> {
-                val mapMarkers = remember(uiState.waypoints, uiState.waypointStatuses) {
+                val mapMarkers = remember(
+                    uiState.waypoints,
+                    uiState.waypointStatuses,
+                    uiState.forecastEditedWaypointIds
+                ) {
                     uiState.waypoints.map { waypoint ->
                         OsmRouteMarker(
                             id = waypoint.id,
                             latitude = waypoint.latitude,
                             longitude = waypoint.longitude,
                             title = waypoint.pointName,
-                            status = uiState.waypointStatuses[waypoint.id]
+                            status = uiState.waypointStatuses[waypoint.id],
+                            isForecastOutdated = waypoint.id in uiState.forecastEditedWaypointIds
                         )
                     }
                 }
@@ -125,6 +130,12 @@ fun RouteDetailsScreen(
                                     text = "Сводка: ${uiState.weatherSummary}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (!uiState.forecastEditSummary.isNullOrBlank()) {
+                                AppMessageCard(
+                                    message = uiState.forecastEditSummary,
+                                    tone = MessageTone.Warning
                                 )
                             }
                         }

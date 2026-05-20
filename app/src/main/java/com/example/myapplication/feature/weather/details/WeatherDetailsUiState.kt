@@ -17,6 +17,8 @@ sealed interface WeatherDetailsUiState {
         val partialDataMessage: String? = null,
         val isStale: Boolean = false,
         val message: String? = null,
+        val forecastEditMessage: String? = null,
+        val isForecastOutdated: Boolean = false,
         val isRefreshing: Boolean = false,
         val refreshMessage: String? = null,
         val needsMapHomeRefresh: Boolean = false

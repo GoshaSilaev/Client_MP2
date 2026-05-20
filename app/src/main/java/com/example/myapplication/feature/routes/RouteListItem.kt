@@ -10,7 +10,9 @@ data class WaypointMapMarker(
     val title: String,
     val status: WeatherConditionStatus?,
     val statusExplanation: String? = null,
-    val forecastMessage: String? = null
+    val forecastMessage: String? = null,
+    val forecastEditMessage: String? = null,
+    val isForecastOutdated: Boolean = false
 )
 
 data class RouteListItem(
@@ -20,5 +22,6 @@ data class RouteListItem(
     val weatherStatus: WeatherConditionStatus? = null,
     val weatherSummary: String? = null,
     val isWeatherStale: Boolean = false,
+    val forecastEditSummary: String? = null,
     val waypoints: List<WaypointMapMarker> = emptyList()
 )

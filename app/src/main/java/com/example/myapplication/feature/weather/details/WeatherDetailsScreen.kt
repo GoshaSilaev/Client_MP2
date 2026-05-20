@@ -96,7 +96,8 @@ fun WeatherDetailsScreen(
                     uiState.latitude,
                     uiState.longitude,
                     uiState.waypointName,
-                    aggregated?.conditionStatus
+                    aggregated?.conditionStatus,
+                    uiState.isForecastOutdated
                 ) {
                     listOf(
                         OsmRouteMarker(
@@ -104,7 +105,8 @@ fun WeatherDetailsScreen(
                             latitude = uiState.latitude,
                             longitude = uiState.longitude,
                             title = uiState.waypointName,
-                            status = aggregated?.conditionStatus
+                            status = aggregated?.conditionStatus,
+                            isForecastOutdated = uiState.isForecastOutdated
                         )
                     )
                 }
@@ -169,6 +171,14 @@ fun WeatherDetailsScreen(
                             AppMessageCard(
                                 message = uiState.partialDataMessage
                                     ?: "Часть погодных данных недоступна. Показываем то, что удалось получить.",
+                                tone = MessageTone.Warning
+                            )
+                        }
+                    }
+                    if (!uiState.forecastEditMessage.isNullOrBlank()) {
+                        item {
+                            AppMessageCard(
+                                message = uiState.forecastEditMessage,
                                 tone = MessageTone.Warning
                             )
                         }

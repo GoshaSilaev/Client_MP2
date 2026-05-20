@@ -13,6 +13,9 @@ import com.example.myapplication.domain.usecase.GetWaypointForecastBundleUseCase
 import com.example.myapplication.domain.weather.hasPartialData
 import com.example.myapplication.domain.weather.partialDataExplanation
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
+import com.example.myapplication.feature.weather.common.forecastEditNotice
+import com.example.myapplication.model.RouteType
+import com.example.myapplication.model.Waypoint
 import com.example.myapplication.model.WaypointForecastBundle
 import com.example.myapplication.model.WeatherConditionStatus
 import com.example.myapplication.model.WeatherForecast
@@ -87,13 +90,13 @@ class WeatherDetailsViewModel(
         val waypoint = waypointsRepository.getWaypointById(routeId, waypointId)
             ?: throw IllegalStateException("Остановка не найдена")
         val forecastBundle = getWaypointForecastBundle(waypointId)
+        val route = currentUserId?.let { userId ->
+            routesRepository.getRouteById(userId, routeId)
+        }
         return WeatherDetailsData(
-            waypointName = waypoint.pointName,
-            latitude = waypoint.latitude,
-            longitude = waypoint.longitude,
-            routeType = currentUserId?.let { userId ->
-                routesRepository.getRouteById(userId, routeId)?.routeType
-            },
+            waypoint = waypoint,
+            routeType = route?.routeType,
+            routeUpdatedAt = route?.updatedAt,
             bundle = forecastBundle
         )
     }
@@ -107,14 +110,19 @@ class WeatherDetailsViewModel(
             forecastBundle == null ||
             (forecastBundle.aggregatedForecast == null && forecastBundle.sourceForecasts.isEmpty())
         ) {
-            return WeatherDetailsUiState.Empty(waypointName = waypointName)
+            return WeatherDetailsUiState.Empty(waypointName = waypoint.pointName)
         }
 
         val statusSource = resolveStatusSource(forecastBundle)
+        val editNotice = forecastEditNotice(
+            routeUpdatedAt = routeUpdatedAt,
+            waypoint = waypoint,
+            bundle = forecastBundle
+        )
         return WeatherDetailsUiState.Content(
-            waypointName = waypointName,
-            latitude = latitude,
-            longitude = longitude,
+            waypointName = waypoint.pointName,
+            latitude = waypoint.latitude,
+            longitude = waypoint.longitude,
             routeType = routeType,
             aggregatedForecast = forecastBundle.aggregatedForecast,
             sourceForecasts = forecastBundle.sourceForecasts,
@@ -125,16 +133,17 @@ class WeatherDetailsViewModel(
             partialDataMessage = forecastBundle.partialDataExplanation(),
             isStale = forecastBundle.isStale,
             message = forecastBundle.message,
+            forecastEditMessage = editNotice?.detailMessage,
+            isForecastOutdated = editNotice != null,
             refreshMessage = refreshMessage,
             needsMapHomeRefresh = needsMapHomeRefresh
         )
     }
 
     private data class WeatherDetailsData(
-        val waypointName: String,
-        val latitude: Double,
-        val longitude: Double,
-        val routeType: com.example.myapplication.model.RouteType?,
+        val waypoint: Waypoint,
+        val routeType: RouteType?,
+        val routeUpdatedAt: Long?,
         val bundle: WaypointForecastBundle?
     )
 
