@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.model.GeoPoint
@@ -538,6 +541,13 @@ private fun StopArrivalDateDialog(
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = startOfDayUtcMillis(initialCalendar.timeInMillis)
     )
+    val density = LocalDensity.current
+    val compactDatePickerDensity = remember(density) {
+        Density(
+            density = density.density * COMPACT_DATE_PICKER_SCALE,
+            fontScale = density.fontScale
+        )
+    }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     DatePickerDialog(
@@ -564,7 +574,7 @@ private fun StopArrivalDateDialog(
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 8.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
@@ -572,10 +582,15 @@ private fun StopArrivalDateDialog(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(top = 8.dp)
             )
-            DatePicker(
-                state = datePickerState,
-                showModeToggle = false
-            )
+            CompositionLocalProvider(LocalDensity provides compactDatePickerDensity) {
+                DatePicker(
+                    state = datePickerState,
+                    title = null,
+                    headline = null,
+                    showModeToggle = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             errorText?.let { message ->
                 Text(
                     text = message,
@@ -587,6 +602,8 @@ private fun StopArrivalDateDialog(
         }
     }
 }
+
+private const val COMPACT_DATE_PICKER_SCALE = 0.86f
 
 @Composable
 private fun StopArrivalTimeDialog(
