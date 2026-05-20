@@ -17,12 +17,14 @@ import java.util.concurrent.ConcurrentHashMap
 fun Marker.setTintedDefaultIcon(
     context: Context,
     color: Int,
-    isFocused: Boolean = false
+    isFocused: Boolean = false,
+    isOutdated: Boolean = false
 ) {
     icon = MapMarkerIconCache
         .mapPin(
             color = color,
-            isFocused = isFocused
+            isFocused = isFocused,
+            isOutdated = isOutdated
         )
         .toDrawable(context.resources)
 }
@@ -33,42 +35,37 @@ fun Marker.setWeatherMarkerIcon(
     isFocused: Boolean = false,
     isOutdated: Boolean = false
 ) {
-    if (isOutdated) {
-        icon = createWeatherAlertIcon(
-            context = context,
-            status = WeatherConditionStatus.ATTENTION,
-            isFocused = isFocused
-        )
-        return
-    }
-
     when (status) {
         WeatherConditionStatus.ATTENTION,
         WeatherConditionStatus.DANGEROUS -> {
             icon = createWeatherAlertIcon(
                 context = context,
                 status = status,
-                isFocused = isFocused
+                isFocused = isFocused,
+                isOutdated = isOutdated
             )
         }
 
         WeatherConditionStatus.FAVORABLE -> setTintedDefaultIcon(
             context = context,
             color = Color.rgb(30, 142, 62),
-            isFocused = isFocused
+            isFocused = isFocused,
+            isOutdated = isOutdated
         )
 
         null -> setTintedDefaultIcon(
             context = context,
             color = Color.GRAY,
-            isFocused = isFocused
+            isFocused = isFocused,
+            isOutdated = isOutdated
         )
     }
 }
 
 private fun createMapPinIcon(
     color: Int,
-    isFocused: Boolean
+    isFocused: Boolean,
+    isOutdated: Boolean
 ): Bitmap {
     val width = 72
     val height = 88
@@ -97,6 +94,9 @@ private fun createMapPinIcon(
 
     paint.color = Color.WHITE
     canvas.drawCircle(36f, 31f, 9f, paint)
+    if (isOutdated) {
+        drawOutdatedBadge(canvas, paint, centerX = 55f, centerY = 18f)
+    }
 
     return bitmap
 }
@@ -104,19 +104,22 @@ private fun createMapPinIcon(
 private fun createWeatherAlertIcon(
     context: Context,
     status: WeatherConditionStatus,
-    isFocused: Boolean
+    isFocused: Boolean,
+    isOutdated: Boolean
 ): BitmapDrawable {
     return MapMarkerIconCache
         .weatherAlert(
             status = status,
-            isFocused = isFocused
+            isFocused = isFocused,
+            isOutdated = isOutdated
         )
         .toDrawable(context.resources)
 }
 
 private fun createWeatherAlertBitmap(
     status: WeatherConditionStatus,
-    isFocused: Boolean
+    isFocused: Boolean,
+    isOutdated: Boolean
 ): Bitmap {
     val width = 76
     val height = 88
@@ -155,33 +158,78 @@ private fun createWeatherAlertBitmap(
     paint.strokeCap = Paint.Cap.ROUND
     canvas.drawLine(38f, 18f, 38f, 27f, paint)
     canvas.drawPoint(38f, 32f, paint)
+    if (isOutdated) {
+        drawOutdatedBadge(canvas, paint, centerX = 58f, centerY = 18f)
+    }
 
     return bitmap
+}
+
+private fun drawOutdatedBadge(
+    canvas: Canvas,
+    paint: Paint,
+    centerX: Float,
+    centerY: Float
+) {
+    paint.style = Paint.Style.FILL
+    paint.color = Color.WHITE
+    canvas.drawCircle(centerX, centerY, 12f, paint)
+
+    paint.color = Color.rgb(208, 145, 0)
+    canvas.drawCircle(centerX, centerY, 9f, paint)
+
+    paint.color = Color.WHITE
+    paint.strokeWidth = 3f
+    paint.strokeCap = Paint.Cap.ROUND
+    canvas.drawLine(centerX, centerY - 5f, centerX, centerY + 2f, paint)
+    canvas.drawPoint(centerX, centerY + 6f, paint)
 }
 
 private object MapMarkerIconCache {
     private val pinBitmaps = ConcurrentHashMap<PinIconKey, Bitmap>()
     private val alertBitmaps = ConcurrentHashMap<AlertIconKey, Bitmap>()
 
-    fun mapPin(color: Int, isFocused: Boolean): Bitmap {
-        return pinBitmaps.getOrPut(PinIconKey(color = color, isFocused = isFocused)) {
-            createMapPinIcon(color = color, isFocused = isFocused)
+    fun mapPin(color: Int, isFocused: Boolean, isOutdated: Boolean): Bitmap {
+        return pinBitmaps.getOrPut(
+            PinIconKey(
+                color = color,
+                isFocused = isFocused,
+                isOutdated = isOutdated
+            )
+        ) {
+            createMapPinIcon(color = color, isFocused = isFocused, isOutdated = isOutdated)
         }
     }
 
-    fun weatherAlert(status: WeatherConditionStatus, isFocused: Boolean): Bitmap {
-        return alertBitmaps.getOrPut(AlertIconKey(status = status, isFocused = isFocused)) {
-            createWeatherAlertBitmap(status = status, isFocused = isFocused)
+    fun weatherAlert(
+        status: WeatherConditionStatus,
+        isFocused: Boolean,
+        isOutdated: Boolean
+    ): Bitmap {
+        return alertBitmaps.getOrPut(
+            AlertIconKey(
+                status = status,
+                isFocused = isFocused,
+                isOutdated = isOutdated
+            )
+        ) {
+            createWeatherAlertBitmap(
+                status = status,
+                isFocused = isFocused,
+                isOutdated = isOutdated
+            )
         }
     }
 }
 
 private data class PinIconKey(
     val color: Int,
-    val isFocused: Boolean
+    val isFocused: Boolean,
+    val isOutdated: Boolean
 )
 
 private data class AlertIconKey(
     val status: WeatherConditionStatus,
-    val isFocused: Boolean
+    val isFocused: Boolean,
+    val isOutdated: Boolean
 )
