@@ -36,13 +36,13 @@ class SyncPlanResolverTest {
     }
 
     @Test
-    fun `returns upload when forecast count is higher locally with same timestamps`() {
+    fun `ignores forecast count when route data is equal`() {
         val action = SyncPlanResolver.resolve(
             local = summary(routeCount = 1, waypointCount = 2, forecastCount = 3, latest = 30L),
             remote = summary(routeCount = 1, waypointCount = 2, forecastCount = 1, latest = 30L)
         )
 
-        assertEquals(SyncAction.UPLOAD, action)
+        assertEquals(SyncAction.NO_CHANGES, action)
     }
 
     private fun summary(

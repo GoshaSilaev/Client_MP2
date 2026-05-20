@@ -237,7 +237,7 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun `account pending sync count tracks newer forecast updates`() = runTest {
+    fun `account pending sync count ignores newer forecast updates`() = runTest {
         val currentUser = UserProfile(
             id = "user-1",
             email = "demo@route.app",
@@ -312,7 +312,7 @@ class AccountViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(1, state.pendingSyncCount)
+        assertEquals(0, state.pendingSyncCount)
     }
 
     @Test

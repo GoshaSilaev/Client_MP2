@@ -16,9 +16,6 @@ import com.example.myapplication.data.weather.WeatherRepository
 import com.example.myapplication.domain.usecase.GetRoutesWithWaypointCountUseCase
 import com.example.myapplication.domain.sync.RouteSyncPendingResolver
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -568,23 +565,16 @@ class AccountViewModel(
     ): Int {
         if (routes.isEmpty()) return 0
         if (lastSyncTimestamp == null) return routes.size
-        return coroutineScope {
-            routes.map { item ->
-                async {
-                    RouteSyncPendingResolver.isPendingSync(
-                        lastSyncTimestamp = lastSyncTimestamp,
-                        routeUpdatedAt = item.route.updatedAt,
-                        bundles = runCatching {
-                            weatherRepository.getForecastBundlesByRouteId(item.route.id)
-                        }.getOrDefault(emptyList())
-                    )
-                }
-            }.awaitAll().count { isDirty -> isDirty }
+        return routes.count { item ->
+            RouteSyncPendingResolver.isPendingSync(
+                lastSyncTimestamp = lastSyncTimestamp,
+                routeUpdatedAt = item.route.updatedAt
+            )
         }
     }
 
     private fun buildSyncMessage(result: SyncResult): String {
-        val summary = "маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}"
+        val summary = "маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}"
         return when (result.action) {
             SyncAction.UPLOAD -> "Синхронизация: данные отправлены в облако, $summary"
             SyncAction.DOWNLOAD -> "Синхронизация: данные восстановлены из облака, $summary"

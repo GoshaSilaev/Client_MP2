@@ -13,7 +13,7 @@ data class SyncSnapshotSummary(
     val latestContentTimestamp: Long?
 ) {
     val isEmpty: Boolean
-        get() = routeCount == 0 && waypointCount == 0 && forecastCount == 0
+        get() = routeCount == 0 && waypointCount == 0
 }
 
 data class SyncResult(

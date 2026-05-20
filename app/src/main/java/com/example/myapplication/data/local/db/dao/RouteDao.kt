@@ -1,9 +1,8 @@
 package com.example.myapplication.data.local.db.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.example.myapplication.data.local.db.entity.RouteEntity
 
 @Dao
@@ -23,10 +22,10 @@ interface RouteDao {
     @Query("SELECT COUNT(*) FROM routes WHERE userId = :userId")
     suspend fun getRouteCountByUserId(userId: String): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(route: RouteEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(routes: List<RouteEntity>)
 
     @Query("UPDATE routes SET updatedAt = :updatedAt WHERE id = :routeId")

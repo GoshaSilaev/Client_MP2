@@ -6,22 +6,33 @@ import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
 import com.example.myapplication.data.local.seed.DemoSeedInitializer
+import com.example.myapplication.data.local.seed.DemoRoutes
+import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
 
 class RoomRoutesRepository(
     private val routeDao: RouteDao,
     private val routeDeletionDao: RouteDeletionDao,
-    private val demoSeedInitializer: DemoSeedInitializer
+    private val demoSeedInitializer: DemoSeedInitializer,
+    private val settingsRepository: SettingsRepository
 ) : RoutesRepository {
 
     override suspend fun getRoutes(userId: String): List<Route> {
         demoSeedInitializer.ensureSeedForUser(userId)
-        return routeDao.getRoutesByUserId(userId).map { entity -> entity.toDomain() }
+        val routes = routeDao.getRoutesByUserId(userId).map { entity -> entity.toDomain() }
+        return if (settingsRepository.getSettings().demoDataEnabled) {
+            routes
+        } else {
+            routes.filterNot { route -> DemoRoutes.isDemoRouteId(route.id) }
+        }
     }
 
     override suspend fun getRouteById(userId: String, routeId: String): Route? {
         demoSeedInitializer.ensureSeedForUser(userId)
+        if (!settingsRepository.getSettings().demoDataEnabled && DemoRoutes.isDemoRouteId(routeId)) {
+            return null
+        }
         return routeDao.getRouteById(userId, routeId)?.toDomain()
     }
 

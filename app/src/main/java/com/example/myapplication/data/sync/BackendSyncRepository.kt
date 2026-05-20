@@ -12,11 +12,11 @@ import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
+import com.example.myapplication.data.local.seed.DemoRoutes
 import com.example.myapplication.data.remote.BackendTime
 import com.example.myapplication.data.remote.api.SyncApi
 import com.example.myapplication.data.remote.dto.RouteResponseDto
 import com.example.myapplication.data.remote.dto.SyncRoutesResponseDto
-import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.Route
 import kotlinx.coroutines.Dispatchers
@@ -29,8 +29,7 @@ class BackendSyncRepository(
     private val routeSnapshotStore: RouteSnapshotStore,
     private val routeDao: RouteDao,
     private val routeDeletionDao: RouteDeletionDao,
-    private val waypointDao: WaypointDao,
-    private val settingsRepository: SettingsRepository? = null
+    private val waypointDao: WaypointDao
 ) : SyncRepository {
 
     override suspend fun getSyncPreview(): Result<SyncPreview> = withContext(Dispatchers.IO) {
@@ -259,7 +258,6 @@ class BackendSyncRepository(
     }
 
     private suspend fun RouteBackupSnapshot.withoutDemoRoutesForBackendSync(): RouteBackupSnapshot {
-        if (!shouldSkipDemoRoutesInBackendSync()) return this
         return copy(
             routes = routes.filterNot { routeItem ->
                 routeItem.isDemoRouteForBackendSync()
@@ -268,35 +266,27 @@ class BackendSyncRepository(
     }
 
     private suspend fun List<RouteDeletionEntity>.withoutDemoDeletesForBackendSync(): List<RouteDeletionEntity> {
-        if (!shouldSkipDemoRoutesInBackendSync()) return this
         return filterNot { deletion ->
-            deletion.clientRouteId in DEMO_ROUTE_IDS
+            DemoRoutes.isDemoRouteId(deletion.clientRouteId)
         }
     }
 
     private suspend fun SyncRoutesResponseDto.withoutDemoRoutesForBackendSync(): SyncRoutesResponseDto {
-        if (!shouldSkipDemoRoutesInBackendSync()) return this
         return copy(
             routes = routes.filterNot { route ->
-                route.id in DEMO_ROUTE_IDS || route.routeName in DEMO_ROUTE_NAMES
+                DemoRoutes.isLikelyDemoRoute(route.id, route.routeName)
             },
             deletedRoutes = deletedRoutes.filterNot { deleted ->
-                deleted.routeId in DEMO_ROUTE_IDS
+                DemoRoutes.isDemoRouteId(deleted.routeId)
             }
         )
     }
 
-    private suspend fun shouldSkipDemoRoutesInBackendSync(): Boolean {
-        return settingsRepository?.getSettings()?.demoDataEnabled == true
-    }
-
     private fun RouteBackupRoute.isDemoRouteForBackendSync(): Boolean {
-        return route.id in DEMO_ROUTE_IDS || route.routeName in DEMO_ROUTE_NAMES
+        return DemoRoutes.isLikelyDemoRoute(route.id, route.routeName)
     }
 
     private companion object {
         const val BACKEND_SYNC_PATH = "backend:/api/sync/routes"
-        val DEMO_ROUTE_IDS = setOf("route-1", "route-2", "route-3")
-        val DEMO_ROUTE_NAMES = setOf("Карельский трек", "Ладожский берег", "Тест прогноза")
     }
 }

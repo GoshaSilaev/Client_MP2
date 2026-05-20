@@ -21,8 +21,6 @@ object SyncPlanResolver {
             remote.routeCount > local.routeCount -> SyncAction.DOWNLOAD
             local.waypointCount > remote.waypointCount -> SyncAction.UPLOAD
             remote.waypointCount > local.waypointCount -> SyncAction.DOWNLOAD
-            local.forecastCount > remote.forecastCount -> SyncAction.UPLOAD
-            remote.forecastCount > local.forecastCount -> SyncAction.DOWNLOAD
             else -> SyncAction.NO_CHANGES
         }
     }

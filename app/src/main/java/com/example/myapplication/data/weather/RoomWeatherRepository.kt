@@ -8,6 +8,7 @@ import com.example.myapplication.data.local.db.dao.WeatherForecastDao
 import com.example.myapplication.data.local.db.entity.WaypointEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
+import com.example.myapplication.data.local.seed.DemoRoutes
 import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.weather.remote.BackendForecastDataSource
 import com.example.myapplication.domain.weather.WeatherStatusExplainer
@@ -167,7 +168,7 @@ class RoomWeatherRepository(
     private suspend fun shouldUseMockForecasts(routeId: String): Boolean {
         if (!canRequestBackendForecasts(routeId)) return true
         return settingsRepository?.getSettings()?.demoDataEnabled == true &&
-            routeId in DEMO_ROUTE_IDS
+            DemoRoutes.isDemoRouteId(routeId)
     }
 
     private fun canRequestBackendForecasts(routeId: String): Boolean {
@@ -427,6 +428,5 @@ class RoomWeatherRepository(
     private companion object {
         const val HOUR_MS = 60 * 60 * 1000L
         const val DEFAULT_MOCK_LEAD_MS = 3 * HOUR_MS
-        val DEMO_ROUTE_IDS = setOf("route-1", "route-2", "route-3")
     }
 }

@@ -26,24 +26,25 @@ class DemoSeedInitializer(
         demoRoutes.forEach { route ->
             val expectedWaypoints = exampleWaypoints(routeId = route.id, now = now)
                 .map { waypoint -> waypoint.toEntity() }
-            val expectedIds = expectedWaypoints.map { waypoint -> waypoint.id }.toSet()
             val existingWaypoints = waypointDao.getWaypointsByRouteId(route.id)
-            val existingIds = existingWaypoints.map { waypoint -> waypoint.id }
-
-            if (existingIds.toSet() != expectedIds) {
-                existingIds.forEach { waypointId ->
-                    waypointDao.deleteByRouteIdAndWaypointId(route.id, waypointId)
-                }
-                waypointDao.upsertAll(expectedWaypoints)
-            } else {
-                val existingById = existingWaypoints.associateBy { waypoint -> waypoint.id }
-                val durationRepairs = expectedWaypoints.filter { expected ->
+            val existingById = existingWaypoints.associateBy { waypoint -> waypoint.id }
+            val missingWaypoints = expectedWaypoints.filter { expected ->
+                expected.id !in existingById
+            }
+            val durationRepairs = expectedWaypoints.mapNotNull { expected ->
+                val existing = existingById[expected.id]
+                when {
+                    existing == null -> null
                     expected.estimatedDepartureTime != null &&
-                        existingById[expected.id]?.estimatedDepartureTime == null
+                        existing.estimatedDepartureTime == null ->
+                        existing.copy(estimatedDepartureTime = expected.estimatedDepartureTime)
+
+                    else -> null
                 }
-                if (durationRepairs.isNotEmpty()) {
-                    waypointDao.upsertAll(durationRepairs)
-                }
+            }
+            val updates = missingWaypoints + durationRepairs
+            if (updates.isNotEmpty()) {
+                waypointDao.upsertAll(updates)
             }
         }
     }
@@ -62,7 +63,7 @@ class DemoSeedInitializer(
     private fun exampleRoutes(userId: String, now: Long): List<Route> {
         return listOf(
             Route(
-                id = ROUTE_1,
+                id = DemoRoutes.ROUTE_1,
                 userId = userId,
                 routeName = "Карельский трек",
                 geometry = listOf(
@@ -76,7 +77,7 @@ class DemoSeedInitializer(
                 updatedAt = now - 1_800_000
             ),
             Route(
-                id = ROUTE_2,
+                id = DemoRoutes.ROUTE_2,
                 userId = userId,
                 routeName = "Ладожский берег",
                 geometry = listOf(
@@ -90,7 +91,7 @@ class DemoSeedInitializer(
                 updatedAt = now - 5_400_000
             ),
             Route(
-                id = ROUTE_3,
+                id = DemoRoutes.ROUTE_3,
                 userId = userId,
                 routeName = "Тест прогноза",
                 geometry = listOf(
@@ -108,7 +109,7 @@ class DemoSeedInitializer(
 
     private fun exampleWaypoints(routeId: String, now: Long): List<Waypoint> {
         return when (routeId) {
-            ROUTE_1 -> listOf(
+            DemoRoutes.ROUTE_1 -> listOf(
                 Waypoint(
                     id = "wp-route-1-start",
                     routeId = routeId,
@@ -139,7 +140,7 @@ class DemoSeedInitializer(
                 )
             )
 
-            ROUTE_2 -> listOf(
+            DemoRoutes.ROUTE_2 -> listOf(
                 Waypoint(
                     id = "wp-route-2-pier",
                     routeId = routeId,
@@ -169,7 +170,7 @@ class DemoSeedInitializer(
                 )
             )
 
-            ROUTE_3 -> listOf(
+            DemoRoutes.ROUTE_3 -> listOf(
                 Waypoint(
                     id = "wp-route-3-start",
                     routeId = routeId,
@@ -203,9 +204,4 @@ class DemoSeedInitializer(
         }
     }
 
-    private companion object {
-        const val ROUTE_1 = "route-1"
-        const val ROUTE_2 = "route-2"
-        const val ROUTE_3 = "route-3"
-    }
 }

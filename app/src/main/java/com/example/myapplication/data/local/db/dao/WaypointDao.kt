@@ -1,9 +1,8 @@
 package com.example.myapplication.data.local.db.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.example.myapplication.data.local.db.entity.WaypointEntity
 
 data class WaypointCountByRouteId(
@@ -31,10 +30,10 @@ interface WaypointDao {
     @Query("SELECT id FROM waypoints WHERE routeId = :routeId ORDER BY orderIndex ASC")
     suspend fun getWaypointIdsByRouteId(routeId: String): List<String>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(waypoint: WaypointEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(waypoints: List<WaypointEntity>)
 
     @Query("DELETE FROM waypoints WHERE routeId = :routeId AND id = :waypointId")

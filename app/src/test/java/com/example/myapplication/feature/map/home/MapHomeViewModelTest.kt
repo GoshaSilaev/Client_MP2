@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,7 +36,7 @@ class MapHomeViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `loadHome marks route pending when forecast newer than last sync`() = runTest {
+    fun `loadHome ignores forecast updates for route sync status`() = runTest {
         val user = UserProfile("u1", "test@test.com", lastSyncTimestamp = 100L)
         val route = Route(
             id = "r1",
@@ -121,7 +122,7 @@ class MapHomeViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value as MapHomeUiState.Content
-        assertTrue(state.routes.first().isPendingSync)
+        assertFalse(state.routes.first().isPendingSync)
         assertEquals(WeatherConditionStatus.FAVORABLE, state.routes.first().waypoints.single().status)
         assertEquals("mock summary", state.routes.first().waypoints.single().statusExplanation)
         assertEquals("u1", user.id)

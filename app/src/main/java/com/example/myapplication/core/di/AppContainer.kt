@@ -86,7 +86,8 @@ object AppContainer {
         RoomRoutesRepository(
             routeDao = database.routeDao(),
             routeDeletionDao = database.routeDeletionDao(),
-            demoSeedInitializer = demoSeedInitializer
+            demoSeedInitializer = demoSeedInitializer,
+            settingsRepository = settingsRepository
         )
     }
     val waypointsRepository: WaypointsRepository by lazy {
@@ -149,8 +150,7 @@ object AppContainer {
             routeSnapshotStore = routeSnapshotStore,
             routeDao = database.routeDao(),
             routeDeletionDao = database.routeDeletionDao(),
-            waypointDao = database.waypointDao(),
-            settingsRepository = settingsRepository
+            waypointDao = database.waypointDao()
         )
     }
 

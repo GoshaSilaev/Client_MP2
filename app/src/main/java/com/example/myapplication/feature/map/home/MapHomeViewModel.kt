@@ -285,8 +285,7 @@ class MapHomeViewModel(
                             isPendingSync = !GuestSession.isGuest(currentUser) &&
                                 RouteSyncPendingResolver.isPendingSync(
                                     lastSyncTimestamp = lastSyncTimestamp,
-                                    routeUpdatedAt = item.route.updatedAt,
-                                    bundles = weatherState.bundles
+                                    routeUpdatedAt = item.route.updatedAt
                                 ),
                             weatherStatus = weatherState.summary.status,
                             weatherSummary = weatherState.summary.summaryText,

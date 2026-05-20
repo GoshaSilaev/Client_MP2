@@ -23,12 +23,9 @@ import com.example.myapplication.data.remote.dto.SyncRoutePushResultResponseDto
 import com.example.myapplication.data.remote.dto.SyncRouteUpsertRequestDto
 import com.example.myapplication.data.remote.dto.SyncRoutesResponseDto
 import com.example.myapplication.data.remote.dto.WaypointResponseDto
-import com.example.myapplication.data.settings.AppSettings
-import com.example.myapplication.data.settings.SettingsRepository
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.GeoPoint
 import com.example.myapplication.model.UserProfile
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -159,8 +156,8 @@ class BackendSyncRepositoryTest {
     }
 
     @Test
-    fun `sync ignores demo routes while examples are enabled`() = runTest {
-        val fixture = SyncFixture(settings = AppSettings(demoDataEnabled = true))
+    fun `sync always ignores demo routes`() = runTest {
+        val fixture = SyncFixture()
         fixture.insertLocalRoute(
             id = "route-1",
             routeName = "Карельский трек",
@@ -220,8 +217,7 @@ class BackendSyncRepositoryTest {
     }
 
     private class SyncFixture(
-        user: UserProfile = UserProfile(id = "user-1", email = "user@example.com"),
-        settings: AppSettings = AppSettings()
+        user: UserProfile = UserProfile(id = "user-1", email = "user@example.com")
     ) {
         val syncApi = FakeSyncApi()
         val routeDao = FakeRouteDao()
@@ -229,7 +225,6 @@ class BackendSyncRepositoryTest {
         val weatherForecastDao = FakeWeatherForecastDao(waypointDao)
         val routeDeletionDao = FakeRouteDeletionDao()
         val authRepository = FakeAuthRepository(user)
-        val settingsRepository = FakeSettingsRepository(settings)
         val userProfilesRepository = FakeUserProfilesRepository().also {
             it.profiles[user.id] = user
         }
@@ -244,8 +239,7 @@ class BackendSyncRepositoryTest {
             ),
             routeDao = routeDao,
             routeDeletionDao = routeDeletionDao,
-            waypointDao = waypointDao,
-            settingsRepository = settingsRepository
+            waypointDao = waypointDao
         )
 
         fun insertLocalRoute(
@@ -280,19 +274,6 @@ class BackendSyncRepositoryTest {
                 estimatedArrivalTime = millis20,
                 orderIndex = 0
             )
-        }
-    }
-
-    private class FakeSettingsRepository(
-        initialSettings: AppSettings
-    ) : SettingsRepository {
-        private val state = MutableStateFlow(initialSettings)
-        override val settingsFlow: Flow<AppSettings> = state
-
-        override suspend fun getSettings(): AppSettings = state.value
-        override suspend fun markAppLaunched() = Unit
-        override suspend fun setDemoDataEnabled(enabled: Boolean) {
-            state.value = state.value.copy(demoDataEnabled = enabled)
         }
     }
 
