@@ -37,6 +37,10 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 
+private const val ROUTE_MAP_BOUNDS_PADDING = 100
+private const val ROUTE_MAP_VIEWPORT_RETRY_DELAY_MS = 50L
+private const val ROUTE_MAP_VIEWPORT_RETRY_LIMIT = 10
+
 data class OsmRouteMarker(
     val id: String,
     val latitude: Double,
@@ -78,6 +82,7 @@ fun OsmRouteMap(
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
             controller.setZoom(12.0)
+            controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
         }
     }
     val renderKey = remember(route, routeGeometry, markers, focusedMarkerId, userLocation.value) {
@@ -130,16 +135,17 @@ fun OsmRouteMap(
         factory = { mapView },
         modifier = mapModifier,
         update = { view ->
-            if (lastRenderKey.value == renderKey) return@AndroidView
-            lastRenderKey.value = renderKey
-            renderRouteMap(
-                view = view,
-                routeGeometry = routeGeometry,
-                markers = markers,
-                focusedMarkerId = focusedMarkerId,
-                userLocation = userLocation.value,
-                onMarkerClick = { markerId -> latestOnMarkerClick.value(markerId) }
-            )
+            if (lastRenderKey.value != renderKey) {
+                lastRenderKey.value = renderKey
+                renderRouteMap(
+                    view = view,
+                    routeGeometry = routeGeometry,
+                    markers = markers,
+                    focusedMarkerId = focusedMarkerId,
+                    userLocation = userLocation.value,
+                    onMarkerClick = { markerId -> latestOnMarkerClick.value(markerId) }
+                )
+            }
             fitRouteViewport(
                 view = view,
                 routeGeometry = routeGeometry,
@@ -229,12 +235,12 @@ private fun fitRouteViewport(
     lastViewportKey: androidx.compose.runtime.MutableState<RouteMapViewportKey?>
 ) {
     if (lastViewportKey.value == viewportKey) return
-    lastViewportKey.value = viewportKey
 
     val focusedMarker = markers.firstOrNull { marker -> marker.id == focusedMarkerId }
     if (focusedMarker != null) {
         view.controller.setZoom(15.5)
         view.controller.setCenter(OsmGeoPoint(focusedMarker.latitude, focusedMarker.longitude))
+        lastViewportKey.value = viewportKey
         return
     }
 
@@ -245,12 +251,14 @@ private fun fitRouteViewport(
         points.isEmpty() -> {
             view.controller.setZoom(12.0)
             view.controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
+            lastViewportKey.value = viewportKey
         }
 
         points.size == 1 -> {
             val point = points.first()
             view.controller.setZoom(13.5)
             view.controller.setCenter(point.toOsmPoint())
+            lastViewportKey.value = viewportKey
         }
 
         else -> {
@@ -260,13 +268,49 @@ private fun fitRouteViewport(
                 points.minOf { point -> point.latitude },
                 points.minOf { point -> point.longitude }
             )
-            view.post {
-                if (view.isAttachedToWindow) {
-                    view.zoomToBoundingBox(boundingBox, false, 100)
-                }
-            }
+            lastViewportKey.value = viewportKey
+            zoomToBoundingBoxWhenReady(
+                view = view,
+                boundingBox = boundingBox,
+                viewportKey = viewportKey,
+                lastViewportKey = lastViewportKey
+            )
         }
     }
+}
+
+private fun zoomToBoundingBoxWhenReady(
+    view: MapView,
+    boundingBox: BoundingBox,
+    viewportKey: RouteMapViewportKey,
+    lastViewportKey: MutableState<RouteMapViewportKey?>,
+    attempt: Int = 0
+) {
+    if (lastViewportKey.value != viewportKey) return
+    val canZoom = view.isAttachedToWindow && view.width > 0 && view.height > 0
+    if (canZoom) {
+        view.zoomToBoundingBox(boundingBox, false, ROUTE_MAP_BOUNDS_PADDING)
+        view.invalidate()
+        return
+    }
+
+    if (attempt >= ROUTE_MAP_VIEWPORT_RETRY_LIMIT) {
+        lastViewportKey.value = null
+        return
+    }
+
+    view.postDelayed(
+        {
+            zoomToBoundingBoxWhenReady(
+                view = view,
+                boundingBox = boundingBox,
+                viewportKey = viewportKey,
+                lastViewportKey = lastViewportKey,
+                attempt = attempt + 1
+            )
+        },
+        ROUTE_MAP_VIEWPORT_RETRY_DELAY_MS
+    )
 }
 
 private fun routeRenderKey(
