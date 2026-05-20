@@ -96,7 +96,6 @@ class WeatherDetailsViewModel(
         return WeatherDetailsData(
             waypoint = waypoint,
             routeType = route?.routeType,
-            routeUpdatedAt = route?.updatedAt,
             bundle = forecastBundle
         )
     }
@@ -115,7 +114,7 @@ class WeatherDetailsViewModel(
 
         val statusSource = resolveStatusSource(forecastBundle)
         val editNotice = forecastEditNotice(
-            routeUpdatedAt = routeUpdatedAt,
+            routeType = routeType,
             waypoint = waypoint,
             bundle = forecastBundle
         )
@@ -143,7 +142,6 @@ class WeatherDetailsViewModel(
     private data class WeatherDetailsData(
         val waypoint: Waypoint,
         val routeType: RouteType?,
-        val routeUpdatedAt: Long?,
         val bundle: WaypointForecastBundle?
     )
 

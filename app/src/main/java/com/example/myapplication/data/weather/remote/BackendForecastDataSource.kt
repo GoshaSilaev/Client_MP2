@@ -16,6 +16,6 @@ class BackendForecastDataSource(
     ): List<WaypointForecastBundle> {
         if (waypoints.isEmpty()) return emptyList()
         return forecastApi.requestByWaypoints(waypoints.toForecastRequestDto(routeType = routeType))
-            .map { response -> response.toDomainBundle() }
+            .map { response -> response.toDomainBundle(routeType = routeType) }
     }
 }

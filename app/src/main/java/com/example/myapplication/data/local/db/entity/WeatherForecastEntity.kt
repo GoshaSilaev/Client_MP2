@@ -45,5 +45,10 @@ data class WeatherForecastEntity(
     val statusExplanation: String?,
     val isPartialData: Boolean,
     val partialDataExplanation: String?,
-    val coverageWarning: String? = null
+    val coverageWarning: String? = null,
+    val requestedLatitude: Double? = null,
+    val requestedLongitude: Double? = null,
+    val requestedArrivalTime: Long? = null,
+    val requestedDepartureTime: Long? = null,
+    val requestedRouteType: String? = null
 )

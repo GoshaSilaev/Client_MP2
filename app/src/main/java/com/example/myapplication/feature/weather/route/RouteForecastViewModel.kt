@@ -60,9 +60,8 @@ class RouteForecastViewModel(
                     ForecastScreenData(
                         routeName = route.routeName,
                         routeType = route.routeType,
-                        routeUpdatedAt = route.updatedAt,
                         items = buildItems(
-                            routeUpdatedAt = route.updatedAt,
+                            routeType = route.routeType,
                             waypoints = waypointsDeferred.await(),
                             bundles = bundlesDeferred.await()
                         )
@@ -76,7 +75,6 @@ class RouteForecastViewModel(
                         routeId = routeId,
                         routeName = data.routeName,
                         routeType = data.routeType,
-                        routeUpdatedAt = data.routeUpdatedAt,
                         items = data.items,
                         forecastEditSummary = forecastEditSummary(
                             data.items.mapNotNull { item -> item.forecastEditNotice }
@@ -103,7 +101,7 @@ class RouteForecastViewModel(
                 val bundles = weatherRepository.refreshForecastByRouteId(routeId)
                 val waypoints = waypointsRepository.getWaypoints(routeId)
                 buildItems(
-                    routeUpdatedAt = current.routeUpdatedAt,
+                    routeType = current.routeType,
                     waypoints = waypoints,
                     bundles = bundles
                 )
@@ -128,7 +126,7 @@ class RouteForecastViewModel(
     }
 
     private fun buildItems(
-        routeUpdatedAt: Long,
+        routeType: RouteType,
         waypoints: List<Waypoint>,
         bundles: List<WaypointForecastBundle>
     ): List<RouteForecastItem> {
@@ -136,7 +134,7 @@ class RouteForecastViewModel(
         return waypoints.map { waypoint ->
             val bundle = bundlesByWaypointId[waypoint.id]
             val editNotice = forecastEditNotice(
-                routeUpdatedAt = routeUpdatedAt,
+                routeType = routeType,
                 waypoint = waypoint,
                 bundle = bundle
             )
@@ -189,7 +187,6 @@ class RouteForecastViewModel(
     private data class ForecastScreenData(
         val routeName: String,
         val routeType: RouteType,
-        val routeUpdatedAt: Long,
         val items: List<RouteForecastItem>
     )
 

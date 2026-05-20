@@ -36,7 +36,12 @@ data class WeatherForecast(
     val statusExplanation: String? = null,
     val isPartialData: Boolean = false,
     val partialDataExplanation: String? = null,
-    val coverageWarning: String? = null
+    val coverageWarning: String? = null,
+    val requestedLatitude: Double? = null,
+    val requestedLongitude: Double? = null,
+    val requestedArrivalTime: Long? = null,
+    val requestedDepartureTime: Long? = null,
+    val requestedRouteType: RouteType? = null
 ) {
     @Deprecated(
         message = "Use conditionStatus",

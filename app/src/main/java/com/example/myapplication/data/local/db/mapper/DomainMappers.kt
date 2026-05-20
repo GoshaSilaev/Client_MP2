@@ -113,7 +113,14 @@ fun WeatherForecastEntity.toDomain(): WeatherForecast {
         statusExplanation = statusExplanation,
         isPartialData = isPartialData,
         partialDataExplanation = partialDataExplanation,
-        coverageWarning = coverageWarning
+        coverageWarning = coverageWarning,
+        requestedLatitude = requestedLatitude,
+        requestedLongitude = requestedLongitude,
+        requestedArrivalTime = requestedArrivalTime,
+        requestedDepartureTime = requestedDepartureTime,
+        requestedRouteType = requestedRouteType?.let { value ->
+            runCatching { RouteType.valueOf(value) }.getOrNull()
+        }
     )
 }
 
@@ -146,6 +153,11 @@ fun WeatherForecast.toEntity(): WeatherForecastEntity {
         statusExplanation = statusExplanation,
         isPartialData = isPartialData,
         partialDataExplanation = partialDataExplanation,
-        coverageWarning = coverageWarning
+        coverageWarning = coverageWarning,
+        requestedLatitude = requestedLatitude,
+        requestedLongitude = requestedLongitude,
+        requestedArrivalTime = requestedArrivalTime,
+        requestedDepartureTime = requestedDepartureTime,
+        requestedRouteType = requestedRouteType?.name
     )
 }

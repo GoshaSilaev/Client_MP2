@@ -123,6 +123,11 @@ object RouteBackupJsonCodec {
                                 .put("isPartialData", forecast.isPartialData)
                                 .putNullable("partialDataExplanation", forecast.partialDataExplanation)
                                 .putNullable("coverageWarning", forecast.coverageWarning)
+                                .putNullable("requestedLatitude", forecast.requestedLatitude)
+                                .putNullable("requestedLongitude", forecast.requestedLongitude)
+                                .putNullable("requestedArrivalTime", forecast.requestedArrivalTime)
+                                .putNullable("requestedDepartureTime", forecast.requestedDepartureTime)
+                                .putNullable("requestedRouteType", forecast.requestedRouteType?.name)
                         )
                     }
                 }
@@ -214,7 +219,14 @@ object RouteBackupJsonCodec {
                 statusExplanation = item.optNullableString("statusExplanation"),
                 isPartialData = item.optBoolean("isPartialData", false),
                 partialDataExplanation = item.optNullableString("partialDataExplanation"),
-                coverageWarning = item.optNullableString("coverageWarning")
+                coverageWarning = item.optNullableString("coverageWarning"),
+                requestedLatitude = item.optNullableDouble("requestedLatitude"),
+                requestedLongitude = item.optNullableDouble("requestedLongitude"),
+                requestedArrivalTime = item.optNullableLong("requestedArrivalTime"),
+                requestedDepartureTime = item.optNullableLong("requestedDepartureTime"),
+                requestedRouteType = item.optNullableString("requestedRouteType")?.let { value ->
+                    runCatching { RouteType.valueOf(value) }.getOrNull()
+                }
             )
         }
     }

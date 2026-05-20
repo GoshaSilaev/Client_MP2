@@ -313,7 +313,12 @@ class RoomWeatherRepository(
             sourceType = "AGGREGATED",
             sourceName = "Демо-прогноз",
             lastUpdated = System.currentTimeMillis(),
-            conditionStatus = status
+            conditionStatus = status,
+            requestedLatitude = waypoint.latitude,
+            requestedLongitude = waypoint.longitude,
+            requestedArrivalTime = waypoint.estimatedArrivalTime,
+            requestedDepartureTime = waypoint.estimatedDepartureTime,
+            requestedRouteType = routeType
         )
     }
 

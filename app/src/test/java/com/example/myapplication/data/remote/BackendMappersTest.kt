@@ -3,6 +3,7 @@ package com.example.myapplication.data.remote
 import com.example.myapplication.data.remote.dto.BackendWeatherForecastDto
 import com.example.myapplication.data.remote.dto.WaypointForecastResponseDto
 import com.example.myapplication.model.GeoPoint
+import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.WeatherConditionStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -80,7 +81,7 @@ class BackendMappersTest {
                 lowTimeAccuracyFlag = true,
                 coverageWarning = "Прогноз заканчивается раньше конца стоянки."
             )
-        ).toDomainBundle()
+        ).toDomainBundle(routeType = RouteType.WATER)
 
         val forecast = bundle.aggregatedForecast!!
         assertEquals("wp-1", bundle.waypointId)
@@ -96,6 +97,11 @@ class BackendMappersTest {
         assertEquals(82, forecast.precipitationProbabilityMaxPct)
         assertEquals(1.4, forecast.waveHeightM!!, 0.0)
         assertEquals(4.6, forecast.wavePeriodSeconds!!, 0.0)
+        assertEquals(60.0, forecast.requestedLatitude!!, 0.0)
+        assertEquals(30.0, forecast.requestedLongitude!!, 0.0)
+        assertEquals(1_767_261_600_000L, forecast.requestedArrivalTime)
+        assertEquals(1_767_290_400_000L, forecast.requestedDepartureTime)
+        assertEquals(RouteType.WATER, forecast.requestedRouteType)
         val partialDataExplanation = forecast.partialDataExplanation.orEmpty()
         assertTrue(forecast.isPartialData)
         assertTrue(partialDataExplanation.contains("давление"))

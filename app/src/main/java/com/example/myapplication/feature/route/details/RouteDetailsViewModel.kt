@@ -139,7 +139,7 @@ class RouteDetailsViewModel(
         val bundlesByWaypointId = bundles.associateBy { bundle -> bundle.waypointId }
         return waypoints.mapNotNull { waypoint ->
             forecastEditNotice(
-                routeUpdatedAt = route.updatedAt,
+                routeType = route.routeType,
                 waypoint = waypoint,
                 bundle = bundlesByWaypointId[waypoint.id]
             )

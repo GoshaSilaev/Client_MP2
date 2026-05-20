@@ -116,11 +116,18 @@ fun List<Waypoint>.toForecastRequestDto(
     )
 }
 
-fun WaypointForecastResponseDto.toDomainBundle(): WaypointForecastBundle {
+fun WaypointForecastResponseDto.toDomainBundle(routeType: RouteType? = null): WaypointForecastBundle {
     val waypointId = clientWaypointId
         ?: aggregatedForecast?.waypointId
         ?: forecastsBySource.firstOrNull()?.waypointId
         ?: pointName
+    val requestSnapshot = ForecastRequestSnapshot(
+        latitude = latitude,
+        longitude = longitude,
+        arrivalTime = BackendTime.parseMillis(estimatedArrivalTime),
+        departureTime = estimatedDepartureTime?.let(BackendTime::parseMillis),
+        routeType = routeType
+    )
 
     val providerErrorMessage = providerErrors
         .takeIf { errors -> errors.isNotEmpty() }
@@ -129,14 +136,17 @@ fun WaypointForecastResponseDto.toDomainBundle(): WaypointForecastBundle {
     return WaypointForecastBundle(
         waypointId = waypointId,
         sourceForecasts = forecastsBySource
-            .map { forecast -> forecast.toDomainForecast(waypointId) }
+            .map { forecast -> forecast.toDomainForecast(waypointId, requestSnapshot) }
             .sortedBy { forecast -> forecast.sourceName ?: forecast.id },
-        aggregatedForecast = aggregatedForecast?.toDomainForecast(waypointId),
+        aggregatedForecast = aggregatedForecast?.toDomainForecast(waypointId, requestSnapshot),
         message = providerErrorMessage
     )
 }
 
-private fun BackendWeatherForecastDto.toDomainForecast(localWaypointId: String): WeatherForecast {
+private fun BackendWeatherForecastDto.toDomainForecast(
+    localWaypointId: String,
+    requestSnapshot: ForecastRequestSnapshot
+): WeatherForecast {
     val missingFields = missingRequiredFields()
     val lowAccuracyMessage = if (lowTimeAccuracyFlag) {
         "Время прогноза подобрано с пониженной точностью."
@@ -181,9 +191,22 @@ private fun BackendWeatherForecastDto.toDomainForecast(localWaypointId: String):
         partialDataExplanation = listOfNotNull(missingMessage, coverageWarning, lowAccuracyMessage)
             .joinToString(separator = " ")
             .takeIf { message -> message.isNotBlank() },
-        coverageWarning = coverageWarning
+        coverageWarning = coverageWarning,
+        requestedLatitude = requestSnapshot.latitude,
+        requestedLongitude = requestSnapshot.longitude,
+        requestedArrivalTime = requestSnapshot.arrivalTime,
+        requestedDepartureTime = requestSnapshot.departureTime,
+        requestedRouteType = requestSnapshot.routeType
     )
 }
+
+private data class ForecastRequestSnapshot(
+    val latitude: Double,
+    val longitude: Double,
+    val arrivalTime: Long,
+    val departureTime: Long?,
+    val routeType: RouteType?
+)
 
 fun String?.toRouteType(): RouteType {
     return when (this?.uppercase()) {

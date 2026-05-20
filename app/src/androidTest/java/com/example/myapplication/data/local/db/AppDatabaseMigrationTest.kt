@@ -13,7 +13,7 @@ import java.io.File
 class AppDatabaseMigrationTest {
 
     @Test
-    fun migrate2To10_addsWeatherMetadataAndOfflineMapColumns_andKeepsExistingRow() {
+    fun migrate2To11_addsWeatherMetadataAndOfflineMapColumns_andKeepsExistingRow() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbFile = context.getDatabasePath(TEST_DB_NAME)
         if (dbFile.exists()) {
@@ -36,7 +36,8 @@ class AppDatabaseMigrationTest {
             AppDatabase.MIGRATION_6_7,
             AppDatabase.MIGRATION_7_8,
             AppDatabase.MIGRATION_8_9,
-            AppDatabase.MIGRATION_9_10
+            AppDatabase.MIGRATION_9_10,
+            AppDatabase.MIGRATION_10_11
         )
             .build()
 
@@ -68,6 +69,11 @@ class AppDatabaseMigrationTest {
         assertTrue(columns.contains("precipitationProbabilityMaxPct"))
         assertTrue(columns.contains("precipitationIntensityMaxMmH"))
         assertTrue(columns.contains("coverageWarning"))
+        assertTrue(columns.contains("requestedLatitude"))
+        assertTrue(columns.contains("requestedLongitude"))
+        assertTrue(columns.contains("requestedArrivalTime"))
+        assertTrue(columns.contains("requestedDepartureTime"))
+        assertTrue(columns.contains("requestedRouteType"))
 
         val waypointColumns = mutableSetOf<String>()
         checkDb.rawQuery("PRAGMA table_info(waypoints)", null).use { cursor ->
@@ -100,7 +106,9 @@ class AppDatabaseMigrationTest {
             """
             SELECT id, pressureHpa, waveHeightM, wavePeriodSeconds,
                    statusExplanation, isPartialData, partialDataExplanation,
-                   forecastWindowStart, forecastWindowEnd, coverageWarning
+                   forecastWindowStart, forecastWindowEnd, coverageWarning,
+                   requestedLatitude, requestedLongitude, requestedArrivalTime,
+                   requestedDepartureTime, requestedRouteType
             FROM weather_forecasts
             WHERE id = ?
             """.trimIndent(),
@@ -117,6 +125,11 @@ class AppDatabaseMigrationTest {
             assertTrue(cursor.isNull(7))
             assertTrue(cursor.isNull(8))
             assertTrue(cursor.isNull(9))
+            assertTrue(cursor.isNull(10))
+            assertTrue(cursor.isNull(11))
+            assertTrue(cursor.isNull(12))
+            assertTrue(cursor.isNull(13))
+            assertTrue(cursor.isNull(14))
         }
 
         checkDb.close()

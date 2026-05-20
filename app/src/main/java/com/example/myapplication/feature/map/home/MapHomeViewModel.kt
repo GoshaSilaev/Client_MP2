@@ -281,8 +281,8 @@ class MapHomeViewModel(
                         waypointCount = item.waypointCount
                     )
                     val forecastEditSummary = buildForecastEditSummary(
-                        routeUpdatedAt = item.route.updatedAt,
                         routeId = item.route.id,
+                        routeType = item.route.routeType,
                         bundles = weatherState.bundles
                     )
                     RouteItemDraft(
@@ -317,7 +317,7 @@ class MapHomeViewModel(
                 val bundle = bundlesByWaypointId[waypoint.id]
                 val aggregatedForecast = bundle?.aggregatedForecast
                 val editNotice = forecastEditNotice(
-                    routeUpdatedAt = route.updatedAt,
+                    routeType = route.routeType,
                     waypoint = waypoint,
                     bundle = bundle
                 )
@@ -340,8 +340,8 @@ class MapHomeViewModel(
     }
 
     private suspend fun buildForecastEditSummary(
-        routeUpdatedAt: Long,
         routeId: String,
+        routeType: com.example.myapplication.model.RouteType,
         bundles: List<WaypointForecastBundle>
     ): String? {
         if (bundles.isEmpty()) return null
@@ -349,7 +349,7 @@ class MapHomeViewModel(
         return runCatching {
             val notices = waypointsRepository.getWaypoints(routeId).mapNotNull { waypoint ->
                 forecastEditNotice(
-                    routeUpdatedAt = routeUpdatedAt,
+                    routeType = routeType,
                     waypoint = waypoint,
                     bundle = bundlesByWaypointId[waypoint.id]
                 )

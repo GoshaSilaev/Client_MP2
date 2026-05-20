@@ -55,7 +55,12 @@ class RoomWeatherRepositoryTest {
         assertEquals("wp-1", fixture.forecastApi.requests.single().waypoints.single().clientWaypointId)
         assertEquals(1, bundles.size)
         assertNotNull(bundles.single().aggregatedForecast)
-        assertEquals(1, fixture.weatherForecastDao.getByWaypointId("wp-1").size)
+        val storedForecasts = fixture.weatherForecastDao.getByWaypointId("wp-1")
+        assertEquals(1, storedForecasts.size)
+        assertEquals(60.1, storedForecasts.single().requestedLatitude!!, 0.0)
+        assertEquals(30.2, storedForecasts.single().requestedLongitude!!, 0.0)
+        assertEquals(1_767_261_600_000L, storedForecasts.single().requestedArrivalTime)
+        assertEquals("HIKING", storedForecasts.single().requestedRouteType)
     }
 
     @Test

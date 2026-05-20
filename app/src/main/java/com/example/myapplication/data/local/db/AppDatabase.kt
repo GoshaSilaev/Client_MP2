@@ -30,7 +30,7 @@ import com.example.myapplication.data.local.db.entity.WeatherForecastEntity
         WeatherForecastEntity::class,
         OfflineMapRegionEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 @TypeConverters(GeoPointListConverter::class)
@@ -247,6 +247,15 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN requestedLatitude REAL")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN requestedLongitude REAL")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN requestedArrivalTime INTEGER")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN requestedDepartureTime INTEGER")
+                db.execSQL("ALTER TABLE weather_forecasts ADD COLUMN requestedRouteType TEXT")
+            }
+        }
 
         fun create(context: Context): AppDatabase {
             return Room.databaseBuilder(
@@ -262,7 +271,8 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
-                MIGRATION_9_10
+                MIGRATION_9_10,
+                MIGRATION_10_11
             )
                 .build()
         }

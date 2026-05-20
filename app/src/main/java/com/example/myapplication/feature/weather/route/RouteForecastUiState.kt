@@ -31,7 +31,6 @@ sealed interface RouteForecastUiState {
         val routeId: String,
         val routeName: String,
         val routeType: RouteType,
-        val routeUpdatedAt: Long,
         val items: List<RouteForecastItem>,
         val forecastEditSummary: String? = null,
         val isRefreshing: Boolean = false,
