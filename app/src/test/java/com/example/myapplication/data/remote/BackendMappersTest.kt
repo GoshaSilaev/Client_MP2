@@ -96,9 +96,10 @@ class BackendMappersTest {
         assertEquals(82, forecast.precipitationProbabilityMaxPct)
         assertEquals(1.4, forecast.waveHeightM!!, 0.0)
         assertEquals(4.6, forecast.wavePeriodSeconds!!, 0.0)
+        val partialDataExplanation = forecast.partialDataExplanation.orEmpty()
         assertTrue(forecast.isPartialData)
-        assertTrue(forecast.partialDataExplanation!!.contains("давление"))
-        assertTrue(forecast.partialDataExplanation!!.contains("раньше конца"))
-        assertTrue(forecast.partialDataExplanation!!.contains("пониженной точностью"))
+        assertTrue(partialDataExplanation.contains("давление"))
+        assertTrue(partialDataExplanation.contains("раньше конца"))
+        assertTrue(partialDataExplanation.contains("пониженной точностью"))
     }
 }

@@ -27,12 +27,16 @@ import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 
+private const val EDITOR_MAP_BOUNDS_PADDING = 120
+private const val EDITOR_MAP_VIEWPORT_RETRY_DELAY_MS = 50L
+private const val EDITOR_MAP_VIEWPORT_RETRY_LIMIT = 10
+
 @Composable
 fun OsmRoutePreviewMap(
     geoPoints: List<GeoPoint>,
     markers: List<RouteSketchMarker>,
-    focusedPoint: GeoPoint? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    focusedPoint: GeoPoint? = null
 ) {
     val focusedMarker = focusedPoint
         ?.takeIf { point ->
@@ -55,11 +59,11 @@ fun OsmRoutePreviewMap(
 fun EditableRouteMap(
     geoPoints: List<GeoPoint>,
     selectedIndex: Int?,
-    stopIndexes: Set<Int> = emptySet(),
     onAddPoint: (GeoPoint) -> Unit,
     onMovePoint: (Int, GeoPoint) -> Unit,
     onSelectPoint: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    stopIndexes: Set<Int> = emptySet()
 ) {
     RouteGeometryEditorMap(
         geoPoints = geoPoints,
@@ -76,11 +80,11 @@ fun EditableRouteMap(
 fun RouteGeometryEditorMap(
     geoPoints: List<GeoPoint>,
     selectedIndex: Int?,
-    stopIndexes: Set<Int> = emptySet(),
     onAddPoint: (GeoPoint) -> Unit,
     onMovePoint: (Int, GeoPoint) -> Unit,
     onSelectPoint: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    stopIndexes: Set<Int> = emptySet()
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -100,7 +104,7 @@ fun RouteGeometryEditorMap(
     }
 
     val mapView = rememberEditorMapView(context)
-    bindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
+    BindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
     val viewportKey = remember(geoPoints) {
         EditorViewportKey(
             pointCount = geoPoints.size,
@@ -203,7 +207,7 @@ fun RouteGeometryEditorMap(
 }
 
 @Composable
-private fun bindMapLifecycle(
+private fun BindMapLifecycle(
     mapView: MapView,
     lifecycleOwner: androidx.lifecycle.LifecycleOwner
 ) {
@@ -250,11 +254,11 @@ private fun fitMapToPoints(
     lastViewportKey: MutableState<EditorViewportKey?>
 ) {
     if (lastViewportKey.value == viewportKey) return
-    lastViewportKey.value = viewportKey
 
     if (focusedPoint != null) {
         view.controller.setZoom(14.5)
         view.controller.setCenter(OsmGeoPoint(focusedPoint.latitude, focusedPoint.longitude))
+        lastViewportKey.value = viewportKey
         return
     }
 
@@ -262,12 +266,14 @@ private fun fitMapToPoints(
         geoPoints.isEmpty() -> {
             view.controller.setZoom(10.0)
             view.controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
+            lastViewportKey.value = viewportKey
         }
 
         geoPoints.size == 1 -> {
             val point = geoPoints.first()
             view.controller.setZoom(13.5)
             view.controller.setCenter(OsmGeoPoint(point.latitude, point.longitude))
+            lastViewportKey.value = viewportKey
         }
 
         else -> {
@@ -276,13 +282,49 @@ private fun fitMapToPoints(
             val minLon = geoPoints.minOf { point -> point.longitude }
             val maxLon = geoPoints.maxOf { point -> point.longitude }
             val boundingBox = BoundingBox(maxLat, maxLon, minLat, minLon)
-            view.post {
-                if (view.isAttachedToWindow) {
-                    view.zoomToBoundingBox(boundingBox, false, 120)
-                }
-            }
+            lastViewportKey.value = viewportKey
+            zoomEditorMapToBoundingBoxWhenReady(
+                view = view,
+                boundingBox = boundingBox,
+                viewportKey = viewportKey,
+                lastViewportKey = lastViewportKey
+            )
         }
     }
+}
+
+private fun zoomEditorMapToBoundingBoxWhenReady(
+    view: MapView,
+    boundingBox: BoundingBox,
+    viewportKey: EditorViewportKey,
+    lastViewportKey: MutableState<EditorViewportKey?>,
+    attempt: Int = 0
+) {
+    if (lastViewportKey.value != viewportKey) return
+    val canZoom = view.isAttachedToWindow && view.width > 0 && view.height > 0
+    if (canZoom) {
+        view.zoomToBoundingBox(boundingBox, false, EDITOR_MAP_BOUNDS_PADDING)
+        view.invalidate()
+        return
+    }
+
+    if (attempt >= EDITOR_MAP_VIEWPORT_RETRY_LIMIT) {
+        lastViewportKey.value = null
+        return
+    }
+
+    view.postDelayed(
+        {
+            zoomEditorMapToBoundingBoxWhenReady(
+                view = view,
+                boundingBox = boundingBox,
+                viewportKey = viewportKey,
+                lastViewportKey = lastViewportKey,
+                attempt = attempt + 1
+            )
+        },
+        EDITOR_MAP_VIEWPORT_RETRY_DELAY_MS
+    )
 }
 
 private data class EditorViewportKey(

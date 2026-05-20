@@ -32,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -141,9 +143,9 @@ private fun OfflineMapDownloadContent(
     val coroutineScope = rememberCoroutineScope()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val mapView = rememberOfflineMapView(context)
-    var selectedMinZoom by remember { mutableStateOf(DEFAULT_OFFLINE_MIN_ZOOM) }
-    var selectedMaxZoom by remember { mutableStateOf(DEFAULT_OFFLINE_MAX_ZOOM) }
-    var currentMapZoom by remember { mutableStateOf(currentOfflineZoom(mapView)) }
+    var selectedMinZoom by remember { mutableIntStateOf(DEFAULT_OFFLINE_MIN_ZOOM) }
+    var selectedMaxZoom by remember { mutableIntStateOf(DEFAULT_OFFLINE_MAX_ZOOM) }
+    var currentMapZoom by remember { mutableDoubleStateOf(currentOfflineZoom(mapView)) }
     var selection by remember { mutableStateOf<OfflineMapSelection?>(null) }
     var downloadState by remember { mutableStateOf<OfflineDownloadState>(OfflineDownloadState.Idle) }
     var activeTask by remember { mutableStateOf<CacheManager.CacheManagerTask?>(null) }
@@ -216,7 +218,19 @@ private fun OfflineMapDownloadContent(
         }
     }
 
-    DisposableEffect(mapView, selectedMinZoom, selectedMaxZoom) {
+    fun applyZoomRange(minZoom: Int, maxZoom: Int) {
+        selectedMinZoom = minZoom
+        selectedMaxZoom = maxZoom
+        lastSelectionKey = null
+        selection = selection?.copy(
+            minZoom = minZoom,
+            maxZoom = maxZoom,
+            tileCount = null
+        )
+        mapView.post { scheduleSelectionUpdate(debounceMs = 0L) }
+    }
+
+    DisposableEffect(mapView) {
         val listener = object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
                 scheduleSelectionUpdate()
@@ -502,10 +516,18 @@ private fun OfflineMapDownloadContent(
         maxZoom = selectedMaxZoom,
         currentZoom = currentMapZoom,
         onMinZoomChange = { nextZoom ->
-            selectedMinZoom = nextZoom.coerceIn(MIN_OFFLINE_ZOOM, selectedMaxZoom)
+            val nextMinZoom = nextZoom.coerceIn(MIN_OFFLINE_ZOOM, selectedMaxZoom)
+            applyZoomRange(
+                minZoom = nextMinZoom,
+                maxZoom = selectedMaxZoom
+            )
         },
         onMaxZoomChange = { nextZoom ->
-            selectedMaxZoom = nextZoom.coerceIn(selectedMinZoom, MAX_OFFLINE_ZOOM)
+            val nextMaxZoom = nextZoom.coerceIn(selectedMinZoom, MAX_OFFLINE_ZOOM)
+            applyZoomRange(
+                minZoom = selectedMinZoom,
+                maxZoom = nextMaxZoom
+            )
         },
         selection = selection,
         regions = uiState.regions,

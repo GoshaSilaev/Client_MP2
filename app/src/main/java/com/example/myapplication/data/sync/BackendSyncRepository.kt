@@ -9,6 +9,7 @@ import com.example.myapplication.data.backup.RouteSnapshotStore
 import com.example.myapplication.data.local.db.dao.RouteDeletionDao
 import com.example.myapplication.data.local.db.dao.RouteDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
+import com.example.myapplication.data.local.db.dao.WeatherForecastDao
 import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
@@ -29,7 +30,8 @@ class BackendSyncRepository(
     private val routeSnapshotStore: RouteSnapshotStore,
     private val routeDao: RouteDao,
     private val routeDeletionDao: RouteDeletionDao,
-    private val waypointDao: WaypointDao
+    private val waypointDao: WaypointDao,
+    private val weatherForecastDao: WeatherForecastDao
 ) : SyncRepository {
 
     override suspend fun getSyncPreview(): Result<SyncPreview> = withContext(Dispatchers.IO) {
@@ -96,10 +98,10 @@ class BackendSyncRepository(
                 SyncPlanResolver.resolve(local = localSummary, remote = remoteSummary)
             }
 
-            val localRouteIdsByRemoteId = mutableMapOf<String, String>()
+            var pushResult = PushLocalRoutesResult()
             val appliedRemote = when (action) {
                 SyncAction.UPLOAD -> {
-                    localRouteIdsByRemoteId.putAll(pushLocalRoutes(localSnapshot))
+                    pushResult = pushLocalRoutes(localSnapshot)
                     pushLocalDeletes(currentUser.id, pendingDeletes)
                     syncApi.getRoutes().withoutDemoRoutesForBackendSync()
                 }
@@ -112,7 +114,8 @@ class BackendSyncRepository(
             applyRemoteRoutes(
                 userId = currentUser.id,
                 remoteRoutes = appliedRemote.routes,
-                localRouteIdsByRemoteId = localRouteIdsByRemoteId
+                localRouteIdsByRemoteId = pushResult.localRouteIdsByRemoteId,
+                localWaypointIdsByRemoteWaypointId = pushResult.localWaypointIdsByRemoteWaypointId
             )
 
             val completedAt = BackendTime.parseMillis(appliedRemote.serverTime)
@@ -157,8 +160,8 @@ class BackendSyncRepository(
         }
     }
 
-    private suspend fun pushLocalRoutes(snapshot: RouteBackupSnapshot): Map<String, String> {
-        if (snapshot.routes.isEmpty()) return emptyMap()
+    private suspend fun pushLocalRoutes(snapshot: RouteBackupSnapshot): PushLocalRoutesResult {
+        if (snapshot.routes.isEmpty()) return PushLocalRoutesResult()
         val response = syncApi.pushRoutes(
             snapshot.routes.map { route -> route.toSyncUpsertRequestDto() }
         )
@@ -168,19 +171,31 @@ class BackendSyncRepository(
                 BackendSyncErrorMessages.routePushConflicts(response.results)
             )
         }
-        return response.results.associate { result ->
+        val localRoutesById = snapshot.routes.associateBy { routeItem -> routeItem.route.id }
+        val localRouteIdsByRemoteId = mutableMapOf<String, String>()
+        val localWaypointIdsByRemoteWaypointId = mutableMapOf<String, String>()
+        response.results.forEach { result ->
             val route = result.route
                 ?: throw IllegalStateException(
                     BackendSyncErrorMessages.appliedWithoutRoute(result.clientRouteId)
                 )
-            route.id to result.clientRouteId
+            localRouteIdsByRemoteId[route.id] = result.clientRouteId
+            val localRoute = localRoutesById[result.clientRouteId]
+            if (localRoute != null) {
+                localWaypointIdsByRemoteWaypointId += localRoute.localWaypointIdsByRemoteWaypointId(route)
+            }
         }
+        return PushLocalRoutesResult(
+            localRouteIdsByRemoteId = localRouteIdsByRemoteId,
+            localWaypointIdsByRemoteWaypointId = localWaypointIdsByRemoteWaypointId
+        )
     }
 
     private suspend fun applyRemoteRoutes(
         userId: String,
         remoteRoutes: List<RouteResponseDto>,
-        localRouteIdsByRemoteId: Map<String, String> = emptyMap()
+        localRouteIdsByRemoteId: Map<String, String> = emptyMap(),
+        localWaypointIdsByRemoteWaypointId: Map<String, String> = emptyMap()
     ) {
         remoteRoutes.forEach { remote ->
             val existing = findLocalRoute(userId = userId, remoteRouteId = remote.id)
@@ -194,18 +209,41 @@ class BackendSyncRepository(
             routeDao.upsert(syncedRoute.toEntity())
 
             val existingWaypointIds = waypointDao.getWaypointIdsByRouteId(localRouteId)
+            val syncedWaypoints = remote.waypoints
+                .sortedBy { waypoint -> waypoint.orderIndex }
+                .map { waypoint -> waypoint.toLocalWaypoint(localRouteId).toEntity() }
             val remoteWaypointIds = remote.waypoints.map { waypoint -> waypoint.id }.toSet()
+            waypointDao.upsertAll(syncedWaypoints)
+            migrateForecastsForReassignedWaypoints(
+                existingWaypointIds = existingWaypointIds,
+                remoteWaypointIds = remoteWaypointIds,
+                localWaypointIdsByRemoteWaypointId = localWaypointIdsByRemoteWaypointId
+            )
             existingWaypointIds
                 .filterNot { waypointId -> waypointId in remoteWaypointIds }
                 .forEach { waypointId ->
                     waypointDao.deleteByRouteIdAndWaypointId(localRouteId, waypointId)
                 }
+        }
+    }
 
-            waypointDao.upsertAll(
-                remote.waypoints
-                    .sortedBy { waypoint -> waypoint.orderIndex }
-                    .map { waypoint -> waypoint.toLocalWaypoint(localRouteId).toEntity() }
-            )
+    private suspend fun migrateForecastsForReassignedWaypoints(
+        existingWaypointIds: List<String>,
+        remoteWaypointIds: Set<String>,
+        localWaypointIdsByRemoteWaypointId: Map<String, String>
+    ) {
+        val existingWaypointIdSet = existingWaypointIds.toSet()
+        localWaypointIdsByRemoteWaypointId.forEach { (remoteWaypointId, localWaypointId) ->
+            if (remoteWaypointId == localWaypointId) return@forEach
+            if (remoteWaypointId !in remoteWaypointIds || localWaypointId !in existingWaypointIdSet) {
+                return@forEach
+            }
+            val forecasts = weatherForecastDao.getByWaypointId(localWaypointId)
+            if (forecasts.isNotEmpty()) {
+                weatherForecastDao.upsertAll(
+                    forecasts.map { forecast -> forecast.copy(waypointId = remoteWaypointId) }
+                )
+            }
         }
     }
 
@@ -274,7 +312,7 @@ class BackendSyncRepository(
     private suspend fun SyncRoutesResponseDto.withoutDemoRoutesForBackendSync(): SyncRoutesResponseDto {
         return copy(
             routes = routes.filterNot { route ->
-                DemoRoutes.isLikelyDemoRoute(route.id, route.routeName)
+                DemoRoutes.isLikelyDemoRoute(route.id)
             },
             deletedRoutes = deletedRoutes.filterNot { deleted ->
                 DemoRoutes.isDemoRouteId(deleted.routeId)
@@ -283,8 +321,56 @@ class BackendSyncRepository(
     }
 
     private fun RouteBackupRoute.isDemoRouteForBackendSync(): Boolean {
-        return DemoRoutes.isLikelyDemoRoute(route.id, route.routeName)
+        return DemoRoutes.isLikelyDemoRoute(route.id)
     }
+
+    private fun RouteBackupRoute.localWaypointIdsByRemoteWaypointId(
+        remoteRoute: RouteResponseDto
+    ): Map<String, String> {
+        val localWaypoints = waypoints
+            .sortedBy { item -> item.waypoint.orderIndex }
+            .toMutableList()
+        val matchedLocalIds = mutableSetOf<String>()
+        return remoteRoute.waypoints
+            .sortedBy { waypoint -> waypoint.orderIndex }
+            .mapNotNull { remoteWaypoint ->
+                val localWaypoint = localWaypoints.firstOrNull { item ->
+                    item.waypoint.id !in matchedLocalIds && item.waypoint.id == remoteWaypoint.id
+                } ?: localWaypoints.firstOrNull { item ->
+                    item.waypoint.id !in matchedLocalIds &&
+                        item.waypoint.orderIndex == remoteWaypoint.orderIndex &&
+                        item.waypoint.hasSamePosition(remoteWaypoint) &&
+                        item.waypoint.pointName == remoteWaypoint.pointName
+                } ?: localWaypoints.firstOrNull { item ->
+                    item.waypoint.id !in matchedLocalIds &&
+                        item.waypoint.orderIndex == remoteWaypoint.orderIndex &&
+                        item.waypoint.hasSamePosition(remoteWaypoint)
+                } ?: localWaypoints.firstOrNull { item ->
+                    item.waypoint.id !in matchedLocalIds &&
+                        item.waypoint.orderIndex == remoteWaypoint.orderIndex &&
+                        item.waypoint.pointName == remoteWaypoint.pointName
+                } ?: localWaypoints.firstOrNull { item ->
+                    item.waypoint.id !in matchedLocalIds &&
+                        item.waypoint.orderIndex == remoteWaypoint.orderIndex
+                }
+                localWaypoint?.let { item ->
+                    matchedLocalIds += item.waypoint.id
+                    remoteWaypoint.id to item.waypoint.id
+                }
+            }
+            .toMap()
+    }
+
+    private fun com.example.myapplication.model.Waypoint.hasSamePosition(
+        remoteWaypoint: com.example.myapplication.data.remote.dto.WaypointResponseDto
+    ): Boolean {
+        return latitude == remoteWaypoint.latitude && longitude == remoteWaypoint.longitude
+    }
+
+    private data class PushLocalRoutesResult(
+        val localRouteIdsByRemoteId: Map<String, String> = emptyMap(),
+        val localWaypointIdsByRemoteWaypointId: Map<String, String> = emptyMap()
+    )
 
     private companion object {
         const val BACKEND_SYNC_PATH = "backend:/api/sync/routes"

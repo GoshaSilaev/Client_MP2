@@ -6,17 +6,19 @@ import java.util.Locale
 import java.util.TimeZone
 
 object BackendTime {
-    private val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
-        timeZone = TimeZone.getTimeZone("UTC")
-        isLenient = false
+    private val formatterByThread = ThreadLocal.withInitial {
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+            isLenient = false
+        }
     }
 
     fun formatMillis(timestamp: Long): String {
-        return formatter.format(Date(timestamp))
+        return formatter().format(Date(timestamp))
     }
 
     fun parseMillis(value: String): Long {
-        return formatter.parse(normalizeFraction(value))?.time
+        return formatter().parse(normalizeFraction(value))?.time
             ?: throw IllegalArgumentException("Invalid backend instant: $value")
     }
 
@@ -36,5 +38,9 @@ object BackendTime {
         val fraction = trimmed.substring(dotIndex + 1, zIndex)
         val millis = fraction.take(3).padEnd(3, '0')
         return trimmed.substring(0, dotIndex + 1) + millis + trimmed.substring(zIndex)
+    }
+
+    private fun formatter(): SimpleDateFormat {
+        return requireNotNull(formatterByThread.get())
     }
 }

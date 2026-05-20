@@ -150,7 +150,8 @@ object AppContainer {
             routeSnapshotStore = routeSnapshotStore,
             routeDao = database.routeDao(),
             routeDeletionDao = database.routeDeletionDao(),
-            waypointDao = database.waypointDao()
+            waypointDao = database.waypointDao(),
+            weatherForecastDao = database.weatherForecastDao()
         )
     }
 

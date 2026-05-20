@@ -102,27 +102,29 @@ class WeatherDetailsViewModel(
         refreshMessage: String? = null,
         needsMapHomeRefresh: Boolean = false
     ): WeatherDetailsUiState {
-        val isEmpty = bundle == null ||
-            (bundle.aggregatedForecast == null && bundle.sourceForecasts.isEmpty())
-        if (isEmpty) {
+        val forecastBundle = bundle
+        if (
+            forecastBundle == null ||
+            (forecastBundle.aggregatedForecast == null && forecastBundle.sourceForecasts.isEmpty())
+        ) {
             return WeatherDetailsUiState.Empty(waypointName = waypointName)
         }
 
-        val statusSource = resolveStatusSource(bundle)
+        val statusSource = resolveStatusSource(forecastBundle)
         return WeatherDetailsUiState.Content(
             waypointName = waypointName,
             latitude = latitude,
             longitude = longitude,
             routeType = routeType,
-            aggregatedForecast = bundle?.aggregatedForecast,
-            sourceForecasts = bundle?.sourceForecasts.orEmpty(),
+            aggregatedForecast = forecastBundle.aggregatedForecast,
+            sourceForecasts = forecastBundle.sourceForecasts,
             statusExplanation = statusSource?.statusExplanation
                 ?: statusSource?.let { WeatherStatusExplainer.explain(it) }
                 ?: "Недостаточно данных для объяснения статуса",
-            hasPartialData = bundle?.hasPartialData() == true,
-            partialDataMessage = bundle?.partialDataExplanation(),
-            isStale = bundle?.isStale == true,
-            message = bundle?.message,
+            hasPartialData = forecastBundle.hasPartialData(),
+            partialDataMessage = forecastBundle.partialDataExplanation(),
+            isStale = forecastBundle.isStale,
+            message = forecastBundle.message,
             refreshMessage = refreshMessage,
             needsMapHomeRefresh = needsMapHomeRefresh
         )

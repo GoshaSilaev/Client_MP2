@@ -6,11 +6,9 @@ object DemoRoutes {
     const val ROUTE_3 = "route-3"
 
     val routeIds = setOf(ROUTE_1, ROUTE_2, ROUTE_3)
-    val routeNames = setOf("Карельский трек", "Ладожский берег", "Тест прогноза")
-
     fun isDemoRouteId(routeId: String): Boolean = routeId in routeIds
 
-    fun isLikelyDemoRoute(routeId: String, routeName: String): Boolean {
-        return routeId in routeIds || routeName in routeNames
+    fun isLikelyDemoRoute(routeId: String): Boolean {
+        return routeId in routeIds
     }
 }

@@ -94,6 +94,78 @@ class BackendSyncRepositoryTest {
     }
 
     @Test
+    fun `sync upload moves local forecasts when backend assigns new waypoint id`() = runTest {
+        val fixture = SyncFixture()
+        fixture.insertLocalRoute(
+            id = "local-route",
+            remoteId = "remote-route",
+            updatedAt = millis20,
+            remoteUpdatedAt = millis10
+        )
+        fixture.insertLocalWaypoint(
+            routeId = "local-route",
+            id = "wp-local-route-0-1767261600000"
+        )
+        fixture.insertLocalForecast(
+            id = "forecast-local",
+            waypointId = "wp-local-route-0-1767261600000"
+        )
+        fixture.syncApi.getRoutesResponses += SyncRoutesResponseDto(
+            serverTime = instant10,
+            routes = listOf(
+                remoteRoute(
+                    id = "remote-route",
+                    updatedAt = instant10,
+                    waypointId = "remote-old-wp"
+                )
+            ),
+            deletedRoutes = emptyList(),
+            forecastsIncluded = false,
+            forecastStrategy = "NONE"
+        )
+        fixture.syncApi.pushRoutesResponse = SyncPushRoutesResponseDto(
+            serverTime = instant20,
+            results = listOf(
+                SyncRoutePushResultResponseDto(
+                    clientRouteId = "local-route",
+                    status = "APPLIED",
+                    route = remoteRoute(
+                        id = "remote-route",
+                        updatedAt = instant20,
+                        waypointId = "remote-new-wp",
+                        routeName = "Local route"
+                    )
+                )
+            )
+        )
+        fixture.syncApi.getRoutesResponses += SyncRoutesResponseDto(
+            serverTime = instant20,
+            routes = listOf(
+                remoteRoute(
+                    id = "remote-route",
+                    updatedAt = instant20,
+                    waypointId = "remote-new-wp",
+                    routeName = "Local route"
+                )
+            ),
+            deletedRoutes = emptyList(),
+            forecastsIncluded = false,
+            forecastStrategy = "NONE"
+        )
+
+        val result = fixture.repository.syncAll().getOrThrow()
+
+        assertEquals(SyncAction.UPLOAD, result.action)
+        assertFalse(fixture.waypointDao.waypoints.containsKey("wp-local-route-0-1767261600000"))
+        assertEquals("local-route", fixture.waypointDao.waypoints.getValue("remote-new-wp").routeId)
+        assertTrue(fixture.weatherForecastDao.getByWaypointId("wp-local-route-0-1767261600000").isEmpty())
+        assertEquals(
+            "forecast-local",
+            fixture.weatherForecastDao.getByWaypointId("remote-new-wp").single().id
+        )
+    }
+
+    @Test
     fun `sync downloads newer backend route and removes stale local waypoint`() = runTest {
         val fixture = SyncFixture()
         fixture.insertLocalRoute(
@@ -196,7 +268,7 @@ class BackendSyncRepositoryTest {
                     routeName = "User route"
                 ),
                 remoteRoute(
-                    id = "remote-demo",
+                    id = "route-1",
                     updatedAt = instant20,
                     waypointId = "server-demo-wp",
                     routeName = "Карельский трек"
@@ -214,6 +286,53 @@ class BackendSyncRepositoryTest {
         assertTrue(fixture.routeDao.routes.containsKey("route-1"))
         assertTrue(fixture.waypointDao.waypoints.containsKey("wp-route-1-dangerous"))
         assertFalse(fixture.waypointDao.waypoints.containsKey("server-demo-wp"))
+    }
+
+    @Test
+    fun `sync uploads user route when its name matches demo route`() = runTest {
+        val fixture = SyncFixture()
+        fixture.insertLocalRoute(
+            id = "local-karelian",
+            routeName = "Карельский трек",
+            updatedAt = millis20
+        )
+        fixture.insertLocalWaypoint(routeId = "local-karelian", id = "local-wp")
+        fixture.syncApi.getRoutesResponses += emptyRemote(serverTime = instant10)
+        fixture.syncApi.pushRoutesResponse = SyncPushRoutesResponseDto(
+            serverTime = instant20,
+            results = listOf(
+                SyncRoutePushResultResponseDto(
+                    clientRouteId = "local-karelian",
+                    status = "APPLIED",
+                    route = remoteRoute(
+                        id = "remote-karelian",
+                        updatedAt = instant20,
+                        waypointId = "remote-wp",
+                        routeName = "Карельский трек"
+                    )
+                )
+            )
+        )
+        fixture.syncApi.getRoutesResponses += SyncRoutesResponseDto(
+            serverTime = instant20,
+            routes = listOf(
+                remoteRoute(
+                    id = "remote-karelian",
+                    updatedAt = instant20,
+                    waypointId = "remote-wp",
+                    routeName = "Карельский трек"
+                )
+            ),
+            deletedRoutes = emptyList(),
+            forecastsIncluded = false,
+            forecastStrategy = "NONE"
+        )
+
+        val result = fixture.repository.syncAll().getOrThrow()
+
+        assertEquals(SyncAction.UPLOAD, result.action)
+        assertEquals(listOf("local-karelian"), fixture.syncApi.pushedRoutes.map { route -> route.clientRouteId })
+        assertEquals("remote-karelian", fixture.routeDao.routes.getValue("local-karelian").remoteId)
     }
 
     private class SyncFixture(
@@ -239,7 +358,8 @@ class BackendSyncRepositoryTest {
             ),
             routeDao = routeDao,
             routeDeletionDao = routeDeletionDao,
-            waypointDao = waypointDao
+            waypointDao = waypointDao,
+            weatherForecastDao = weatherForecastDao
         )
 
         fun insertLocalRoute(
@@ -273,6 +393,33 @@ class BackendSyncRepositoryTest {
                 pointName = "Camp",
                 estimatedArrivalTime = millis20,
                 orderIndex = 0
+            )
+        }
+
+        suspend fun insertLocalForecast(id: String, waypointId: String) {
+            weatherForecastDao.upsertAll(
+                listOf(
+                    WeatherForecastEntity(
+                        id = id,
+                        waypointId = waypointId,
+                        forecastTime = millis20,
+                        temperatureC = 8.0,
+                        windSpeedMs = 5.0,
+                        windDirectionDeg = 180,
+                        precipitationProbabilityPct = 15,
+                        precipitationIntensityMmH = null,
+                        pressureHpa = 1012.0,
+                        waveHeightM = null,
+                        wavePeriodSeconds = null,
+                        sourceType = "AGGREGATED",
+                        sourceName = "Local",
+                        lastUpdated = millis20,
+                        conditionStatus = "FAVORABLE",
+                        statusExplanation = null,
+                        isPartialData = false,
+                        partialDataExplanation = null
+                    )
+                )
             )
         }
     }

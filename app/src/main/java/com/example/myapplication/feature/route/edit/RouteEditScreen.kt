@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -591,10 +592,10 @@ private fun StopArrivalTimeDialog(
         }
     }
     var selectedHour by remember(initialTime) {
-        mutableStateOf(initialCalendar.get(Calendar.HOUR_OF_DAY))
+        mutableIntStateOf(initialCalendar.get(Calendar.HOUR_OF_DAY))
     }
     var selectedMinute by remember(initialTime) {
-        mutableStateOf(initialCalendar.get(Calendar.MINUTE))
+        mutableIntStateOf(initialCalendar.get(Calendar.MINUTE))
     }
 
     AlertDialog(

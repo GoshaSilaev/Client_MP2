@@ -50,8 +50,8 @@ data class RouteSketchMarker(
 @Composable
 fun AppSectionCard(
     title: String,
-    subtitle: String? = null,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -111,9 +111,9 @@ fun AppMessageCard(
 fun AppEmptyState(
     title: String,
     message: String,
+    modifier: Modifier = Modifier,
     actionText: String? = null,
-    onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onAction: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier

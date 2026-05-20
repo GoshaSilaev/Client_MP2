@@ -99,12 +99,12 @@ class OsmRouteMapViewportState internal constructor() {
 @Composable
 fun OsmRouteMap(
     route: Route?,
-    routeGeometry: List<GeoPoint> = route?.geometry.orEmpty(),
     markers: List<OsmRouteMarker>,
+    modifier: Modifier = Modifier,
+    routeGeometry: List<GeoPoint> = route?.geometry.orEmpty(),
     focusedMarkerId: String? = null,
     onMarkerClick: (String) -> Unit = {},
-    viewportState: OsmRouteMapViewportState = rememberOsmRouteMapViewportState(),
-    modifier: Modifier = Modifier
+    viewportState: OsmRouteMapViewportState = rememberOsmRouteMapViewportState()
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current

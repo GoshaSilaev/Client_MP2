@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import com.example.myapplication.model.WeatherConditionStatus
 import org.osmdroid.views.overlay.Marker
 import java.util.concurrent.ConcurrentHashMap
@@ -17,13 +19,12 @@ fun Marker.setTintedDefaultIcon(
     color: Int,
     isFocused: Boolean = false
 ) {
-    icon = BitmapDrawable(
-        context.resources,
-        MapMarkerIconCache.mapPin(
+    icon = MapMarkerIconCache
+        .mapPin(
             color = color,
             isFocused = isFocused
         )
-    )
+        .toDrawable(context.resources)
 }
 
 fun Marker.setWeatherMarkerIcon(
@@ -61,7 +62,7 @@ private fun createMapPinIcon(
 ): Bitmap {
     val width = 72
     val height = 88
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(width, height)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val path = Path().apply {
@@ -95,13 +96,12 @@ private fun createWeatherAlertIcon(
     status: WeatherConditionStatus,
     isFocused: Boolean
 ): BitmapDrawable {
-    return BitmapDrawable(
-        context.resources,
-        MapMarkerIconCache.weatherAlert(
+    return MapMarkerIconCache
+        .weatherAlert(
             status = status,
             isFocused = isFocused
         )
-    )
+        .toDrawable(context.resources)
 }
 
 private fun createWeatherAlertBitmap(
@@ -110,7 +110,7 @@ private fun createWeatherAlertBitmap(
 ): Bitmap {
     val width = 76
     val height = 88
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(width, height)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val alertColor = when (status) {

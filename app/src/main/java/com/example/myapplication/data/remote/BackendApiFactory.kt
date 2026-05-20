@@ -143,7 +143,7 @@ private class BackendBaseUrlFallbackInterceptor(
                 preferredBaseUrl = candidateBaseUrl
                 return response
             } catch (error: IOException) {
-                if (!error.isRetryableConnectionFailure()) throw error
+                if (!error.isRetryableConnectionFailure(candidateRequest.method)) throw error
                 if (firstFailure == null) firstFailure = error
             }
         }
@@ -179,11 +179,15 @@ private fun HttpUrl.rewriteFromBase(
             .build()
 }
 
-private fun IOException.isRetryableConnectionFailure(): Boolean {
+private fun IOException.isRetryableConnectionFailure(method: String): Boolean {
     return this is ConnectException ||
         this is NoRouteToHostException ||
         this is UnknownHostException ||
-        this is SocketTimeoutException
+        (this is SocketTimeoutException && method.isSafeRetryMethod())
+}
+
+private fun String.isSafeRetryMethod(): Boolean {
+    return equals("GET", ignoreCase = true) || equals("HEAD", ignoreCase = true)
 }
 
 private const val TAG = "BackendApi"
