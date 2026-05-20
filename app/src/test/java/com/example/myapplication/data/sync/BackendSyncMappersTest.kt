@@ -11,6 +11,7 @@ import com.example.myapplication.model.Route
 import com.example.myapplication.model.RouteType
 import com.example.myapplication.model.Waypoint
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BackendSyncMappersTest {
@@ -72,6 +73,56 @@ class BackendSyncMappersTest {
         assertEquals(listOf("wp-1", "wp-2"), request.waypoints.map { item -> item.id })
         assertEquals("2026-01-01T10:00:00.000Z", request.waypoints.first().estimatedArrivalTime)
         assertEquals("2026-01-01T18:00:00.000Z", request.waypoints.first().estimatedDepartureTime)
+    }
+
+    @Test
+    fun `sync update omits generated local waypoint id`() {
+        val route = Route(
+            id = "local-route-1",
+            userId = "user-1",
+            routeName = "Lake Route",
+            geometry = listOf(GeoPoint(60.1, 30.2), GeoPoint(60.3, 30.4)),
+            totalDistance = 12.5,
+            routeType = RouteType.WATER,
+            createdAt = 1_767_261_000_000L,
+            updatedAt = 1_767_261_100_000L,
+            remoteId = "server-route-1",
+            remoteUpdatedAt = 1_767_261_600_000L
+        )
+        val backupRoute = RouteBackupRoute(
+            route = route,
+            waypoints = listOf(
+                RouteBackupWaypoint(
+                    waypoint = Waypoint(
+                        id = "server-wp-1",
+                        routeId = route.id,
+                        latitude = 60.1,
+                        longitude = 30.2,
+                        pointName = "Start",
+                        estimatedArrivalTime = 1_767_261_600_000L,
+                        orderIndex = 0
+                    ),
+                    forecasts = emptyList()
+                ),
+                RouteBackupWaypoint(
+                    waypoint = Waypoint(
+                        id = "wp-local-route-1-1-1767261600000",
+                        routeId = route.id,
+                        latitude = 60.3,
+                        longitude = 30.4,
+                        pointName = "New stop",
+                        estimatedArrivalTime = 1_767_272_400_000L,
+                        orderIndex = 1
+                    ),
+                    forecasts = emptyList()
+                )
+            )
+        )
+
+        val request = backupRoute.toSyncUpsertRequestDto()
+
+        assertEquals("server-wp-1", request.waypoints[0].id)
+        assertNull(request.waypoints[1].id)
     }
 
     @Test

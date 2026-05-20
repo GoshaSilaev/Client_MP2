@@ -24,7 +24,7 @@ fun RouteBackupRoute.toSyncUpsertRequestDto(): SyncRouteUpsertRequestDto {
         totalDistance = route.totalDistance,
         waypoints = waypoints
             .sortedBy { item -> item.waypoint.orderIndex }
-            .map { item -> item.waypoint.toWaypointRequestDto() }
+            .map { item -> item.waypoint.toWaypointRequestDto(route) }
     )
 }
 
@@ -36,9 +36,11 @@ fun RouteDeletionEntity.toSyncDeleteRequestDto(): SyncRouteDeleteRequestDto {
     )
 }
 
-private fun Waypoint.toWaypointRequestDto(): WaypointRequestDto {
+private fun Waypoint.toWaypointRequestDto(route: Route): WaypointRequestDto {
     return WaypointRequestDto(
-        id = id,
+        id = id.takeUnless { waypointId ->
+            route.isSynced && waypointId.isGeneratedLocalWaypointId(route.id)
+        },
         latitude = latitude,
         longitude = longitude,
         pointName = pointName,
@@ -48,6 +50,13 @@ private fun Waypoint.toWaypointRequestDto(): WaypointRequestDto {
         estimatedDepartureTime = estimatedDepartureTime?.let(BackendTime::formatMillis),
         orderIndex = orderIndex
     )
+}
+
+private val Route.isSynced: Boolean
+    get() = remoteId != null
+
+private fun String.isGeneratedLocalWaypointId(routeId: String): Boolean {
+    return startsWith("wp-$routeId-")
 }
 
 fun RouteResponseDto.toSyncedRoute(
