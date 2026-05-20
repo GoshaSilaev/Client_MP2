@@ -38,6 +38,7 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 
 private const val ROUTE_MAP_BOUNDS_PADDING = 100
+private const val ROUTE_MAP_MAX_BOUNDING_ZOOM = 16.0
 private const val ROUTE_MAP_VIEWPORT_RETRY_DELAY_MS = 50L
 private const val ROUTE_MAP_VIEWPORT_RETRY_LIMIT = 10
 
@@ -81,6 +82,7 @@ fun OsmRouteMap(
             preferOfflineTileCache()
             setMultiTouchControls(true)
             installMapGestureParentInterceptor()
+            setMaxZoomLevel(19.0)
             controller.setZoom(12.0)
             controller.setCenter(OsmGeoPoint(59.9386, 30.3141))
         }
@@ -244,9 +246,10 @@ private fun fitRouteViewport(
         return
     }
 
-    val points = routeGeometry + markers.map { marker ->
+    val routePoints = routeGeometry + markers.map { marker ->
         GeoPoint(marker.latitude, marker.longitude)
-    } + listOfNotNull(userLocation)
+    }
+    val points = routePoints.ifEmpty { listOfNotNull(userLocation) }
     when {
         points.isEmpty() -> {
             view.controller.setZoom(12.0)
@@ -290,6 +293,9 @@ private fun zoomToBoundingBoxWhenReady(
     val canZoom = view.isAttachedToWindow && view.width > 0 && view.height > 0
     if (canZoom) {
         view.zoomToBoundingBox(boundingBox, false, ROUTE_MAP_BOUNDS_PADDING)
+        if (view.zoomLevelDouble > ROUTE_MAP_MAX_BOUNDING_ZOOM) {
+            view.controller.setZoom(ROUTE_MAP_MAX_BOUNDING_ZOOM)
+        }
         view.invalidate()
         return
     }
