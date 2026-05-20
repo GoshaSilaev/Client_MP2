@@ -28,6 +28,7 @@ class RouteEditViewModel(
 ) : ViewModel() {
 
     private var loadedRoute: Route? = null
+    private var loadRequestId = 0
 
     private val _uiState = MutableStateFlow(RouteEditUiState(routeId = routeId))
     val uiState: StateFlow<RouteEditUiState> = _uiState.asStateFlow()
@@ -37,6 +38,7 @@ class RouteEditViewModel(
     }
 
     fun loadRoute() {
+        val requestId = ++loadRequestId
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isLoading = true,
@@ -46,6 +48,7 @@ class RouteEditViewModel(
 
             val userId = authRepository.currentUser.value?.id
             if (userId == null) {
+                if (requestId != loadRequestId) return@launch
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     errorMessage = "Сессия не найдена. Войдите снова."
@@ -60,35 +63,42 @@ class RouteEditViewModel(
                 route to waypoints
             }
                 .onSuccess { result ->
+                    if (requestId != loadRequestId) return@onSuccess
                     val (route, waypoints) = result
-                    loadedRoute = route
-                    val recalculatedDistance = RouteDistanceCalculator.calculateTotalDistanceKm(route.geometry)
+                    val geometry = route.geometry.filterValidRoutePoints()
+                    val validWaypoints = waypoints.filter { waypoint -> waypoint.hasValidCoordinates() }
+                    val routeForEdit = route.copy(
+                        geometry = geometry,
+                        totalDistance = RouteDistanceCalculator.calculateTotalDistanceKm(geometry)
+                    )
+                    loadedRoute = routeForEdit
+                    val recalculatedDistance = RouteDistanceCalculator.calculateTotalDistanceKm(geometry)
                     val focusedWaypoint = focusWaypointId?.let { waypointId ->
-                        waypoints.firstOrNull { waypoint -> waypoint.id == waypointId }
+                        validWaypoints.firstOrNull { waypoint -> waypoint.id == waypointId }
                     }
                     val focusedIndex = focusedWaypoint?.let { waypoint ->
                         nearestPointIndex(
                             point = GeoPoint(waypoint.latitude, waypoint.longitude),
-                            geometry = route.geometry
+                            geometry = geometry
                         )
                     }
-                    val focusedPoint = focusedIndex?.let(route.geometry::get)
+                    val focusedPoint = focusedIndex?.let(geometry::get)
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         routeName = route.routeName,
                         routeNameError = null,
                         routeType = route.routeType,
-                        geometryPoints = route.geometry,
-                        stopPointIndexes = route.geometry.toStopPointIndexes(waypoints),
-                        stopPointNames = route.geometry.toStopPointNames(waypoints),
-                        stopArrivalTimes = route.geometry.toStopArrivalTimes(waypoints),
-                        stopDurationHourTexts = route.geometry.toStopDurationHourTexts(waypoints),
+                        geometryPoints = geometry,
+                        stopPointIndexes = geometry.toStopPointIndexes(validWaypoints),
+                        stopPointNames = geometry.toStopPointNames(validWaypoints),
+                        stopArrivalTimes = geometry.toStopArrivalTimes(validWaypoints),
+                        stopDurationHourTexts = geometry.toStopDurationHourTexts(validWaypoints),
                         stopArrivalTimeErrors = emptyMap(),
                         stopDurationHourErrors = emptyMap(),
                         selectedGeometryPointIndex = focusedIndex,
                         newPointLatitudeText = focusedPoint?.latitude?.toString().orEmpty(),
                         newPointLongitudeText = focusedPoint?.longitude?.toString().orEmpty(),
-                        geometryPointCount = route.geometry.size,
+                        geometryPointCount = geometry.size,
                         totalDistanceKm = recalculatedDistance,
                         needsMapHomeRefresh = false,
                         errorMessage = null,
@@ -98,6 +108,7 @@ class RouteEditViewModel(
                     )
                 }
                 .onFailure { error ->
+                    if (requestId != loadRequestId) return@onFailure
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         errorMessage = error.toUserMessage("Не удалось загрузить маршрут")
@@ -206,6 +217,7 @@ class RouteEditViewModel(
     }
 
     fun addGeometryPointFromMap(point: GeoPoint) {
+        if (!point.isValidRoutePoint()) return
         val updatedPoints = _uiState.value.geometryPoints + point
         updateGeometryState(
             points = updatedPoints,
@@ -216,6 +228,7 @@ class RouteEditViewModel(
     }
 
     fun updateGeometryPointFromMap(index: Int, point: GeoPoint) {
+        if (!point.isValidRoutePoint()) return
         val state = _uiState.value
         if (index !in state.geometryPoints.indices) return
         val updatedPoints = state.geometryPoints.toMutableList().apply {
@@ -366,6 +379,7 @@ class RouteEditViewModel(
 
     fun save() {
         val state = _uiState.value
+        if (state.isSaving) return
         if (state.routeName.isBlank()) {
             _uiState.value = state.copy(
                 routeNameError = "Введите название маршрута",
@@ -671,7 +685,8 @@ class RouteEditViewModel(
     private fun List<Waypoint>.byNearestRoutePoint(geometry: List<GeoPoint>): Map<Int, Waypoint> {
         if (geometry.isEmpty()) return emptyMap()
         val usedIndexes = mutableSetOf<Int>()
-        return sortedBy { waypoint -> waypoint.orderIndex }
+        return filter { waypoint -> waypoint.hasValidCoordinates() }
+            .sortedBy { waypoint -> waypoint.orderIndex }
             .mapNotNull { waypoint ->
                 val index = nearestPointIndex(GeoPoint(waypoint.latitude, waypoint.longitude), geometry)
                     ?.takeIf { it !in usedIndexes }
@@ -680,6 +695,24 @@ class RouteEditViewModel(
                 index to waypoint
             }
             .toMap()
+    }
+
+    private fun List<GeoPoint>.filterValidRoutePoints(): List<GeoPoint> {
+        return filter { point -> point.isValidRoutePoint() }
+    }
+
+    private fun GeoPoint.isValidRoutePoint(): Boolean {
+        return latitude.isFinite() &&
+            longitude.isFinite() &&
+            latitude in -90.0..90.0 &&
+            longitude in -180.0..180.0
+    }
+
+    private fun Waypoint.hasValidCoordinates(): Boolean {
+        return latitude.isFinite() &&
+            longitude.isFinite() &&
+            latitude in -90.0..90.0 &&
+            longitude in -180.0..180.0
     }
 
     private fun nearestPointIndex(point: GeoPoint, geometry: List<GeoPoint>): Int? {

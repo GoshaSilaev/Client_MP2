@@ -321,6 +321,50 @@ class RouteEditViewModelTest {
         assertEquals("Выбери дату", viewModel.uiState.value.stopArrivalTimeErrors[0])
     }
 
+    @Test
+    fun `load ignores invalid route geometry points`() = runTest {
+        val viewModel = RouteEditViewModel(
+            routeId = "route-1",
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                testRoute(
+                    geometry = listOf(
+                        GeoPoint(61.10, 30.10),
+                        GeoPoint(Double.NaN, 30.20),
+                        GeoPoint(95.0, 30.30)
+                    )
+                )
+            ),
+            waypointsRepository = FakeWaypointsRepository()
+        )
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(GeoPoint(61.10, 30.10)), state.geometryPoints)
+        assertEquals(1, state.geometryPointCount)
+    }
+
+    @Test
+    fun `map callbacks ignore invalid coordinates`() = runTest {
+        val viewModel = RouteEditViewModel(
+            routeId = "route-1",
+            authRepository = FakeAuthRepository(UserProfile("user-1", "demo@route.app")),
+            routesRepository = FakeRoutesRepository(
+                testRoute(geometry = listOf(GeoPoint(61.10, 30.10)))
+            ),
+            waypointsRepository = FakeWaypointsRepository()
+        )
+
+        advanceUntilIdle()
+        viewModel.addGeometryPointFromMap(GeoPoint(Double.POSITIVE_INFINITY, 30.20))
+        viewModel.updateGeometryPointFromMap(0, GeoPoint(61.20, Double.NaN))
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(GeoPoint(61.10, 30.10)), state.geometryPoints)
+        assertEquals(1, state.geometryPointCount)
+    }
+
     private class FakeAuthRepository(
         currentUser: UserProfile?
     ) : AuthRepository {

@@ -105,10 +105,17 @@ fun RouteGeometryEditorMap(
 
     val mapView = rememberEditorMapView(context)
     BindMapLifecycle(mapView = mapView, lifecycleOwner = lifecycleOwner)
-    val viewportKey = remember(geoPoints) {
+    val mapPoints = remember(geoPoints) {
+        geoPoints.mapIndexedNotNull { index, point ->
+            point.takeIf { it.isValidMapPoint() }?.let { validPoint ->
+                IndexedGeoPoint(index = index, point = validPoint)
+            }
+        }
+    }
+    val viewportKey = remember(mapPoints) {
         EditorViewportKey(
-            pointCount = geoPoints.size,
-            pointsFingerprint = geoPoints.pointFingerprint()
+            pointCount = mapPoints.size,
+            pointsFingerprint = mapPoints.indexedPointFingerprint()
         )
     }
     val lastViewportKey = remember { mutableStateOf<EditorViewportKey?>(null) }
@@ -128,81 +135,114 @@ fun RouteGeometryEditorMap(
         update = { view ->
             if (lastRenderKey.value == renderKey) return@AndroidView
             lastRenderKey.value = renderKey
-            view.overlays.clear()
-            val eventsOverlay = MapEventsOverlay(
-                object : MapEventsReceiver {
-                    override fun singleTapConfirmedHelper(p: OsmGeoPoint?): Boolean {
-                        if (p == null) return false
-                        latestOnAddPoint.value(GeoPoint(p.latitude, p.longitude))
-                        return true
-                    }
+            runCatching {
+                renderEditorMap(
+                    view = view,
+                    mapPoints = mapPoints,
+                    selectedIndex = selectedIndex,
+                    stopIndexes = stopIndexes,
+                    onAddPoint = { point -> latestOnAddPoint.value(point) },
+                    onMovePoint = { index, point -> latestOnMovePoint.value(index, point) },
+                    onSelectPoint = { index -> latestOnSelectPoint.value(index) },
+                    viewportKey = viewportKey,
+                    lastViewportKey = lastViewportKey
+                )
+            }.onFailure {
+                lastRenderKey.value = null
+                runCatching { view.overlays.clear() }
+            }
+        }
+    )
+}
 
-                    override fun longPressHelper(p: OsmGeoPoint?): Boolean = false
-                }
+private fun renderEditorMap(
+    view: MapView,
+    mapPoints: List<IndexedGeoPoint>,
+    selectedIndex: Int?,
+    stopIndexes: Set<Int>,
+    onAddPoint: (GeoPoint) -> Unit,
+    onMovePoint: (Int, GeoPoint) -> Unit,
+    onSelectPoint: (Int) -> Unit,
+    viewportKey: EditorViewportKey,
+    lastViewportKey: MutableState<EditorViewportKey?>
+) {
+    view.overlays.clear()
+    val eventsOverlay = MapEventsOverlay(
+        object : MapEventsReceiver {
+            override fun singleTapConfirmedHelper(p: OsmGeoPoint?): Boolean {
+                if (p == null) return false
+                val point = GeoPoint(p.latitude, p.longitude)
+                if (!point.isValidMapPoint()) return false
+                onAddPoint(point)
+                return true
+            }
+
+            override fun longPressHelper(p: OsmGeoPoint?): Boolean = false
+        }
+    )
+    view.overlays.add(0, eventsOverlay)
+
+    if (mapPoints.size > 1) {
+        val polyline = Polyline().apply {
+            setPoints(mapPoints.map { indexed -> indexed.point.toOsmPoint() })
+            outlinePaint.color = android.graphics.Color.BLUE
+            outlinePaint.strokeWidth = 8f
+        }
+        view.overlays.add(polyline)
+    }
+
+    mapPoints.forEach { indexedPoint ->
+        val index = indexedPoint.index
+        val point = indexedPoint.point
+        val isSelected = selectedIndex == index
+        val isStop = index in stopIndexes
+        val marker = Marker(view).apply {
+            position = point.toOsmPoint()
+            title = if (isStop) "Остановка ${index + 1}" else "Точка ${index + 1}"
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            setDraggable(true)
+            setTintedDefaultIcon(
+                context = view.context,
+                color = when {
+                    isSelected -> android.graphics.Color.rgb(0, 95, 204)
+                    isStop -> android.graphics.Color.rgb(208, 145, 0)
+                    else -> android.graphics.Color.rgb(24, 104, 43)
+                },
+                isFocused = isSelected
             )
-            view.overlays.add(0, eventsOverlay)
-
-            if (geoPoints.size > 1) {
-                val polyline = Polyline().apply {
-                    setPoints(geoPoints.map { point -> OsmGeoPoint(point.latitude, point.longitude) })
-                    outlinePaint.color = android.graphics.Color.BLUE
-                    outlinePaint.strokeWidth = 8f
-                }
-                view.overlays.add(polyline)
+            setOnMarkerClickListener { _, _ ->
+                onSelectPoint(index)
+                true
             }
+            setOnMarkerDragListener(
+                object : Marker.OnMarkerDragListener {
+                    override fun onMarkerDrag(marker: Marker) = Unit
 
-            geoPoints.forEachIndexed { index, point ->
-                val isSelected = selectedIndex == index
-                val isStop = index in stopIndexes
-                val marker = Marker(view).apply {
-                    position = OsmGeoPoint(point.latitude, point.longitude)
-                    title = if (isStop) "Остановка ${index + 1}" else "Точка ${index + 1}"
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    setDraggable(true)
-                    setTintedDefaultIcon(
-                        context = view.context,
-                        color = when {
-                            isSelected -> android.graphics.Color.rgb(0, 95, 204)
-                            isStop -> android.graphics.Color.rgb(208, 145, 0)
-                            else -> android.graphics.Color.rgb(24, 104, 43)
-                        },
-                        isFocused = isSelected
-                    )
-                    setOnMarkerClickListener { _, _ ->
-                        latestOnSelectPoint.value(index)
-                        true
-                    }
-                    setOnMarkerDragListener(
-                        object : Marker.OnMarkerDragListener {
-                            override fun onMarkerDrag(marker: Marker) = Unit
-
-                            override fun onMarkerDragEnd(marker: Marker) {
-                                val newPosition = marker.position
-                                latestOnMovePoint.value(
-                                    index,
-                                    GeoPoint(
-                                        latitude = newPosition.latitude,
-                                        longitude = newPosition.longitude
-                                    )
-                                )
-                            }
-
-                            override fun onMarkerDragStart(marker: Marker) {
-                                latestOnSelectPoint.value(index)
-                            }
+                    override fun onMarkerDragEnd(marker: Marker) {
+                        val newPosition = marker.position
+                        val movedPoint = GeoPoint(
+                            latitude = newPosition.latitude,
+                            longitude = newPosition.longitude
+                        )
+                        if (movedPoint.isValidMapPoint()) {
+                            onMovePoint(index, movedPoint)
                         }
-                    )
-                }
-                view.overlays.add(marker)
-            }
+                    }
 
-            fitMapToPoints(
-                view = view,
-                geoPoints = geoPoints,
-                viewportKey = viewportKey,
-                lastViewportKey = lastViewportKey
+                    override fun onMarkerDragStart(marker: Marker) {
+                        onSelectPoint(index)
+                    }
+                }
             )
         }
+        view.overlays.add(marker)
+    }
+
+    fitMapToPoints(
+        view = view,
+        geoPoints = mapPoints.map { indexed -> indexed.point },
+        viewportKey = viewportKey,
+        lastViewportKey = lastViewportKey
     )
 }
 
@@ -222,10 +262,12 @@ private fun BindMapLifecycle(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.overlays.clear()
-            mapView.invalidate()
-            mapView.onDetach()
+            runCatching {
+                mapView.onPause()
+                mapView.overlays.clear()
+                mapView.invalidate()
+                mapView.onDetach()
+            }
         }
     }
 }
@@ -257,7 +299,7 @@ private fun fitMapToPoints(
 
     if (focusedPoint != null) {
         view.controller.setZoom(14.5)
-        view.controller.setCenter(OsmGeoPoint(focusedPoint.latitude, focusedPoint.longitude))
+        view.controller.setCenter(focusedPoint.toOsmPoint())
         lastViewportKey.value = viewportKey
         return
     }
@@ -272,7 +314,7 @@ private fun fitMapToPoints(
         geoPoints.size == 1 -> {
             val point = geoPoints.first()
             view.controller.setZoom(13.5)
-            view.controller.setCenter(OsmGeoPoint(point.latitude, point.longitude))
+            view.controller.setCenter(point.toOsmPoint())
             lastViewportKey.value = viewportKey
         }
 
@@ -303,11 +345,16 @@ private fun zoomEditorMapToBoundingBoxWhenReady(
     if (lastViewportKey.value != viewportKey) return
     val canZoom = view.isAttachedToWindow && view.width > 0 && view.height > 0
     if (canZoom) {
-        view.zoomToBoundingBox(boundingBox, false, EDITOR_MAP_BOUNDS_PADDING)
-        view.invalidate()
+        runCatching {
+            view.zoomToBoundingBox(boundingBox, false, EDITOR_MAP_BOUNDS_PADDING)
+            view.invalidate()
+        }.onFailure {
+            lastViewportKey.value = null
+        }
         return
     }
 
+    if (!view.isAttachedToWindow && attempt > 0) return
     if (attempt >= EDITOR_MAP_VIEWPORT_RETRY_LIMIT) {
         lastViewportKey.value = null
         return
@@ -339,11 +386,26 @@ private data class EditorRenderKey(
     val stopIndexesFingerprint: Long
 )
 
+private data class IndexedGeoPoint(
+    val index: Int,
+    val point: GeoPoint
+)
+
 private fun List<GeoPoint>.pointFingerprint(): Long {
     var result = 1L
     forEach { point ->
         result = 31L * result + java.lang.Double.doubleToLongBits(point.latitude)
         result = 31L * result + java.lang.Double.doubleToLongBits(point.longitude)
+    }
+    return result
+}
+
+private fun List<IndexedGeoPoint>.indexedPointFingerprint(): Long {
+    var result = 1L
+    forEach { indexed ->
+        result = 31L * result + indexed.index
+        result = 31L * result + java.lang.Double.doubleToLongBits(indexed.point.latitude)
+        result = 31L * result + java.lang.Double.doubleToLongBits(indexed.point.longitude)
     }
     return result
 }
@@ -354,4 +416,18 @@ private fun Set<Int>.indexFingerprint(): Long {
         result = 31L * result + index
     }
     return result
+}
+
+private fun GeoPoint.isValidMapPoint(): Boolean {
+    return latitude.isFinite() &&
+        longitude.isFinite() &&
+        latitude in -90.0..90.0 &&
+        longitude in -180.0..180.0
+}
+
+private fun GeoPoint.toOsmPoint(): OsmGeoPoint {
+    return OsmGeoPoint(
+        latitude.coerceIn(-90.0, 90.0),
+        longitude.coerceIn(-180.0, 180.0)
+    )
 }

@@ -118,6 +118,12 @@ fun RouteEditScreen(
             return@Scaffold
         }
 
+        val selectedGeometryPointIndex = uiState.selectedGeometryPointIndex
+            ?.takeIf { index -> index in uiState.geometryPoints.indices }
+        val geometryPointKeys = remember(uiState.routeId, uiState.geometryPoints) {
+            uiState.geometryPoints.stableRoutePointKeys(uiState.routeId)
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -132,7 +138,7 @@ fun RouteEditScreen(
                 ) {
                     EditableRouteMap(
                         geoPoints = uiState.geometryPoints,
-                        selectedIndex = uiState.selectedGeometryPointIndex,
+                        selectedIndex = selectedGeometryPointIndex,
                         stopIndexes = uiState.stopPointIndexes,
                         onAddPoint = onAddGeometryPointFromMap,
                         onMovePoint = onUpdateGeometryPointFromMap,
@@ -197,9 +203,9 @@ fun RouteEditScreen(
                         title = "Точка маршрута",
                         subtitle = "Добавь точку и отметь галочкой, если это остановка."
                     ) {
-                        if (uiState.selectedGeometryPointIndex != null) {
+                        if (selectedGeometryPointIndex != null) {
                             Text(
-                                text = "Выбрана точка ${uiState.selectedGeometryPointIndex + 1}. Можно двигать маркер на карте или обновить координаты вручную.",
+                                text = "Выбрана точка ${selectedGeometryPointIndex + 1}. Можно двигать маркер на карте или обновить координаты вручную.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -245,7 +251,7 @@ fun RouteEditScreen(
                             }
                             OutlinedButton(
                                 onClick = onUpdateSelectedGeometryPoint,
-                                enabled = uiState.selectedGeometryPointIndex != null,
+                                enabled = selectedGeometryPointIndex != null,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text("Обновить")
@@ -271,7 +277,11 @@ fun RouteEditScreen(
                 } else {
                     itemsIndexed(
                         items = uiState.geometryPoints,
-                        key = { index, _ -> "${uiState.routeId}-gp-$index" }
+                        key = { index, point ->
+                            geometryPointKeys.getOrElse(index) {
+                                routePointKey(uiState.routeId, point, index)
+                            }
+                        }
                     ) { index, point ->
                         GeometryPointCard(
                             index = index,
@@ -282,7 +292,7 @@ fun RouteEditScreen(
                             arrivalTimeError = uiState.stopArrivalTimeErrors[index],
                             durationHoursText = uiState.stopDurationHourTexts[index].orEmpty(),
                             durationHoursError = uiState.stopDurationHourErrors[index],
-                            isSelected = uiState.selectedGeometryPointIndex == index,
+                            isSelected = selectedGeometryPointIndex == index,
                             onSelect = { onSelectGeometryPoint(index) },
                             onStopChange = { checked -> onStopPointToggle(index, checked) },
                             onStopPointNameChange = { value -> onStopPointNameChange(index, value) },
@@ -761,6 +771,30 @@ private fun combineDateAndTime(dateUtcMillis: Long, hour: Int, minute: Int): Lon
             0
         )
     }.timeInMillis
+}
+
+private fun List<GeoPoint>.stableRoutePointKeys(routeId: String): List<String> {
+    val occurrences = mutableMapOf<String, Int>()
+    return map { point ->
+        val baseKey = routePointKey(routeId, point)
+        val occurrence = occurrences.getOrDefault(baseKey, 0)
+        occurrences[baseKey] = occurrence + 1
+        "$baseKey-$occurrence"
+    }
+}
+
+private fun routePointKey(routeId: String, point: GeoPoint, fallbackIndex: Int? = null): String {
+    return buildString {
+        append(routeId)
+        append("-gp-")
+        append(java.lang.Double.doubleToLongBits(point.latitude))
+        append('-')
+        append(java.lang.Double.doubleToLongBits(point.longitude))
+        if (fallbackIndex != null) {
+            append("-fallback-")
+            append(fallbackIndex)
+        }
+    }
 }
 
 @Composable
