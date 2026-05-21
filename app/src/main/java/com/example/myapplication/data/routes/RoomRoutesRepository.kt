@@ -68,7 +68,7 @@ class RoomRoutesRepository(
         if (remoteId != null && remoteUpdatedAt != null) {
             routeDeletionDao.upsert(
                 RouteDeletionEntity(
-                    clientRouteId = route.id,
+                    clientRouteId = route.syncClientId ?: route.id,
                     userId = userId,
                     remoteRouteId = remoteId,
                     baseUpdatedAt = remoteUpdatedAt,

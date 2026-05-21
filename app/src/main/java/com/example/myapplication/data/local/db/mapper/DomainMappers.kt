@@ -38,7 +38,8 @@ fun RouteEntity.toDomain(): Route {
         createdAt = createdAt,
         updatedAt = updatedAt,
         remoteId = remoteId,
-        remoteUpdatedAt = remoteUpdatedAt
+        remoteUpdatedAt = remoteUpdatedAt,
+        syncClientId = syncClientId
     )
 }
 
@@ -53,7 +54,8 @@ fun Route.toEntity(): RouteEntity {
         createdAt = createdAt,
         updatedAt = updatedAt,
         remoteId = remoteId,
-        remoteUpdatedAt = remoteUpdatedAt
+        remoteUpdatedAt = remoteUpdatedAt,
+        syncClientId = syncClientId
     )
 }
 

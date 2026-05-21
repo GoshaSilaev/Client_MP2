@@ -22,5 +22,6 @@ data class RouteEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val remoteId: String? = null,
-    val remoteUpdatedAt: Long? = null
+    val remoteUpdatedAt: Long? = null,
+    val syncClientId: String? = null
 )

@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -175,7 +177,8 @@ class BackendSyncRepositoryTest {
             id = "local-route",
             remoteId = "remote-route",
             updatedAt = millis10,
-            remoteUpdatedAt = millis10
+            remoteUpdatedAt = millis10,
+            syncClientId = "route-sync-local-route"
         )
         fixture.insertLocalWaypoint(routeId = "local-route", id = "stale-wp")
         fixture.syncApi.getRoutesResponses += SyncRoutesResponseDto(
@@ -299,6 +302,85 @@ class BackendSyncRepositoryTest {
     }
 
     @Test
+    fun `sync recreates restored route when previous backend route was deleted`() = runTest {
+        val fixture = SyncFixture()
+        fixture.insertLocalRoute(
+            id = "local-route",
+            remoteId = "remote-old",
+            updatedAt = millis20,
+            remoteUpdatedAt = millis10
+        )
+        fixture.insertLocalWaypoint(routeId = "local-route", id = "local-wp")
+        fixture.syncApi.getRoutesResponses += emptyRemote(serverTime = instant10)
+        var pushCall = 0
+        fixture.syncApi.pushRoutesHandler = { request ->
+            pushCall += 1
+            val pushedRoute = request.single()
+            if (pushCall == 1) {
+                assertEquals("local-route", pushedRoute.clientRouteId)
+                assertEquals("remote-old", pushedRoute.routeId)
+                SyncPushRoutesResponseDto(
+                    serverTime = instant20,
+                    results = listOf(
+                        SyncRoutePushResultResponseDto(
+                            clientRouteId = pushedRoute.clientRouteId,
+                            status = "CONFLICT",
+                            conflictCode = "DELETED_ON_SERVER"
+                        )
+                    )
+                )
+            } else {
+                assertNotEquals("local-route", pushedRoute.clientRouteId)
+                assertNull(pushedRoute.routeId)
+                assertNull(pushedRoute.baseUpdatedAt)
+                SyncPushRoutesResponseDto(
+                    serverTime = instant20,
+                    results = listOf(
+                        SyncRoutePushResultResponseDto(
+                            clientRouteId = pushedRoute.clientRouteId,
+                            status = "APPLIED",
+                            route = remoteRoute(
+                                id = "remote-new",
+                                updatedAt = instant20,
+                                waypointId = "remote-wp",
+                                routeName = "Restored route"
+                            )
+                        )
+                    )
+                )
+            }
+        }
+        fixture.syncApi.getRoutesResponses += SyncRoutesResponseDto(
+            serverTime = instant20,
+            routes = listOf(
+                remoteRoute(
+                    id = "remote-new",
+                    updatedAt = instant20,
+                    waypointId = "remote-wp",
+                    routeName = "Restored route"
+                )
+            ),
+            deletedRoutes = listOf(
+                DeletedRouteResponseDto(
+                    routeId = "remote-old",
+                    deletedAt = instant20
+                )
+            ),
+            forecastsIncluded = false,
+            forecastStrategy = "NONE"
+        )
+
+        val result = fixture.repository.syncAll().getOrThrow()
+
+        val restoredRoute = fixture.routeDao.routes.getValue("local-route")
+        assertEquals(SyncAction.UPLOAD, result.action)
+        assertEquals(2, pushCall)
+        assertEquals("remote-new", restoredRoute.remoteId)
+        assertNotNull(restoredRoute.syncClientId)
+        assertEquals(restoredRoute.syncClientId, fixture.syncApi.pushedRoutes[1].clientRouteId)
+    }
+
+    @Test
     fun `backup restore clears tombstone for restored route`() = runTest {
         val fixture = SyncFixture()
         fixture.routeDeletionDao.deletions["local-route"] = RouteDeletionEntity(
@@ -342,7 +424,8 @@ class BackendSyncRepositoryTest {
             id = "local-route",
             remoteId = "remote-route",
             updatedAt = millis10,
-            remoteUpdatedAt = millis10
+            remoteUpdatedAt = millis10,
+            syncClientId = "route-sync-local-route"
         )
         val snapshot = RouteBackupSnapshot(
             exportedAt = millis20,
@@ -353,7 +436,7 @@ class BackendSyncRepositoryTest {
         fixture.routeSnapshotStore.importSnapshot("user-1", snapshot)
 
         assertFalse(fixture.routeDao.routes.containsKey("local-route"))
-        assertEquals("remote-route", fixture.routeDeletionDao.deletions.getValue("local-route").remoteRouteId)
+        assertEquals("remote-route", fixture.routeDeletionDao.deletions.getValue("route-sync-local-route").remoteRouteId)
     }
 
     @Test
@@ -499,7 +582,8 @@ class BackendSyncRepositoryTest {
             remoteId: String? = null,
             routeName: String = "Local route",
             updatedAt: Long = millis10,
-            remoteUpdatedAt: Long? = null
+            remoteUpdatedAt: Long? = null,
+            syncClientId: String? = null
         ) {
             routeDao.routes[id] = RouteEntity(
                 id = id,
@@ -511,7 +595,8 @@ class BackendSyncRepositoryTest {
                 createdAt = millis10,
                 updatedAt = updatedAt,
                 remoteId = remoteId,
-                remoteUpdatedAt = remoteUpdatedAt
+                remoteUpdatedAt = remoteUpdatedAt,
+                syncClientId = syncClientId
             )
         }
 
@@ -561,6 +646,7 @@ class BackendSyncRepositoryTest {
         val deletedRoutes = mutableListOf<SyncRouteDeleteRequestDto>()
         var getRoutesCalls = 0
         var pushRoutesResponse = SyncPushRoutesResponseDto(serverTime = instant20)
+        var pushRoutesHandler: ((List<SyncRouteUpsertRequestDto>) -> SyncPushRoutesResponseDto)? = null
         var deleteRoutesResponse = SyncDeleteRoutesResponseDto(serverTime = instant20)
 
         override suspend fun getRoutes(updatedAfter: String?): SyncRoutesResponseDto {
@@ -572,6 +658,7 @@ class BackendSyncRepositoryTest {
             request: List<SyncRouteUpsertRequestDto>
         ): SyncPushRoutesResponseDto {
             pushedRoutes += request
+            pushRoutesHandler?.let { handler -> return handler(request) }
             return pushRoutesResponse
         }
 

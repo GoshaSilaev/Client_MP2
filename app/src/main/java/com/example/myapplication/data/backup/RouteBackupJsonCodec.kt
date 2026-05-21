@@ -64,6 +64,7 @@ object RouteBackupJsonCodec {
                     .put("updatedAt", item.route.updatedAt)
                     .putNullable("remoteId", item.route.remoteId)
                     .putNullable("remoteUpdatedAt", item.route.remoteUpdatedAt)
+                    .putNullable("syncClientId", item.route.syncClientId)
             )
             .put(
                 "waypoints",
@@ -150,7 +151,8 @@ object RouteBackupJsonCodec {
                 createdAt = routeJson.getLong("createdAt"),
                 updatedAt = routeJson.getLong("updatedAt"),
                 remoteId = routeJson.optNullableString("remoteId"),
-                remoteUpdatedAt = routeJson.optNullableLong("remoteUpdatedAt")
+                remoteUpdatedAt = routeJson.optNullableLong("remoteUpdatedAt"),
+                syncClientId = routeJson.optNullableString("syncClientId")
             )
             val waypoints = item.getJSONArray("waypoints").toWaypointItems()
             RouteBackupRoute(route = route, waypoints = waypoints)

@@ -17,6 +17,8 @@ import com.example.myapplication.data.local.seed.DemoRoutes
 import com.example.myapplication.data.remote.BackendTime
 import com.example.myapplication.data.remote.api.SyncApi
 import com.example.myapplication.data.remote.dto.RouteResponseDto
+import com.example.myapplication.data.remote.dto.SyncRoutePushResultResponseDto
+import com.example.myapplication.data.remote.dto.SyncRouteUpsertRequestDto
 import com.example.myapplication.data.remote.dto.SyncRoutesResponseDto
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.Route
@@ -112,11 +114,16 @@ class BackendSyncRepository(
                 SyncAction.NO_CHANGES -> remote
             }
 
-            applyRemoteDeletions(currentUser.id, appliedRemote)
+            applyRemoteDeletions(
+                userId = currentUser.id,
+                remote = appliedRemote,
+                ignoredRemoteRouteIds = pushResult.replacedRemoteIds
+            )
             applyRemoteRoutes(
                 userId = currentUser.id,
                 remoteRoutes = appliedRemote.routes,
                 localRouteIdsByRemoteId = pushResult.localRouteIdsByRemoteId,
+                syncClientIdsByRemoteId = pushResult.syncClientIdsByRemoteId,
                 localWaypointIdsByRemoteWaypointId = pushResult.localWaypointIdsByRemoteWaypointId
             )
 
@@ -164,31 +171,76 @@ class BackendSyncRepository(
 
     private suspend fun pushLocalRoutes(snapshot: RouteBackupSnapshot): PushLocalRoutesResult {
         if (snapshot.routes.isEmpty()) return PushLocalRoutesResult()
-        val response = syncApi.pushRoutes(
-            snapshot.routes.map { route -> route.toSyncUpsertRequestDto() }
-        )
-        val conflicts = response.results.filter { result -> result.status != "APPLIED" }
-        if (conflicts.isNotEmpty()) {
-            throw IllegalStateException(
-                BackendSyncErrorMessages.routePushConflicts(response.results)
+        val requestContexts = snapshot.routes.map { routeItem ->
+            val request = routeItem.toBackendSyncUpsertRequest()
+            PushRouteRequestContext(
+                routeItem = routeItem,
+                localRouteId = routeItem.route.id,
+                syncClientId = request.clientRouteId,
+                request = request
             )
         }
-        val localRoutesById = snapshot.routes.associateBy { routeItem -> routeItem.route.id }
+        val contextsByClientRouteId = requestContexts
+            .associateBy { context -> context.request.clientRouteId }
+            .toMutableMap()
+        val initialResponse = syncApi.pushRoutes(requestContexts.map { context -> context.request })
+        val retryContexts = initialResponse.results
+            .filter { result -> result.isRestoreCreateConflict }
+            .mapNotNull { result ->
+                val context = contextsByClientRouteId[result.clientRouteId] ?: return@mapNotNull null
+                val retryClientRouteId = restoredSyncClientRouteId(context.localRouteId)
+                context.copy(
+                    syncClientId = retryClientRouteId,
+                    request = context.request.copy(
+                        clientRouteId = retryClientRouteId,
+                        routeId = null,
+                        baseUpdatedAt = null
+                    )
+                )
+            }
+        retryContexts.forEach { context ->
+            contextsByClientRouteId[context.request.clientRouteId] = context
+        }
+        val retriedClientRouteIds = retryContexts.map { context -> context.localRouteId }.toSet()
+        val responseResults = if (retryContexts.isEmpty()) {
+            initialResponse.results
+        } else {
+            val retryResponse = syncApi.pushRoutes(retryContexts.map { context -> context.request })
+            initialResponse.results.filterNot { result ->
+                result.isRestoreCreateConflict &&
+                    contextsByClientRouteId[result.clientRouteId]?.localRouteId in retriedClientRouteIds
+            } + retryResponse.results
+        }
+        val conflicts = responseResults.filter { result -> result.status != "APPLIED" }
+        if (conflicts.isNotEmpty()) {
+            throw IllegalStateException(
+                BackendSyncErrorMessages.routePushConflicts(responseResults)
+            )
+        }
         val localRouteIdsByRemoteId = mutableMapOf<String, String>()
+        val syncClientIdsByRemoteId = mutableMapOf<String, String>()
         val localWaypointIdsByRemoteWaypointId = mutableMapOf<String, String>()
-        response.results.forEach { result ->
+        responseResults.forEach { result ->
             val route = result.route
                 ?: throw IllegalStateException(
                     BackendSyncErrorMessages.appliedWithoutRoute(result.clientRouteId)
                 )
-            localRouteIdsByRemoteId[route.id] = result.clientRouteId
-            val localRoute = localRoutesById[result.clientRouteId]
-            if (localRoute != null) {
-                localWaypointIdsByRemoteWaypointId += localRoute.localWaypointIdsByRemoteWaypointId(route)
+            val context = contextsByClientRouteId[result.clientRouteId]
+            val localRouteId = context?.localRouteId ?: result.clientRouteId
+            localRouteIdsByRemoteId[route.id] = localRouteId
+            context?.syncClientId?.let { syncClientId ->
+                syncClientIdsByRemoteId[route.id] = syncClientId
+            }
+            if (context != null) {
+                localWaypointIdsByRemoteWaypointId += context.routeItem.localWaypointIdsByRemoteWaypointId(route)
             }
         }
         return PushLocalRoutesResult(
             localRouteIdsByRemoteId = localRouteIdsByRemoteId,
+            syncClientIdsByRemoteId = syncClientIdsByRemoteId,
+            replacedRemoteIds = retryContexts
+                .mapNotNull { context -> context.routeItem.route.remoteId }
+                .toSet(),
             localWaypointIdsByRemoteWaypointId = localWaypointIdsByRemoteWaypointId
         )
     }
@@ -197,6 +249,7 @@ class BackendSyncRepository(
         userId: String,
         remoteRoutes: List<RouteResponseDto>,
         localRouteIdsByRemoteId: Map<String, String> = emptyMap(),
+        syncClientIdsByRemoteId: Map<String, String> = emptyMap(),
         localWaypointIdsByRemoteWaypointId: Map<String, String> = emptyMap()
     ) {
         remoteRoutes.forEach { remote ->
@@ -206,7 +259,8 @@ class BackendSyncRepository(
                 ?: remote.id
             val syncedRoute = remote.toSyncedRoute(
                 userId = userId,
-                localRouteId = localRouteId
+                localRouteId = localRouteId,
+                syncClientId = existing?.syncClientId ?: syncClientIdsByRemoteId[remote.id]
             )
             routeDao.upsert(syncedRoute.toEntity())
 
@@ -251,9 +305,11 @@ class BackendSyncRepository(
 
     private suspend fun applyRemoteDeletions(
         userId: String,
-        remote: SyncRoutesResponseDto
+        remote: SyncRoutesResponseDto,
+        ignoredRemoteRouteIds: Set<String> = emptySet()
     ) {
         remote.deletedRoutes.forEach { deleted ->
+            if (deleted.routeId in ignoredRemoteRouteIds) return@forEach
             val existing = findLocalRoute(userId = userId, remoteRouteId = deleted.routeId)
             if (existing != null) {
                 routeDao.deleteByUserIdAndRouteId(userId, existing.id)
@@ -338,11 +394,13 @@ class BackendSyncRepository(
     private fun RouteDeletionEntity.hasRoutePresentLocally(
         localSnapshot: RouteBackupSnapshot
     ): Boolean {
-        val localRouteIds = localSnapshot.routes.map { item -> item.route.id }.toSet()
+        val localClientRouteIds = localSnapshot.routes.flatMap { item ->
+            listOfNotNull(item.route.id, item.route.syncClientId)
+        }.toSet()
         val localRemoteRouteIds = localSnapshot.routes
             .mapNotNull { item -> item.route.remoteId }
             .toSet()
-        return clientRouteId in localRouteIds || remoteRouteId in localRemoteRouteIds
+        return clientRouteId in localClientRouteIds || remoteRouteId in localRemoteRouteIds
     }
 
     private suspend fun SyncRoutesResponseDto.withoutDemoRoutesForBackendSync(): SyncRoutesResponseDto {
@@ -358,6 +416,31 @@ class BackendSyncRepository(
 
     private fun RouteBackupRoute.isDemoRouteForBackendSync(): Boolean {
         return DemoRoutes.isLikelyDemoRoute(route.id)
+    }
+
+    private fun RouteBackupRoute.toBackendSyncUpsertRequest(): SyncRouteUpsertRequestDto {
+        val request = toSyncUpsertRequestDto()
+        return request.copy(
+            clientRouteId = route.syncClientId ?: request.clientRouteId
+        )
+    }
+
+    private val SyncRoutePushResultResponseDto.isRestoreCreateConflict: Boolean
+        get() = status != "APPLIED" &&
+            (conflictCode == "DELETED_ON_SERVER" || conflictCode == "SERVER_ROUTE_MISSING")
+
+    private fun restoredSyncClientRouteId(localRouteId: String): String {
+        return "$localRouteId-restore-${System.currentTimeMillis()}".syncClientRouteId()
+    }
+
+    private fun String.syncClientRouteId(): String {
+        if (startsWith(SYNC_CLIENT_ID_PREFIX) && length <= MAX_SYNC_CLIENT_ID_LENGTH) {
+            return this
+        }
+        val hash = Integer.toHexString(hashCode())
+        val suffix = "-$hash"
+        val maxBodyLength = MAX_SYNC_CLIENT_ID_LENGTH - SYNC_CLIENT_ID_PREFIX.length - suffix.length
+        return SYNC_CLIENT_ID_PREFIX + take(maxBodyLength.coerceAtLeast(1)) + suffix
     }
 
     private fun RouteBackupRoute.localWaypointIdsByRemoteWaypointId(
@@ -405,10 +488,21 @@ class BackendSyncRepository(
 
     private data class PushLocalRoutesResult(
         val localRouteIdsByRemoteId: Map<String, String> = emptyMap(),
+        val syncClientIdsByRemoteId: Map<String, String> = emptyMap(),
+        val replacedRemoteIds: Set<String> = emptySet(),
         val localWaypointIdsByRemoteWaypointId: Map<String, String> = emptyMap()
+    )
+
+    private data class PushRouteRequestContext(
+        val routeItem: RouteBackupRoute,
+        val localRouteId: String,
+        val syncClientId: String,
+        val request: SyncRouteUpsertRequestDto
     )
 
     private companion object {
         const val BACKEND_SYNC_PATH = "backend:/api/sync/routes"
+        const val SYNC_CLIENT_ID_PREFIX = "route-sync-"
+        const val MAX_SYNC_CLIENT_ID_LENGTH = 255
     }
 }

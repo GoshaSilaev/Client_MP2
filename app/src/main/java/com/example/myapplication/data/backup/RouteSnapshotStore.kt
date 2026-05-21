@@ -57,7 +57,7 @@ class RouteSnapshotStore(
                 if (route.remoteId != null && route.remoteUpdatedAt != null) {
                     routeDeletionDao.upsert(
                         RouteDeletionEntity(
-                            clientRouteId = route.id,
+                            clientRouteId = route.syncClientId ?: route.id,
                             userId = userId,
                             remoteRouteId = route.remoteId,
                             baseUpdatedAt = route.remoteUpdatedAt,

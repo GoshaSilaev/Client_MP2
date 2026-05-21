@@ -61,7 +61,8 @@ private fun String.isGeneratedLocalWaypointId(routeId: String): Boolean {
 
 fun RouteResponseDto.toSyncedRoute(
     userId: String,
-    localRouteId: String = id
+    localRouteId: String = id,
+    syncClientId: String? = null
 ): Route {
     val remoteUpdated = BackendTime.parseMillis(updatedAt)
     return Route(
@@ -74,7 +75,8 @@ fun RouteResponseDto.toSyncedRoute(
         createdAt = BackendTime.parseMillis(createdAt),
         updatedAt = remoteUpdated,
         remoteId = id,
-        remoteUpdatedAt = remoteUpdated
+        remoteUpdatedAt = remoteUpdated,
+        syncClientId = syncClientId
     )
 }
 

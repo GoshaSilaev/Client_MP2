@@ -30,7 +30,8 @@ class RouteBackupJsonCodecTest {
                         totalDistance = 12.7,
                         routeType = RouteType.WATER,
                         createdAt = 100,
-                        updatedAt = 200
+                        updatedAt = 200,
+                        syncClientId = "route-sync-route-1"
                     ),
                     waypoints = listOf(
                         RouteBackupWaypoint(
@@ -89,6 +90,7 @@ class RouteBackupJsonCodecTest {
         assertEquals(snapshot.sourceUserId, decoded.sourceUserId)
         assertEquals(1, decoded.routes.size)
         assertEquals(RouteType.WATER, decoded.routes.first().route.routeType)
+        assertEquals("route-sync-route-1", decoded.routes.first().route.syncClientId)
         assertEquals(2, decoded.routes.first().route.geometry.size)
         assertNull(decoded.routes.first().waypoints.first().waypoint.estimatedArrivalTime)
         assertEquals(450L, decoded.routes.first().waypoints.first().waypoint.estimatedDepartureTime)
