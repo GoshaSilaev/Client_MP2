@@ -551,7 +551,7 @@ private fun OfflineMapDownloadContent(
             )
         },
         onFocusRegion = { region ->
-            mapView.controller.setZoom(region.maxZoom.toDouble().coerceIn(MIN_OFFLINE_ZOOM.toDouble(), MAX_OFFLINE_ZOOM.toDouble()))
+            mapView.controller.setZoom(offlineRegionFocusZoom(region))
             mapView.controller.setCenter(
                 OsmGeoPoint(
                     (region.north + region.south) / 2.0,
@@ -1018,6 +1018,13 @@ internal fun normalizeOfflineZoomRange(minZoom: Int, maxZoom: Int): OfflineZoomR
     } else {
         OfflineZoomRange(minZoom = safeMax, maxZoom = safeMin)
     }
+}
+
+internal fun offlineRegionFocusZoom(region: OfflineMapRegion): Double {
+    return normalizeOfflineZoomRange(
+        minZoom = region.minZoom,
+        maxZoom = region.maxZoom
+    ).minZoom.toDouble()
 }
 
 @Suppress("DEPRECATION")

@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.map.offline
 
+import com.example.myapplication.model.OfflineMapRegion
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -32,5 +33,27 @@ class OfflineZoomRangeTest {
         assertEquals(11, offlineDownloadMinZoomForCurrentZoom(10.1))
         assertEquals(4, offlineDownloadMinZoomForCurrentZoom(1.0))
         assertEquals(17, offlineDownloadMinZoomForCurrentZoom(18.0))
+    }
+
+    @Test
+    fun `focuses saved region at minimum downloaded zoom`() {
+        val region = OfflineMapRegion(
+            id = "region-1",
+            name = "Область",
+            tileSource = "Mapnik",
+            north = 61.0,
+            east = 31.0,
+            south = 60.0,
+            west = 30.0,
+            minZoom = 13,
+            maxZoom = 15,
+            tileCount = 20,
+            downloadedTileCount = 20,
+            createdAt = 1L,
+            updatedAt = 1L,
+            lastDownloadedAt = 1L
+        )
+
+        assertEquals(13.0, offlineRegionFocusZoom(region), 0.0)
     }
 }
