@@ -43,9 +43,10 @@ class BackendSyncRepository(
                 .withoutForecasts()
                 .withoutDemoRoutesForBackendSync()
             val localSummary = routeSnapshotStore.summarize(localSnapshot)
-            val pendingDeletes = routeDeletionDao
-                .getByUserId(currentUser.id)
-                .withoutDemoDeletesForBackendSync()
+            val pendingDeletes = getActivePendingDeletes(
+                userId = currentUser.id,
+                localSnapshot = localSnapshot
+            )
 
             if (GuestSession.isGuest(currentUser)) {
                 return@runCatching SyncPreview(
@@ -87,9 +88,10 @@ class BackendSyncRepository(
                 .withoutForecasts()
                 .withoutDemoRoutesForBackendSync()
             val localSummary = routeSnapshotStore.summarize(localSnapshot)
-            val pendingDeletes = routeDeletionDao
-                .getByUserId(currentUser.id)
-                .withoutDemoDeletesForBackendSync()
+            val pendingDeletes = getActivePendingDeletes(
+                userId = currentUser.id,
+                localSnapshot = localSnapshot
+            )
             val remote = syncApi.getRoutes().withoutDemoRoutesForBackendSync()
             val remoteSummary = summarizeRemote(remote)
             val action = if (pendingDeletes.isNotEmpty()) {
@@ -307,6 +309,40 @@ class BackendSyncRepository(
         return filterNot { deletion ->
             DemoRoutes.isDemoRouteId(deletion.clientRouteId)
         }
+    }
+
+    private suspend fun getActivePendingDeletes(
+        userId: String,
+        localSnapshot: RouteBackupSnapshot
+    ): List<RouteDeletionEntity> {
+        val deletions = routeDeletionDao
+            .getByUserId(userId)
+            .withoutDemoDeletesForBackendSync()
+        if (deletions.isEmpty()) return deletions
+
+        val activeDeletes = deletions.filterNot { deletion ->
+            deletion.hasRoutePresentLocally(localSnapshot)
+        }
+        val activeClientRouteIds = activeDeletes.map { deletion -> deletion.clientRouteId }.toSet()
+        deletions
+            .filterNot { deletion -> deletion.clientRouteId in activeClientRouteIds }
+            .forEach { deletion ->
+                routeDeletionDao.deleteByUserIdAndClientRouteId(
+                    userId = userId,
+                    clientRouteId = deletion.clientRouteId
+                )
+            }
+        return activeDeletes
+    }
+
+    private fun RouteDeletionEntity.hasRoutePresentLocally(
+        localSnapshot: RouteBackupSnapshot
+    ): Boolean {
+        val localRouteIds = localSnapshot.routes.map { item -> item.route.id }.toSet()
+        val localRemoteRouteIds = localSnapshot.routes
+            .mapNotNull { item -> item.route.remoteId }
+            .toSet()
+        return clientRouteId in localRouteIds || remoteRouteId in localRemoteRouteIds
     }
 
     private suspend fun SyncRoutesResponseDto.withoutDemoRoutesForBackendSync(): SyncRoutesResponseDto {

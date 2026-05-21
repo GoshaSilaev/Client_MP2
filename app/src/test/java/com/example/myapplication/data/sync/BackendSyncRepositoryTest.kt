@@ -2,6 +2,8 @@ package com.example.myapplication.data.sync
 
 import com.example.myapplication.data.auth.AuthRepository
 import com.example.myapplication.data.auth.GuestSession
+import com.example.myapplication.data.backup.RouteBackupRoute
+import com.example.myapplication.data.backup.RouteBackupSnapshot
 import com.example.myapplication.data.backup.RouteSnapshotStore
 import com.example.myapplication.data.local.db.dao.RouteDao
 import com.example.myapplication.data.local.db.dao.RouteDeletionDao
@@ -25,6 +27,7 @@ import com.example.myapplication.data.remote.dto.SyncRoutesResponseDto
 import com.example.myapplication.data.remote.dto.WaypointResponseDto
 import com.example.myapplication.data.userprofile.UserProfilesRepository
 import com.example.myapplication.model.GeoPoint
+import com.example.myapplication.model.Route
 import com.example.myapplication.model.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -228,6 +231,132 @@ class BackendSyncRepositoryTest {
     }
 
     @Test
+    fun `sync ignores delete tombstone when route was restored locally`() = runTest {
+        val fixture = SyncFixture()
+        fixture.insertLocalRoute(
+            id = "local-route",
+            remoteId = "remote-route",
+            updatedAt = millis20,
+            remoteUpdatedAt = millis10
+        )
+        fixture.insertLocalWaypoint(routeId = "local-route", id = "local-wp")
+        fixture.routeDeletionDao.deletions["local-route"] = RouteDeletionEntity(
+            clientRouteId = "local-route",
+            userId = "user-1",
+            remoteRouteId = "remote-route",
+            baseUpdatedAt = millis10,
+            deletedAt = millis20
+        )
+        fixture.syncApi.getRoutesResponses += SyncRoutesResponseDto(
+            serverTime = instant10,
+            routes = listOf(
+                remoteRoute(
+                    id = "remote-route",
+                    updatedAt = instant10,
+                    waypointId = "remote-wp"
+                )
+            ),
+            deletedRoutes = emptyList(),
+            forecastsIncluded = false,
+            forecastStrategy = "NONE"
+        )
+        fixture.syncApi.pushRoutesResponse = SyncPushRoutesResponseDto(
+            serverTime = instant20,
+            results = listOf(
+                SyncRoutePushResultResponseDto(
+                    clientRouteId = "local-route",
+                    status = "APPLIED",
+                    route = remoteRoute(
+                        id = "remote-route",
+                        updatedAt = instant20,
+                        waypointId = "remote-wp",
+                        routeName = "Restored route"
+                    )
+                )
+            )
+        )
+        fixture.syncApi.getRoutesResponses += SyncRoutesResponseDto(
+            serverTime = instant20,
+            routes = listOf(
+                remoteRoute(
+                    id = "remote-route",
+                    updatedAt = instant20,
+                    waypointId = "remote-wp",
+                    routeName = "Restored route"
+                )
+            ),
+            deletedRoutes = emptyList(),
+            forecastsIncluded = false,
+            forecastStrategy = "NONE"
+        )
+
+        val result = fixture.repository.syncAll().getOrThrow()
+
+        assertEquals(SyncAction.UPLOAD, result.action)
+        assertTrue(fixture.syncApi.deletedRoutes.isEmpty())
+        assertEquals(listOf("local-route"), fixture.syncApi.pushedRoutes.map { route -> route.clientRouteId })
+        assertFalse(fixture.routeDeletionDao.deletions.containsKey("local-route"))
+    }
+
+    @Test
+    fun `backup restore clears tombstone for restored route`() = runTest {
+        val fixture = SyncFixture()
+        fixture.routeDeletionDao.deletions["local-route"] = RouteDeletionEntity(
+            clientRouteId = "local-route",
+            userId = "user-1",
+            remoteRouteId = "remote-route",
+            baseUpdatedAt = millis10,
+            deletedAt = millis20
+        )
+        val snapshot = RouteBackupSnapshot(
+            exportedAt = millis20,
+            sourceUserId = "user-1",
+            routes = listOf(
+                RouteBackupRoute(
+                    route = Route(
+                        id = "local-route",
+                        userId = "user-1",
+                        routeName = "Restored route",
+                        geometry = listOf(GeoPoint(60.0, 30.0)),
+                        totalDistance = 1.0,
+                        createdAt = millis10,
+                        updatedAt = millis20,
+                        remoteId = "remote-route",
+                        remoteUpdatedAt = millis10
+                    ),
+                    waypoints = emptyList()
+                )
+            )
+        )
+
+        fixture.routeSnapshotStore.importSnapshot("user-1", snapshot)
+
+        assertFalse(fixture.routeDeletionDao.deletions.containsKey("local-route"))
+        assertEquals("remote-route", fixture.routeDao.routes.getValue("local-route").remoteId)
+    }
+
+    @Test
+    fun `backup restore records deletion for synced route missing from snapshot`() = runTest {
+        val fixture = SyncFixture()
+        fixture.insertLocalRoute(
+            id = "local-route",
+            remoteId = "remote-route",
+            updatedAt = millis10,
+            remoteUpdatedAt = millis10
+        )
+        val snapshot = RouteBackupSnapshot(
+            exportedAt = millis20,
+            sourceUserId = "user-1",
+            routes = emptyList()
+        )
+
+        fixture.routeSnapshotStore.importSnapshot("user-1", snapshot)
+
+        assertFalse(fixture.routeDao.routes.containsKey("local-route"))
+        assertEquals("remote-route", fixture.routeDeletionDao.deletions.getValue("local-route").remoteRouteId)
+    }
+
+    @Test
     fun `sync always ignores demo routes`() = runTest {
         val fixture = SyncFixture()
         fixture.insertLocalRoute(
@@ -347,15 +476,17 @@ class BackendSyncRepositoryTest {
         val userProfilesRepository = FakeUserProfilesRepository().also {
             it.profiles[user.id] = user
         }
+        val routeSnapshotStore = RouteSnapshotStore(
+            routeDao = routeDao,
+            routeDeletionDao = routeDeletionDao,
+            waypointDao = waypointDao,
+            weatherForecastDao = weatherForecastDao
+        )
         val repository = BackendSyncRepository(
             syncApi = syncApi,
             authRepository = authRepository,
             userProfilesRepository = userProfilesRepository,
-            routeSnapshotStore = RouteSnapshotStore(
-                routeDao = routeDao,
-                waypointDao = waypointDao,
-                weatherForecastDao = weatherForecastDao
-            ),
+            routeSnapshotStore = routeSnapshotStore,
             routeDao = routeDao,
             routeDeletionDao = routeDeletionDao,
             waypointDao = waypointDao,
@@ -572,6 +703,11 @@ class BackendSyncRepositoryTest {
         }
         override suspend fun deleteByUserIdAndClientRouteId(userId: String, clientRouteId: String) {
             if (deletions[clientRouteId]?.userId == userId) deletions.remove(clientRouteId)
+        }
+        override suspend fun deleteByUserIdAndRemoteRouteId(userId: String, remoteRouteId: String) {
+            deletions.values.removeAll { deletion ->
+                deletion.userId == userId && deletion.remoteRouteId == remoteRouteId
+            }
         }
     }
 

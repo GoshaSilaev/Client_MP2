@@ -126,6 +126,7 @@ object AppContainer {
     private val routeSnapshotStore: RouteSnapshotStore by lazy {
         RouteSnapshotStore(
             routeDao = database.routeDao(),
+            routeDeletionDao = database.routeDeletionDao(),
             waypointDao = database.waypointDao(),
             weatherForecastDao = database.weatherForecastDao()
         )

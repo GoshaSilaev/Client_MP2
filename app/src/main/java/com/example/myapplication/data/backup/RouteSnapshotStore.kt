@@ -1,14 +1,17 @@
 package com.example.myapplication.data.backup
 
 import com.example.myapplication.data.local.db.dao.RouteDao
+import com.example.myapplication.data.local.db.dao.RouteDeletionDao
 import com.example.myapplication.data.local.db.dao.WaypointDao
 import com.example.myapplication.data.local.db.dao.WeatherForecastDao
+import com.example.myapplication.data.local.db.entity.RouteDeletionEntity
 import com.example.myapplication.data.local.db.mapper.toDomain
 import com.example.myapplication.data.local.db.mapper.toEntity
 import com.example.myapplication.data.sync.SyncSnapshotSummary
 
 class RouteSnapshotStore(
     private val routeDao: RouteDao,
+    private val routeDeletionDao: RouteDeletionDao,
     private val waypointDao: WaypointDao,
     private val weatherForecastDao: WeatherForecastDao
 ) {
@@ -46,15 +49,37 @@ class RouteSnapshotStore(
         snapshot: RouteBackupSnapshot
     ) {
         val importedRouteIds = snapshot.routes.map { item -> item.route.id }.toSet()
+        val importStartedAt = System.currentTimeMillis()
         val existingRoutes = routeDao.getRoutesByUserId(userId)
         existingRoutes
             .filterNot { route -> importedRouteIds.contains(route.id) }
             .forEach { route ->
+                if (route.remoteId != null && route.remoteUpdatedAt != null) {
+                    routeDeletionDao.upsert(
+                        RouteDeletionEntity(
+                            clientRouteId = route.id,
+                            userId = userId,
+                            remoteRouteId = route.remoteId,
+                            baseUpdatedAt = route.remoteUpdatedAt,
+                            deletedAt = importStartedAt
+                        )
+                    )
+                }
                 routeDao.deleteByUserIdAndRouteId(userId, route.id)
             }
 
         snapshot.routes.forEach { routeItem ->
             val routeId = routeItem.route.id
+            routeDeletionDao.deleteByUserIdAndClientRouteId(
+                userId = userId,
+                clientRouteId = routeId
+            )
+            routeItem.route.remoteId?.let { remoteRouteId ->
+                routeDeletionDao.deleteByUserIdAndRemoteRouteId(
+                    userId = userId,
+                    remoteRouteId = remoteRouteId
+                )
+            }
             val existingWaypointIds = waypointDao.getWaypointIdsByRouteId(routeId)
             val importedWaypointIds = routeItem.waypoints.map { item -> item.waypoint.id }.toSet()
 

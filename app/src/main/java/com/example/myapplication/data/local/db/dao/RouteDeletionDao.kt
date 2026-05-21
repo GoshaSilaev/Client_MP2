@@ -16,4 +16,7 @@ interface RouteDeletionDao {
 
     @Query("DELETE FROM route_deletions WHERE userId = :userId AND clientRouteId = :clientRouteId")
     suspend fun deleteByUserIdAndClientRouteId(userId: String, clientRouteId: String)
+
+    @Query("DELETE FROM route_deletions WHERE userId = :userId AND remoteRouteId = :remoteRouteId")
+    suspend fun deleteByUserIdAndRemoteRouteId(userId: String, remoteRouteId: String)
 }

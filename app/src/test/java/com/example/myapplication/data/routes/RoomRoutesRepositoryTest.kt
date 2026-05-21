@@ -113,6 +113,12 @@ class RoomRoutesRepositoryTest {
         override suspend fun deleteByUserIdAndClientRouteId(userId: String, clientRouteId: String) {
             if (deletions[clientRouteId]?.userId == userId) deletions.remove(clientRouteId)
         }
+
+        override suspend fun deleteByUserIdAndRemoteRouteId(userId: String, remoteRouteId: String) {
+            deletions.values.removeAll { deletion ->
+                deletion.userId == userId && deletion.remoteRouteId == remoteRouteId
+            }
+        }
     }
 
     private class FakeWaypointDao : WaypointDao {
