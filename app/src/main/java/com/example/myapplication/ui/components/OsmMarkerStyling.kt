@@ -62,6 +62,12 @@ fun Marker.setWeatherMarkerIcon(
     }
 }
 
+fun Marker.setUserLocationArrowIcon(context: Context) {
+    icon = MapMarkerIconCache
+        .userLocationArrow()
+        .toDrawable(context.resources)
+}
+
 private fun createMapPinIcon(
     color: Int,
     isFocused: Boolean,
@@ -97,6 +103,35 @@ private fun createMapPinIcon(
     if (isOutdated) {
         drawOutdatedBadge(canvas, paint, centerX = 55f, centerY = 18f)
     }
+
+    return bitmap
+}
+
+private fun createUserLocationArrowBitmap(): Bitmap {
+    val size = 72
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    paint.style = Paint.Style.FILL
+    paint.color = Color.argb(210, 255, 255, 255)
+    canvas.drawCircle(36f, 36f, 31f, paint)
+
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 3f
+    paint.color = Color.rgb(25, 118, 210)
+    canvas.drawCircle(36f, 36f, 27f, paint)
+
+    paint.style = Paint.Style.FILL
+    paint.color = Color.rgb(25, 118, 210)
+    val arrow = Path().apply {
+        moveTo(36f, 10f)
+        lineTo(56f, 58f)
+        lineTo(36f, 48f)
+        lineTo(16f, 58f)
+        close()
+    }
+    canvas.drawPath(arrow, paint)
 
     return bitmap
 }
@@ -188,6 +223,8 @@ private fun drawOutdatedBadge(
 private object MapMarkerIconCache {
     private val pinBitmaps = ConcurrentHashMap<PinIconKey, Bitmap>()
     private val alertBitmaps = ConcurrentHashMap<AlertIconKey, Bitmap>()
+    @Volatile
+    private var userLocationArrow: Bitmap? = null
 
     fun mapPin(color: Int, isFocused: Boolean, isOutdated: Boolean): Bitmap {
         return pinBitmaps.getOrPut(
@@ -218,6 +255,14 @@ private object MapMarkerIconCache {
                 isFocused = isFocused,
                 isOutdated = isOutdated
             )
+        }
+    }
+
+    fun userLocationArrow(): Bitmap {
+        return userLocationArrow ?: synchronized(this) {
+            userLocationArrow ?: createUserLocationArrowBitmap().also { bitmap ->
+                userLocationArrow = bitmap
+            }
         }
     }
 }
