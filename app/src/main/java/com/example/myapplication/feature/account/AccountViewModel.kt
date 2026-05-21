@@ -32,8 +32,6 @@ class AccountViewModel(
     private val weatherRepository: WeatherRepository
 ) : ViewModel() {
 
-    private val emailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
-
     constructor() : this(
         authRepository = AppContainer.authRepository,
         routeBackupRepository = AppContainer.routeBackupRepository,
@@ -55,109 +53,6 @@ class AccountViewModel(
         val currentUser = authRepository.currentUser.value ?: return
         val shouldShowLoading = !_uiState.value.isAuthorized
         loadAccountSnapshot(currentUser, showLoading = shouldShowLoading)
-    }
-
-    fun onEditableEmailChange(value: String) {
-        _uiState.update { state ->
-            state.copy(
-                editableEmail = value,
-                editableEmailError = null,
-                infoMessage = null,
-                errorMessage = null
-            )
-        }
-    }
-
-    fun saveProfile() {
-        val state = _uiState.value
-        if (!state.isAuthorized) {
-            _uiState.update { current ->
-                current.copy(errorMessage = "Активная сессия не найдена")
-            }
-            return
-        }
-        if (state.isGuestMode) {
-            _uiState.update { current ->
-                current.copy(errorMessage = "В гостевом режиме профиль не редактируется")
-            }
-            return
-        }
-        if (state.isUpdatingProfile || state.isSyncing || state.isLoggingOut || state.isExportingBackup || state.isImportingBackup) return
-
-        val normalizedEmail = state.editableEmail.trim().lowercase()
-        when {
-            normalizedEmail.isBlank() -> {
-                _uiState.update { current ->
-                    current.copy(
-                        editableEmailError = "Введите email",
-                        errorMessage = null
-                    )
-                }
-                return
-            }
-
-            !emailRegex.matches(normalizedEmail) -> {
-                _uiState.update { current ->
-                    current.copy(
-                        editableEmailError = "Введите корректный email",
-                        errorMessage = null
-                    )
-                }
-                return
-            }
-
-            normalizedEmail == state.email.trim().lowercase() -> {
-                _uiState.update { current ->
-                    current.copy(
-                        editableEmail = normalizedEmail,
-                        editableEmailError = null,
-                        infoMessage = "Изменений нет",
-                        errorMessage = null
-                    )
-                }
-                return
-            }
-        }
-
-        val currentUser = authRepository.currentUser.value
-            ?: run {
-                _uiState.update { current ->
-                    current.copy(errorMessage = "Активная сессия не найдена")
-                }
-                return
-            }
-
-        viewModelScope.launch {
-            _uiState.update { current ->
-                current.copy(
-                    isUpdatingProfile = true,
-                    editableEmail = normalizedEmail,
-                    editableEmailError = null,
-                    infoMessage = null,
-                    errorMessage = null
-                )
-            }
-
-            runCatching {
-                authRepository.updateCurrentUserProfile(
-                    currentUser.copy(email = normalizedEmail)
-                )
-            }.onSuccess {
-                _uiState.update { current ->
-                    current.copy(
-                        isUpdatingProfile = false,
-                        infoMessage = "Профиль сохранен"
-                    )
-                }
-            }.onFailure { error ->
-                _uiState.update { current ->
-                    current.copy(
-                        isUpdatingProfile = false,
-                        errorMessage = error.toUserMessage("Не удалось обновить профиль")
-                    )
-                }
-            }
-        }
     }
 
     fun syncNow() {
@@ -237,7 +132,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
-                        infoMessage = "Резервная копия сохранена. Маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
+                        infoMessage = "Резервная копия сохранена в Загрузки. Маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
                 }
@@ -282,6 +177,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
+                        backupRestoreCompleted = true,
                         infoMessage = "Резервная копия восстановлена. Маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
@@ -373,6 +269,7 @@ class AccountViewModel(
                         backupRouteCount = result.routeCount,
                         backupWaypointCount = result.waypointCount,
                         backupForecastCount = result.forecastCount,
+                        backupRestoreCompleted = true,
                         infoMessage = "Резервная копия восстановлена из файла. Маршрутов: ${result.routeCount}, остановок: ${result.waypointCount}, прогнозов: ${result.forecastCount}",
                         errorMessage = null
                     )
@@ -425,6 +322,10 @@ class AccountViewModel(
         _uiState.update { state -> state.copy(logoutCompleted = false) }
     }
 
+    fun onBackupRestoreHandled() {
+        _uiState.update { state -> state.copy(backupRestoreCompleted = false) }
+    }
+
     private fun observeCurrentUser() {
         viewModelScope.launch {
             authRepository.currentUser.collectLatest { user ->
@@ -459,7 +360,6 @@ class AccountViewModel(
             isGuestMode = GuestSession.isGuest(user),
             userId = user.id,
             email = GuestSession.displayEmail(user),
-            editableEmail = if (GuestSession.isGuest(user)) "" else user.email,
             lastSyncTimestamp = if (GuestSession.isGuest(user)) null else user.lastSyncTimestamp
         )
     }
@@ -506,7 +406,6 @@ class AccountViewModel(
                     isGuestMode = GuestSession.isGuest(user),
                     userId = user.id,
                     email = GuestSession.displayEmail(user),
-                    editableEmail = if (GuestSession.isGuest(user)) "" else user.email,
                     lastSyncTimestamp = if (GuestSession.isGuest(user)) null else effectiveLastSync,
                     routeCount = routes.size,
                     waypointCount = waypointCount,
@@ -529,24 +428,17 @@ class AccountViewModel(
                     backupExportedAt = backupInfo?.exportedAt,
                     backupRouteCount = backupInfo?.routeCount ?: 0,
                     backupWaypointCount = backupInfo?.waypointCount ?: 0,
-                    backupForecastCount = backupInfo?.forecastCount ?: 0,
-                    routeSummaries = routes
-                        .sortedByDescending { item -> item.route.updatedAt }
-                        .take(3)
-                        .map { item ->
-                            "${item.route.routeName} · остановок ${item.waypointCount}"
-                        }
+                    backupForecastCount = backupInfo?.forecastCount ?: 0
                 )
             }.onSuccess { loadedState ->
                 _uiState.value = loadedState.copy(
-                    isUpdatingProfile = _uiState.value.isUpdatingProfile,
                     isSyncing = _uiState.value.isSyncing,
                     isExportingBackup = _uiState.value.isExportingBackup,
                     isImportingBackup = _uiState.value.isImportingBackup,
                     isLoggingOut = _uiState.value.isLoggingOut,
                     logoutCompleted = _uiState.value.logoutCompleted,
-                    infoMessage = _uiState.value.infoMessage,
-                    editableEmailError = _uiState.value.editableEmailError
+                    backupRestoreCompleted = _uiState.value.backupRestoreCompleted,
+                    infoMessage = _uiState.value.infoMessage
                 )
             }.onFailure { error ->
                 _uiState.update { state ->

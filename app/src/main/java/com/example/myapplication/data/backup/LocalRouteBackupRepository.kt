@@ -1,7 +1,12 @@
 package com.example.myapplication.data.backup
 
+import android.annotation.TargetApi
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -39,7 +44,8 @@ class LocalRouteBackupRepository(
         val snapshot = snapshotStore.buildSnapshot(userId)
         val file = latestBackupFile(userId)
         writeSnapshotToFile(file, snapshot)
-        toExportResult(snapshot, file.absolutePath)
+        val downloadsPath = writeSnapshotToDownloads(snapshot)
+        toExportResult(snapshot, downloadsPath)
     }
 
     override suspend fun exportBackupToUri(
@@ -120,6 +126,49 @@ class LocalRouteBackupRepository(
         }
     }
 
+    private fun writeSnapshotToDownloads(snapshot: RouteBackupSnapshot): String {
+        val fileName = defaultBackupFileName(snapshot.exportedAt)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            writeSnapshotToDownloadsMediaStore(fileName, snapshot)
+        } else {
+            @Suppress("DEPRECATION")
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            downloadsDir.mkdirs()
+            val file = File(downloadsDir, fileName)
+            writeSnapshotToFile(file, snapshot)
+            file.absolutePath
+        }
+    }
+
+    @TargetApi(Build.VERSION_CODES.Q)
+    private fun writeSnapshotToDownloadsMediaStore(
+        fileName: String,
+        snapshot: RouteBackupSnapshot
+    ): String {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Не удалось создать файл в папке Загрузки")
+
+        runCatching {
+            writeSnapshotToUri(uri, snapshot)
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }.also { publishedValues ->
+                contentResolver.update(uri, publishedValues, null, null)
+            }
+        }.onFailure { error ->
+            contentResolver.delete(uri, null, null)
+            throw error
+        }
+
+        return "${Environment.DIRECTORY_DOWNLOADS}/$fileName"
+    }
+
     private fun toExportResult(
         snapshot: RouteBackupSnapshot,
         filePath: String
@@ -152,5 +201,9 @@ class LocalRouteBackupRepository(
 
     private fun sanitizeForFileName(raw: String): String {
         return raw.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+    }
+
+    private fun defaultBackupFileName(exportedAt: Long): String {
+        return "routes-backup-$exportedAt.json"
     }
 }

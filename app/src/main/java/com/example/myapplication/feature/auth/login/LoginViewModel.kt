@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 class LoginViewModel : ViewModel() {
 
@@ -58,10 +59,7 @@ class LoginViewModel : ViewModel() {
             } else {
                 _uiState.value.copy(
                     isLoading = false,
-                    errorMessage = result.exceptionOrNull()?.toUserMessage(
-                        defaultMessage = "Не удалось войти.",
-                        badRequestMessage = "Проверь email и пароль."
-                    ) ?: "Не удалось войти.",
+                    errorMessage = result.exceptionOrNull().loginErrorMessage(),
                     isLoginSuccessful = false
                 )
             }
@@ -97,5 +95,18 @@ class LoginViewModel : ViewModel() {
 
     fun onNavigationHandled() {
         _uiState.value = _uiState.value.copy(isLoginSuccessful = false)
+    }
+
+    private fun Throwable?.loginErrorMessage(): String {
+        return when (this) {
+            is HttpException -> when (code()) {
+                400, 401, 403 -> "Неверный email или пароль."
+                else -> toUserMessage(defaultMessage = "Не удалось войти.")
+            }
+            else -> this?.toUserMessage(
+                defaultMessage = "Не удалось войти.",
+                badRequestMessage = "Неверный email или пароль."
+            ) ?: "Не удалось войти."
+        }
     }
 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -21,7 +20,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.sync.SyncAction
 import com.example.myapplication.ui.components.AppEmptyState
@@ -29,29 +28,19 @@ import com.example.myapplication.ui.components.AppMessageCard
 import com.example.myapplication.ui.components.AppSectionCard
 import com.example.myapplication.ui.components.MessageTone
 import com.example.myapplication.ui.format.formatTimestampOrDash
-import androidx.compose.foundation.text.KeyboardOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
     uiState: AccountUiState,
     onBack: () -> Unit,
-    onEditableEmailChange: (String) -> Unit,
-    onSaveProfile: () -> Unit,
     onSyncNow: () -> Unit,
     onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit,
-    onExportBackupToDocument: (Uri) -> Unit,
     onImportBackupFromDocument: (Uri) -> Unit,
     onLogout: () -> Unit,
     onOpenSettings: () -> Unit,
     onLogoutSuccess: () -> Unit
 ) {
-    val createDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) onExportBackupToDocument(uri)
-    }
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -79,7 +68,7 @@ fun AccountScreen(
             uiState.isLoading -> {
                 AppEmptyState(
                     title = "Профиль загружается",
-                    message = "Открываем профиль и статистику маршрутов.",
+                    message = "Открываем профиль.",
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -113,96 +102,10 @@ fun AccountScreen(
                                 "Режим",
                                 if (uiState.isGuestMode) "Гостевой" else "Учетная запись"
                             )
-                            if (uiState.isGuestMode) {
-                                ProfileField("Профиль", uiState.email)
-                            } else {
-                                OutlinedTextField(
-                                    value = uiState.editableEmail,
-                                    onValueChange = onEditableEmailChange,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Почта") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Email
-                                    ),
-                                    enabled = !uiState.isUpdatingProfile &&
-                                        !uiState.isSyncing &&
-                                        !uiState.isLoggingOut &&
-                                        !uiState.isExportingBackup &&
-                                        !uiState.isImportingBackup,
-                                    isError = uiState.editableEmailError != null,
-                                    supportingText = {
-                                        Text(
-                                            uiState.editableEmailError
-                                                ?: "Email для входа и синхронизации."
-                                        )
-                                    }
-                                )
-                                OutlinedButton(
-                                    onClick = onSaveProfile,
-                                    enabled = canSaveProfile(uiState),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp)
-                                ) {
-                                    Text(
-                                        if (uiState.isUpdatingProfile) {
-                                            "Сохранение..."
-                                        } else {
-                                            "Сохранить профиль"
-                                        }
-                                    )
-                                }
-                            }
+                            ProfileField("Почта", uiState.email)
                             ProfileField(
                                 "Последняя синхронизация",
                                 uiState.lastSyncTimestamp?.let(::formatTimestampOrDash) ?: "Еще не выполнялась"
-                            )
-                        }
-                    }
-
-                    item {
-                        AppSectionCard(
-                            title = "Мои маршруты",
-                            subtitle = "Краткая статистика по маршрутам и прогнозам."
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                StatsCard(
-                                    title = "Маршрутов",
-                                    value = uiState.routeCount.toString(),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                StatsCard(
-                                    title = "Остановок",
-                                    value = uiState.waypointCount.toString(),
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                StatsCard(
-                                    title = "Прогнозов",
-                                    value = uiState.forecastCount.toString(),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                StatsCard(
-                                    title = "Ждут синхронизации",
-                                    value = if (uiState.isGuestMode) "—" else uiState.pendingSyncCount.toString(),
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            ProfileField(
-                                "Состояние",
-                                if (uiState.isGuestMode) "Гостевой режим"
-                                else if (uiState.pendingSyncCount > 0) "Есть изменения для синхронизации"
-                                else "Синхронизировано"
                             )
                         }
                     }
@@ -239,32 +142,8 @@ fun AccountScreen(
 
                     item {
                         AppSectionCard(
-                            title = "Последние маршруты",
-                            subtitle = "Недавно измененные маршруты."
-                        ) {
-                            if (uiState.routeSummaries.isEmpty()) {
-                                Text(
-                                    text = "Маршрутов пока нет",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                uiState.routeSummaries.forEach { summary ->
-                                    Text(
-                                        text = "• $summary",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        AppSectionCard(
                             title = "Резервная копия",
-                            subtitle = "Сохрани или восстанови маршруты из файла."
+                            subtitle = "Сохрани копию в Загрузки или восстанови из файла."
                         ) {
                             ProfileField(
                                 "Последний экспорт",
@@ -303,30 +182,7 @@ fun AccountScreen(
                                     enabled = !uiState.isExportingBackup && !uiState.isImportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isExportingBackup) "Сохранение..." else "Сохранить копию")
-                                }
-                                OutlinedButton(
-                                    onClick = onImportBackup,
-                                    enabled = uiState.backupFilePath != null && !uiState.isImportingBackup && !uiState.isExportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(if (uiState.isImportingBackup) "Восстановление..." else "Восстановить")
-                                }
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        createDocumentLauncher.launch(defaultBackupDocumentName())
-                                    },
-                                    enabled = !uiState.isExportingBackup && !uiState.isImportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(if (uiState.isExportingBackup) "Сохранение..." else "Сохранить как")
+                                    Text(if (uiState.isExportingBackup) "Сохранение..." else "Сохранить")
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -335,7 +191,7 @@ fun AccountScreen(
                                     enabled = !uiState.isImportingBackup && !uiState.isExportingBackup && !uiState.isLoggingOut && !uiState.isSyncing,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (uiState.isImportingBackup) "Открытие..." else "Открыть файл")
+                                    Text(if (uiState.isImportingBackup) "Восстановление..." else "Восстановить")
                                 }
                             }
                         }
@@ -411,46 +267,22 @@ private fun ProfileField(label: String, value: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.42f)
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.58f)
         )
     }
 }
-
-@Composable
-private fun StatsCard(
-    title: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    AppSectionCard(
-        title = value,
-        subtitle = title,
-        modifier = modifier
-    ) {
-        Text(
-            text = "В профиле",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-private fun canSaveProfile(uiState: AccountUiState): Boolean {
-    if (uiState.isGuestMode) return false
-    if (uiState.isUpdatingProfile || uiState.isSyncing || uiState.isLoggingOut || uiState.isExportingBackup || uiState.isImportingBackup) return false
-    return uiState.editableEmail.trim().lowercase() != uiState.email.trim().lowercase()
-}
-
-private fun defaultBackupDocumentName(): String = "routes-backup.json"
 
 private fun syncButtonLabel(action: SyncAction?): String {
     return when (action) {

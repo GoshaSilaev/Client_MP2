@@ -316,138 +316,83 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun `save profile updates local account email`() = runTest {
+    fun `export backup stores downloads result in state`() = runTest {
         val currentUser = UserProfile(
             id = "user-1",
             email = "demo@route.app",
             lastSyncTimestamp = 120L
         )
-
+        val backupRepository = FakeRouteBackupRepository(
+            exportResult = RouteBackupExportResult(
+                filePath = "Download/routes-backup-1.json",
+                exportedAt = 1L,
+                routeCount = 1,
+                waypointCount = 2,
+                forecastCount = 3
+            )
+        )
         val viewModel = AccountViewModel(
             authRepository = FakeAuthRepository(currentUser),
-            routeBackupRepository = FakeRouteBackupRepository(),
+            routeBackupRepository = backupRepository,
             userProfilesRepository = FakeUserProfilesRepository(currentUser),
             getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
                 routesRepository = FakeRoutesRepository(),
                 waypointsRepository = FakeWaypointsRepository(emptyMap())
             ),
-            syncRepository = FakeSyncRepository(
-                preview = SyncPreview(
-                    localSummary = SyncSnapshotSummary(
-                        routeCount = 0,
-                        waypointCount = 0,
-                        forecastCount = 0,
-                        latestContentTimestamp = null
-                    ),
-                    remoteSummary = null,
-                    suggestedAction = SyncAction.NO_CHANGES,
-                    remoteFilePath = "/tmp/mock-cloud/user-1-sync.json"
-                )
-            ),
+            syncRepository = FakeSyncRepository(emptySyncPreview()),
             weatherRepository = FakeWeatherRepository()
         )
-
         advanceUntilIdle()
 
-        viewModel.onEditableEmailChange("updated@route.app")
-        viewModel.saveProfile()
+        viewModel.exportBackup()
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals("updated@route.app", state.email)
-        assertEquals("updated@route.app", state.editableEmail)
-        assertEquals("Профиль сохранен", state.infoMessage)
-        assertEquals(null, state.errorMessage)
-        assertFalse(state.isUpdatingProfile)
+        assertEquals("Download/routes-backup-1.json", state.backupFilePath)
+        assertEquals(1, state.backupRouteCount)
+        assertTrue(state.infoMessage.orEmpty().contains("Загрузки"))
+        assertFalse(state.isExportingBackup)
     }
 
     @Test
-    fun `save profile rejects invalid email`() = runTest {
+    fun `import backup raises refresh event`() = runTest {
         val currentUser = UserProfile(
             id = "user-1",
             email = "demo@route.app",
             lastSyncTimestamp = 120L
         )
-
+        val backupRepository = FakeRouteBackupRepository(
+            importResult = RouteBackupImportResult(
+                filePath = "/data/route-backups/user-1-routes-backup.json",
+                exportedAt = 1L,
+                routeCount = 1,
+                waypointCount = 2,
+                forecastCount = 3
+            )
+        )
         val viewModel = AccountViewModel(
             authRepository = FakeAuthRepository(currentUser),
-            routeBackupRepository = FakeRouteBackupRepository(),
+            routeBackupRepository = backupRepository,
             userProfilesRepository = FakeUserProfilesRepository(currentUser),
             getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
                 routesRepository = FakeRoutesRepository(),
                 waypointsRepository = FakeWaypointsRepository(emptyMap())
             ),
-            syncRepository = FakeSyncRepository(
-                preview = SyncPreview(
-                    localSummary = SyncSnapshotSummary(
-                        routeCount = 0,
-                        waypointCount = 0,
-                        forecastCount = 0,
-                        latestContentTimestamp = null
-                    ),
-                    remoteSummary = null,
-                    suggestedAction = SyncAction.NO_CHANGES,
-                    remoteFilePath = "/tmp/mock-cloud/user-1-sync.json"
-                )
-            ),
+            syncRepository = FakeSyncRepository(emptySyncPreview()),
             weatherRepository = FakeWeatherRepository()
         )
-
         advanceUntilIdle()
 
-        viewModel.onEditableEmailChange("wrong-email")
-        viewModel.saveProfile()
+        viewModel.importBackup()
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertEquals("Введите корректный email", state.editableEmailError)
-        assertEquals("demo@route.app", state.email)
-        assertFalse(state.isUpdatingProfile)
-    }
-
-    @Test
-    fun `guest mode blocks profile edit`() = runTest {
-        val guest = GuestSession.profile()
-
-        val viewModel = AccountViewModel(
-            authRepository = FakeAuthRepository(guest),
-            routeBackupRepository = FakeRouteBackupRepository(),
-            userProfilesRepository = FakeUserProfilesRepository(guest),
-            getRoutesWithWaypointCountUseCase = GetRoutesWithWaypointCountUseCase(
-                routesRepository = FakeRoutesRepository(),
-                waypointsRepository = FakeWaypointsRepository(emptyMap())
-            ),
-            syncRepository = FakeSyncRepository(
-                preview = SyncPreview(
-                    localSummary = SyncSnapshotSummary(
-                        routeCount = 0,
-                        waypointCount = 0,
-                        forecastCount = 0,
-                        latestContentTimestamp = null
-                    ),
-                    remoteSummary = null,
-                    suggestedAction = SyncAction.NO_CHANGES,
-                    remoteFilePath = ""
-                )
-            ),
-            weatherRepository = FakeWeatherRepository()
-        )
-
-        advanceUntilIdle()
-
-        viewModel.onEditableEmailChange("new@route.app")
-        viewModel.saveProfile()
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertEquals("В гостевом режиме профиль не редактируется", state.errorMessage)
-        assertTrue(state.isGuestMode)
-        assertFalse(state.isUpdatingProfile)
+        assertTrue(viewModel.uiState.value.backupRestoreCompleted)
+        viewModel.onBackupRestoreHandled()
+        assertFalse(viewModel.uiState.value.backupRestoreCompleted)
     }
 
     private class FakeAuthRepository(
-        currentUser: UserProfile?,
-        private val updateError: Throwable? = null
+        currentUser: UserProfile?
     ) : AuthRepository {
         private val current = MutableStateFlow(currentUser)
         override val currentUser: StateFlow<UserProfile?> = current
@@ -457,7 +402,6 @@ class AccountViewModelTest {
         override suspend fun login(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun register(email: String, password: String): Result<UserProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun updateCurrentUserProfile(user: UserProfile) {
-            updateError?.let { throw it }
             current.value = user
         }
         override suspend fun logout() {
@@ -465,12 +409,48 @@ class AccountViewModelTest {
         }
     }
 
-    private class FakeRouteBackupRepository : RouteBackupRepository {
-        override suspend fun getLatestBackupInfo(userId: String): RouteBackupFileInfo? = null
-        override suspend fun exportBackup(userId: String): RouteBackupExportResult = throw UnsupportedOperationException()
+    private class FakeRouteBackupRepository(
+        private val exportResult: RouteBackupExportResult? = null,
+        private val importResult: RouteBackupImportResult? = null,
+        private var latestBackupInfo: RouteBackupFileInfo? = null
+    ) : RouteBackupRepository {
+        override suspend fun getLatestBackupInfo(userId: String): RouteBackupFileInfo? = latestBackupInfo
+        override suspend fun exportBackup(userId: String): RouteBackupExportResult {
+            val result = exportResult ?: throw UnsupportedOperationException()
+            latestBackupInfo = result.toFileInfo()
+            return result
+        }
         override suspend fun exportBackupToUri(userId: String, destinationUri: Uri): RouteBackupExportResult = throw UnsupportedOperationException()
-        override suspend fun importLatestBackup(userId: String): RouteBackupImportResult = throw UnsupportedOperationException()
-        override suspend fun importBackupFromUri(userId: String, sourceUri: Uri): RouteBackupImportResult = throw UnsupportedOperationException()
+        override suspend fun importLatestBackup(userId: String): RouteBackupImportResult {
+            val result = importResult ?: throw UnsupportedOperationException()
+            latestBackupInfo = result.toFileInfo()
+            return result
+        }
+        override suspend fun importBackupFromUri(userId: String, sourceUri: Uri): RouteBackupImportResult {
+            val result = importResult ?: throw UnsupportedOperationException()
+            latestBackupInfo = result.toFileInfo()
+            return result
+        }
+
+        private fun RouteBackupExportResult.toFileInfo(): RouteBackupFileInfo {
+            return RouteBackupFileInfo(
+                filePath = filePath,
+                exportedAt = exportedAt,
+                routeCount = routeCount,
+                waypointCount = waypointCount,
+                forecastCount = forecastCount
+            )
+        }
+
+        private fun RouteBackupImportResult.toFileInfo(): RouteBackupFileInfo {
+            return RouteBackupFileInfo(
+                filePath = filePath,
+                exportedAt = exportedAt,
+                routeCount = routeCount,
+                waypointCount = waypointCount,
+                forecastCount = forecastCount
+            )
+        }
     }
 
     private class FakeUserProfilesRepository(
@@ -498,6 +478,20 @@ class AccountViewModelTest {
         }
 
         override suspend fun getSyncPreview(): Result<SyncPreview> = Result.success(preview)
+    }
+
+    private fun emptySyncPreview(): SyncPreview {
+        return SyncPreview(
+            localSummary = SyncSnapshotSummary(
+                routeCount = 0,
+                waypointCount = 0,
+                forecastCount = 0,
+                latestContentTimestamp = null
+            ),
+            remoteSummary = null,
+            suggestedAction = SyncAction.NO_CHANGES,
+            remoteFilePath = ""
+        )
     }
 
     private class FakeWeatherRepository(

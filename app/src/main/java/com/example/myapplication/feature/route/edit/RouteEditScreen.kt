@@ -603,7 +603,7 @@ private fun StopArrivalDateDialog(
     }
 }
 
-private const val COMPACT_DATE_PICKER_SCALE = 0.86f
+private const val COMPACT_DATE_PICKER_SCALE = 0.72f
 
 @Composable
 private fun StopArrivalTimeDialog(

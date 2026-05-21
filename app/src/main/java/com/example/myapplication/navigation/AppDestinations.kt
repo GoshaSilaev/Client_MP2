@@ -13,6 +13,7 @@ object AppDestinations {
     const val FOCUS_WAYPOINT_ID_ARG = "focusWaypointId"
     const val MAP_HOME_SELECTED_ROUTE_RESULT = "mapHomeSelectedRoute"
     const val MAP_HOME_FOCUSED_WAYPOINT_RESULT = "mapHomeFocusedWaypoint"
+    const val MAP_HOME_REFRESH_RESULT = "mapHomeRefresh"
 
     const val ROUTE_DETAILS = "route_details"
     const val ROUTE_DETAILS_PATTERN = "$ROUTE_DETAILS/{$ROUTE_ID_ARG}"

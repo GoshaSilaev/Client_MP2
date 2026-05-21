@@ -3,6 +3,7 @@ package com.example.myapplication.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -122,7 +123,10 @@ fun RoutePlannerApp() {
                     val focusedWaypointId = backStackEntry.savedStateHandle.remove<String>(
                         AppDestinations.MAP_HOME_FOCUSED_WAYPOINT_RESULT
                     )
-                    if (selectedRouteId == null && focusedWaypointId == null) {
+                    val shouldRefresh = backStackEntry.savedStateHandle.remove<Boolean>(
+                        AppDestinations.MAP_HOME_REFRESH_RESULT
+                    ) == true
+                    if (selectedRouteId == null && focusedWaypointId == null && !shouldRefresh) {
                         return@OnResumeEffect
                     }
                     viewModel.loadHome(
@@ -388,16 +392,18 @@ fun RoutePlannerApp() {
             val viewModel: AccountViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             OnResumeEffect(onResume = viewModel::reload)
+            LaunchedEffect(uiState.backupRestoreCompleted) {
+                if (uiState.backupRestoreCompleted) {
+                    navController.markMapHomeForRefresh()
+                    viewModel.onBackupRestoreHandled()
+                }
+            }
 
             AccountScreen(
                 uiState = uiState,
                 onBack = { navController.popBackStack() },
-                onEditableEmailChange = viewModel::onEditableEmailChange,
-                onSaveProfile = viewModel::saveProfile,
                 onSyncNow = viewModel::syncNow,
                 onExportBackup = viewModel::exportBackup,
-                onImportBackup = viewModel::importBackup,
-                onExportBackupToDocument = viewModel::exportBackupToDocument,
                 onImportBackupFromDocument = viewModel::importBackupFromDocument,
                 onLogout = viewModel::logout,
                 onOpenSettings = {
@@ -442,6 +448,13 @@ private fun NavHostController.markMapHomeRouteForRefresh(routeId: String) {
     runCatching {
         getBackStackEntry(AppDestinations.MAP_HOME)
             .savedStateHandle[AppDestinations.MAP_HOME_SELECTED_ROUTE_RESULT] = routeId
+    }
+}
+
+private fun NavHostController.markMapHomeForRefresh() {
+    runCatching {
+        getBackStackEntry(AppDestinations.MAP_HOME)
+            .savedStateHandle[AppDestinations.MAP_HOME_REFRESH_RESULT] = true
     }
 }
 
